@@ -38,3 +38,5 @@ export {
   timesItem,
 } from './times-tables.ts';
 export type { TableTries } from './times-tables.ts';
+export { factOf, tableLevels, tableNeed, timesTable } from './times-table-grid.ts';
+export type { TableKept } from './times-table-grid.ts';

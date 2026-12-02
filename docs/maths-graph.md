@@ -15,6 +15,7 @@ and the two share no code, so each can change on its own.
 - [The Maths world (`src/worlds/maths/`)](#the-maths-world-srcworldsmaths)
 - [Proving on a problem he has not met (Kestrel 20a)](#proving-on-a-problem-he-has-not-met-kestrel-20a)
 - [The times tables (mw-w87e3oc.2)](#the-times-tables-mw-w87e3oc2)
+- [The times table grid (mw-g2cslw4.3)](#the-times-table-grid-mw-g2cslw43)
 - [What the maths loop handles today](#what-the-maths-loop-handles-today)
 - [The SAT Math domains](#the-sat-math-domains)
 - [The competition tier](#the-competition-tier)
@@ -48,6 +49,7 @@ and the two share no code, so each can change on its own.
 - `graph.ts`: assembles the node files into `MATHS_NODES`, checks every node with `nodeProblems`, and validates the whole with
   learn-kit's `validate` into `mathsGraph`; `COMPETITION_NODES` is the competition tier of every strand. A node that breaks a rule stops the module from loading, so a test fails by name.
 - `times-tables.ts`: the times tables one at a time (see "The times tables" below): the school order, the facts of an open table, when the next table opens and when the node is solid.
+- `times-table-grid.ts`: the times tables as `learn-kit/table` tables (see "The times table grid" below): `timesTable(n)`, `tableLevels(kept)` and `factOf(problem)`.
 - `index.ts`: the barrel; import from `src/learn/maths`.
 
 ## The grade bands
@@ -140,6 +142,19 @@ open the node asks as it always did (2 to 10, mixed), and so does the placement 
 - The node is solid only when all of ×1 to ×12 are open and solid (×0 is not needed): while tables are open, its own last tries decide nothing, and
   learn-kit's `review` is not put the answer until then (it would make the node solid from its own schedule). Things that need `times-tables`
   (`divide-equal-groups` and the rest) open only then.
+
+## The times table grid (mw-g2cslw4.3)
+
+`times-table-grid.ts` is the adapter that gives each times table to `learn-kit/table` (`@learn-kit/table`, the pure table core; the pin in `package.json` is the commit that carries it).
+
+- `timesTable(n)`: a `Table` with one column and 13 rows, one for each fact of the table, listed `n × 0` to `n × 12`. A row's label is `4 × 7`, its cell's form is the answer `28`, and the cell needs `x4`
+  (`tableNeed(n)`). They are the same 13 facts `timesFact(n, 0 to 12)` makes, which comes to them in a shuffled order. Tables ×0 to ×12 are all there (`ALL_TABLES`).
+- `tableLevels(kept)`: where the levels of those needs come from. They are not stored: they are read from what `MathsKept` already keeps. `x<n>` is **solid** when
+  the table's own tries (`tableTries[n]`) are solid by the `times-tables` node's rule, **frontier** when the grown-up has the table ticked open (`tables`, Grown-ups > Math: Times tables),
+  and **not yet** for the rest. So the grown-up's ticks are the locks: under `standingOf(cell, levels, 'solid+frontier')` a table he has not opened reads `locked`, an open one `open`.
+  Tries are kept per table, not per fact (`tableTries`), so every row of a table shares one standing.
+- `factOf(problem)`: the two factors of a fact written as `timesFact` writes it (`'2 × 4 = ?'` gives `[2, 4]`), or `null`. `nodeForProblem` knows only a node's listed problems, so a
+  homework problem that is a times fact is read here.
 
 ## What the maths loop handles today
 
