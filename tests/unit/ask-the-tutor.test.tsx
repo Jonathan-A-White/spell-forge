@@ -91,24 +91,40 @@ describe('Ask the tutor box', () => {
   });
 
   it('shows the wait as a spinner and the seconds, counting up, and takes Send away until it is over', async () => {
-    const client = fakeClient();
-    open(client.deps);
-    const s = await ask('Is he stuck on anything?');
-    const waiting = await s.findByRole('status', { name: 'Waiting for the answer' });
-    expect(within(waiting).getByText(/^[0-2] seconds?$/)).toBeTruthy();
-    fireEvent.change(s.getByLabelText('Your question'), { target: { value: 'And another?' } });
-    expect((s.getByRole('button', { name: 'Send' }) as HTMLButtonElement).disabled).toBe(true);
+    vi.useFakeTimers({ toFake: ['Date'] }); // the clock stands still, so a slow render on a loaded host cannot move the count
+    try {
+      const client = fakeClient();
+      open(client.deps);
+      const s = await ask('Is he stuck on anything?');
+      const waiting = await s.findByRole('status', { name: 'Waiting for the answer' });
+      expect(within(waiting).getByText('0 seconds')).toBeTruthy();
+      fireEvent.change(s.getByLabelText('Your question'), { target: { value: 'And another?' } });
+      expect((s.getByRole('button', { name: 'Send' }) as HTMLButtonElement).disabled).toBe(true);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('shows a waiting ask from before a reload with the seconds since he asked', async () => {
-    const request: ParentAskRequest = { question: 'Earlier?', sessions: [] };
-    const earlier = await parentAskRepo.add({ profileId: paulProfile.id, question: 'Earlier?', request, askedAt: new Date(Date.now() - 12_500) });
-    await parentAskRepo.markSent(earlier.id, { txid: 'direct:old', seq: 0, mill: 'aa' });
-    open(fakeClient().deps);
-    const s = await box();
-    expect(await s.findByText('12 seconds')).toBeTruthy();
-    // the seconds count up while it waits
-    expect(await s.findByText('13 seconds')).toBeTruthy();
+    // Only Date is faked, so the clock stands still however long a render takes on a loaded host; the box's own
+    // one-second tick stays real and reads the fake Date, which this test moves on by hand.
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      const at = Date.now();
+      const request: ParentAskRequest = { question: 'Earlier?', sessions: [] };
+      const earlier = await parentAskRepo.add({ profileId: paulProfile.id, question: 'Earlier?', request, askedAt: new Date(at - 12_500) });
+      await parentAskRepo.markSent(earlier.id, { txid: 'direct:old', seq: 0, mill: 'aa' });
+      open(fakeClient().deps);
+      const s = await box();
+      const until = performance.now() + 1600; // a slow render, as on a loaded host: the clock does not move
+      while (performance.now() < until);
+      expect(await s.findByText('12 seconds')).toBeTruthy();
+      // the seconds count up while it waits
+      vi.setSystemTime(at + 1000);
+      expect(await s.findByText('13 seconds')).toBeTruthy();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('renders the answer with its examples and keeps it in the history', async () => {
