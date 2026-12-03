@@ -58,7 +58,10 @@ test('a button is native-feel and the hover washes on Home let a tap through (mw
   for (const pointerEvents of await washes.evaluateAll((layers) => layers.map((layer) => getComputedStyle(layer).pointerEvents))) {
     expect(pointerEvents).toBe('none');
   }
-  const box = await page.getByRole('button', { name: /My Words/ }).boundingBox();
+  // mw-g2cslw4.6: the seventh tile pushes My Words below the fold, and a mouse click does not scroll: bring it into view, then tap its middle.
+  const myWords = page.getByRole('button', { name: /My Words/ });
+  await myWords.scrollIntoViewIfNeeded();
+  const box = await myWords.boundingBox();
   expect(box).not.toBeNull();
   await page.mouse.click(box!.x + box!.width / 2, box!.y + box!.height / 2);
   await expect(page.getByRole('heading', { name: 'Word Lists' })).toBeVisible();
