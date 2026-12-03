@@ -15,8 +15,14 @@ export function MathsWorld({ view, flow, forms }: { view?: ViewId | null } & Pic
   // keyed by child: another child starts from his own place
   if (view === 'times-tables') return <TimesTables key={activeProfile.id} profileId={activeProfile.id} onBack={goBack} />;
   return (
-    <div className="bg-sf-bg">
-      <div className="max-w-lg mx-auto px-4 pt-4 flex justify-end">
+    <Maths
+      key={activeProfile.id}
+      profileId={activeProfile.id}
+      flow={flow}
+      forms={forms}
+      onPractice={(place) => openPractice(place, setView)}
+      onBack={goBack}
+      action={
         <button
           type="button"
           onClick={() => setView('times-tables')}
@@ -25,15 +31,7 @@ export function MathsWorld({ view, flow, forms }: { view?: ViewId | null } & Pic
         >
           Times tables
         </button>
-      </div>
-      <Maths
-        key={activeProfile.id}
-        profileId={activeProfile.id}
-        flow={flow}
-        forms={forms}
-        onPractice={(place) => openPractice(place, setView)}
-        onBack={goBack}
-      />
-    </div>
+      }
+    />
   );
 }

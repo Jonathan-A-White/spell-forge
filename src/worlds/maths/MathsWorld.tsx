@@ -3,7 +3,7 @@
 // helper (M10). What is asked, and how an answer counts, is maths-flow.ts's; this draws it, each question in one of drill-forms.ts's forms
 // (type, hear, see, do; 19b), the same form every time for the same question, with the concept's mnemonic picture beside it (19d). The child reads little and is not expected to
 // type: "Not sure" is an answer, and a wrong one is met with a nudge and a way on, never a dead end.
-import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { storageFreshStore } from '../../learn/fresh-store';
 import type { MnemonicNode } from '../../learn/mnemonic-pictures';
 import { useVisibleInterval } from '../../shell/visible-interval';
@@ -28,13 +28,15 @@ export interface MathsWorldProps {
   /** Opens a table in Drill with a row ringed: "Practice the x4 table", offered after a wrong times fact (practice-table.ts). No button when absent. */
   onPractice?: (place: PracticeTable) => void;
   onBack?: () => void;
+  /** A control at the end of the heading's row (the shell's Times tables button): inside the screen, so it adds no strip above one that fills the window. */
+  action?: ReactNode;
 }
 
 const TAP = { minHeight: 'var(--sf-tap-target-size)' } as const;
 
 const BUTTON = 'px-5 sf-control font-bold active:scale-[0.97] transition-transform';
 
-export function MathsWorld({ flow: given, profileId, report, language = 'en', picture, forms = MATHS_FORM_IDS, onPractice, onBack }: MathsWorldProps) {
+export function MathsWorld({ flow: given, profileId, report, language = 'en', picture, forms = MATHS_FORM_IDS, onPractice, onBack, action }: MathsWorldProps) {
   const flow = useMemo(
     () =>
       given ??
@@ -106,6 +108,7 @@ export function MathsWorld({ flow: given, profileId, report, language = 'en', pi
             </button>
           )}
           <h1 className="text-sf-heading text-xl font-bold">{MATHS_SCREEN_NAME}</h1>
+          {action && <div className="ml-auto">{action}</div>}
         </div>
 
         {!loaded && <p className="text-sf-muted">One moment...</p>}
