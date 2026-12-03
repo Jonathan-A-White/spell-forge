@@ -18,11 +18,14 @@ const click = async (element: HTMLElement): Promise<void> => {
   await act(async () => void fireEvent.click(element));
 };
 
-/** Taps a row of Drill and answers it with the number tiles. */
+/** Taps a row of Drill and answers it with the number tiles. A role query works out the accessible name of every button of the page for each call (the page holds
+ * 13 rows), so the open form is found by its answer zone and the tiles and Check by their text among its buttons: a disabled button takes no click, so a tile
+ * or Check that is not live still fails (mw-g2cslw4.17, as mw-g2cslw4.14 did in the steps). */
 const answer = async (label: string, digits: string): Promise<void> => {
   await click(within(screen.getByTestId(`row-${label}`)).getByRole('button'));
-  for (const digit of digits) fireEvent.click(screen.getByRole('button', { name: digit }));
-  await click(screen.getByRole('button', { name: 'Check' }));
+  const pad = screen.getByTestId('answer-zone').closest('form') as HTMLElement;
+  for (const digit of digits) fireEvent.click(within(pad).getByText(digit, { selector: 'button' }));
+  await click(within(pad).getByText('Check', { selector: 'button' }));
 };
 
 beforeEach(() => {
