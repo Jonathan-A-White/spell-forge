@@ -2,6 +2,15 @@
 
 How the rig's tests are shaped (the vault's pwa-best-practices topics 20, 21 and 35 are the reasons; this is the where and the how). The gate is in `CLAUDE.md`.
 
+<!-- toc -->
+
+- [What runs where](#what-runs-where)
+- [The times tables demo taps](#the-times-tables-demo-taps)
+- [Features (BDD)](#features-bdd)
+- [Timing tests](#timing-tests)
+
+<!-- /toc -->
+
 ## What runs where
 
 | Command | What it runs |
