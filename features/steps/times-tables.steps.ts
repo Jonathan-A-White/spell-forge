@@ -1,0 +1,293 @@
+// features/steps/times-tables.steps.ts: runs features/times-tables.feature, the Times tables screen. The screen is drawn on its own over a keep in
+// memory (what the grown-up has ticked and what the child has tried) and a spy for the voice, so nothing speaks and nothing touches the
+// network; the last scenario renders the whole app to prove the way in from Math.
+import '@testing-library/react/dont-cleanup-after-each';
+import { createElement } from 'react';
+import { afterAll, expect, vi } from 'vitest';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { describeFeature, loadFeature } from '@amiceli/vitest-cucumber';
+import { Shell } from '../../src/shell/Shell';
+import { AppProvider } from '../../src/shell/app-context';
+import { useApp } from '../../src/shell/app-state';
+import { currentScreen } from '../../src/shell/report-screen';
+import { setLicenceStatus } from '../../src/shell/licence-gate';
+import { db } from '../../src/data/db';
+import { profileRepo } from '../../src/data/repositories';
+import { DEFAULT_SETTINGS } from '../../src/accessibility/defaults';
+import { mathsGraph, TIMES_TABLES, type MathsNode } from '../../src/learn/maths';
+import { TimesTables } from '../../src/worlds/maths/TimesTables';
+import { memoryKeep, type MathsKept } from '../../src/worlds/maths/maths-store';
+import { leaveTheDoor } from '../../tests/support/leave-the-door';
+
+const feature = await loadFeature('features/times-tables.feature');
+
+const RULE = (mathsGraph.byId.get(TIMES_TABLES) as MathsNode).solid;
+
+let kept: MathsKept;
+let spoken: string[];
+let onBack: ReturnType<typeof vi.fn>;
+
+// Each step is a test of its own, so the phone is reset once per scenario (BeforeEachScenario), not before every step.
+const freshPhone = async (): Promise<void> => {
+  cleanup();
+  setLicenceStatus(undefined);
+  localStorage.clear();
+  window.history.replaceState(null, '', '/');
+  HTMLCanvasElement.prototype.getContext = vi.fn().mockReturnValue(null);
+  await db.delete();
+  await db.open();
+  kept = { placement: null, tries: {} };
+  spoken = [];
+  onBack = vi.fn();
+};
+
+afterAll(() => {
+  cleanup();
+  setLicenceStatus(undefined);
+  db.close();
+});
+
+/** The numbers in "1, 2 and 3" (or "1 and 2"), in order. */
+const numbersIn = (text: string): number[] => (text.match(/\d+/g) ?? []).map(Number);
+
+const opened = (_ctx: unknown, tables: string): void => {
+  kept = { ...kept, tables: numbersIn(tables) };
+};
+
+const none = (): void => {
+  kept = { placement: null, tries: {} };
+};
+
+const solid = (table: number): void => {
+  kept = { ...kept, tableTries: { ...kept.tableTries, [String(table)]: Array.from({ length: RULE.of }, () => true) } };
+};
+
+const screenOpens = async (): Promise<void> => {
+  const speak = async (text: string): Promise<void> => void spoken.push(text);
+  render(createElement(TimesTables, { keep: memoryKeep(kept), speak, onBack }));
+  await screen.findByRole('list', { name: 'Times tables' });
+};
+
+const row = (table: number): HTMLElement => screen.getByTestId(`table-${table}`);
+
+const listedTables = (): number[] =>
+  within(screen.getByRole('list', { name: 'Times tables' }))
+    .getAllByRole('listitem')
+    .map((item) => Number(item.getAttribute('data-testid')?.replace('table-', '')));
+
+const listShows13 = (): void => {
+  expect(listedTables()).toEqual(Array.from({ length: 13 }, (_, i) => i));
+};
+
+const tap = async (name: string | RegExp): Promise<void> => {
+  await act(async () => void fireEvent.click(await screen.findByRole('button', { name })));
+};
+
+const learnTapped = async (table: number): Promise<void> => {
+  await act(async () => void fireEvent.click(within(row(table)).getByRole('button', { name: /^Learn/ })));
+  await screen.findByRole('list', { name: `The ${table} times table` });
+};
+
+const learnRows = (): HTMLElement[] => {
+  const list = screen.getByRole('list', { name: /times table$/ });
+  return within(list).getAllByRole('listitem');
+};
+
+describeFeature(feature, ({ Scenario, BeforeEachScenario }) => {
+  BeforeEachScenario(freshPhone);
+
+  Scenario('AC1: The list shows 13 tables, x0 to x12', ({ Given, When, Then }) => {
+    Given('a child whose grown-up has opened no table', none);
+    When('the Times tables screen opens', screenOpens);
+    Then('the list shows 13 tables, from x0 to x12', listShows13);
+  });
+
+  Scenario('AC2: A table that is not open shows locked, with its reason', ({ Given, When, Then, And }) => {
+    Given('a child whose grown-up has opened the tables {string}', opened);
+    When('the Times tables screen opens', screenOpens);
+    Then('x4 shows locked and says {string}', (_ctx, reason: string) => {
+      expect(row(4)).toHaveTextContent('Locked');
+      expect(row(4)).toHaveTextContent(reason);
+    });
+    And('x4 has no Learn button', () => {
+      expect(within(row(4)).queryByRole('button')).toBeNull();
+    });
+  });
+
+  Scenario('AC2: A table the grown-up ticked is open', ({ Given, When, Then, And }) => {
+    Given('a child whose grown-up has opened the tables {string}', opened);
+    When('the Times tables screen opens', screenOpens);
+    Then('x3 is open and says {string}', (_ctx, status: string) => {
+      expect(row(3)).toHaveTextContent(status);
+      expect(row(3)).not.toHaveTextContent('Locked');
+    });
+    And('x3 has a Learn button', () => {
+      expect(within(row(3)).getByRole('button', { name: /^Learn/ })).toBeInTheDocument();
+    });
+  });
+
+  Scenario('AC2: A table the child has made solid says so', ({ Given, When, Then, And }) => {
+    Given('a child whose grown-up has opened the tables {string}, with x1 solid', (_ctx, tables: string) => {
+      opened(_ctx, tables);
+      solid(1);
+    });
+    When('the Times tables screen opens', screenOpens);
+    Then('x1 is open and says {string}', (_ctx, status: string) => {
+      expect(row(1)).toHaveTextContent(status);
+      expect(within(row(1)).getByRole('button', { name: /^Learn/ })).toBeInTheDocument();
+    });
+    And('x2 is open and says {string}', (_ctx, status: string) => {
+      expect(row(2)).toHaveTextContent(status);
+      expect(within(row(2)).getByRole('button', { name: /^Learn/ })).toBeInTheDocument();
+    });
+  });
+
+  const solidOne = (ctx: unknown, tables: string): void => {
+    opened(ctx, tables);
+    solid(1);
+  };
+  const chipTapped = async (_ctx: unknown, chip: string): Promise<void> => {
+    await tap(chip);
+  };
+
+  Scenario('AC3: The filter has three chips, and Solid and frontier is chosen first', ({ Given, When, Then, And }) => {
+    Given('a child whose grown-up has opened the tables {string}, with x1 solid', solidOne);
+    When('the Times tables screen opens', screenOpens);
+    Then('the chips are {string}, {string} and {string}, with {string} chosen', (_ctx, a: string, b: string, c: string, chosen: string) => {
+      const chips = within(screen.getByRole('group', { name: 'Show' })).getAllByRole('button');
+      expect(chips.map((chip) => chip.textContent)).toEqual([a, b, c]);
+      expect(chips.filter((chip) => chip.getAttribute('aria-pressed') === 'true').map((chip) => chip.textContent)).toEqual([chosen]);
+    });
+    And('the list shows 13 tables, from x0 to x12', listShows13);
+    And('x5 shows locked and says {string}', (_ctx, reason: string) => {
+      expect(row(5)).toHaveTextContent('Locked');
+      expect(row(5)).toHaveTextContent(reason);
+    });
+  });
+
+  Scenario('AC3: The chip Any shows every table, the ones not open as not yet', ({ Given, When, And, Then }) => {
+    Given('a child whose grown-up has opened the tables {string}, with x1 solid', solidOne);
+    When('the Times tables screen opens', screenOpens);
+    And('the chip {string} is tapped', chipTapped);
+    Then('the list shows 13 tables, from x0 to x12', listShows13);
+    And('x5 says {string}', (_ctx, status: string) => {
+      expect(row(5)).toHaveTextContent(status);
+      expect(row(5)).not.toHaveTextContent('Locked');
+    });
+  });
+
+  Scenario('AC3: The chip Solid only shows only the tables that are solid', ({ Given, When, And, Then }) => {
+    Given('a child whose grown-up has opened the tables {string}, with x1 solid', solidOne);
+    When('the Times tables screen opens', screenOpens);
+    And('the chip {string} is tapped', chipTapped);
+    Then('the list shows only x1', () => {
+      expect(listedTables()).toEqual([1]);
+    });
+  });
+
+  Scenario('AC3: The chip Solid and frontier brings the list back', ({ Given, When, And, Then }) => {
+    Given('a child whose grown-up has opened the tables {string}, with x1 solid', solidOne);
+    When('the Times tables screen opens', screenOpens);
+    And('the chip {string} is tapped', chipTapped);
+    And('the chip {string} is chosen again', chipTapped);
+    Then('the list shows 13 tables, from x0 to x12', listShows13);
+    And('x2 is open and says {string}', (_ctx, status: string) => {
+      expect(row(2)).toHaveTextContent(status);
+    });
+  });
+
+  Scenario('AC3: Learn on a table shows 13 rows with their products', ({ Given, When, And, Then }) => {
+    Given('a child whose grown-up has opened the tables {string}', opened);
+    When('the Times tables screen opens', screenOpens);
+    And('Learn is tapped on x4', async () => learnTapped(4));
+    Then('Learn shows 13 rows, from {string} to {string}', (_ctx, first: string, last: string) => {
+      const rows = learnRows();
+      expect(rows).toHaveLength(13);
+      expect(rows[0]).toHaveTextContent(first);
+      expect(rows[12]).toHaveTextContent(last);
+      for (let a = 0; a <= 12; a += 1) expect(rows[a]).toHaveTextContent(String(a * 4));
+    });
+    And('the row {string} shows the product {number}', (_ctx, label: string, product: number) => {
+      const found = learnRows().find((item) => item.textContent?.includes(label));
+      expect(found).toBeDefined();
+      expect(found).toHaveTextContent(String(product));
+    });
+  });
+
+  Scenario('AC3: A tap on a row of Learn says the row out loud', ({ Given, When, And, Then }) => {
+    Given('a child whose grown-up has opened the tables {string}', opened);
+    When('the Times tables screen opens', screenOpens);
+    And('Learn is tapped on x4', async () => learnTapped(4));
+    And('the row {string} is tapped', async (_ctx, label: string) => {
+      const found = learnRows().find((item) => item.textContent?.includes(label))!;
+      await act(async () => void fireEvent.click(within(found).getByRole('button')));
+    });
+    Then('{string} is said out loud', async (_ctx, line: string) => {
+      await waitFor(() => expect(spoken).toEqual([line]));
+    });
+  });
+
+  Scenario('AC3: Back from Learn is the list again', ({ Given, When, And, Then }) => {
+    Given('a child whose grown-up has opened the tables {string}', opened);
+    When('the Times tables screen opens', screenOpens);
+    And('Learn is tapped on x4', async () => learnTapped(4));
+    And('the back arrow is tapped', async () => {
+      await tap('Go back');
+    });
+    Then('the list shows 13 tables, from x0 to x12', async () => {
+      await screen.findByRole('list', { name: 'Times tables' });
+      listShows13();
+      expect(onBack).not.toHaveBeenCalled();
+    });
+  });
+
+  Scenario('AC3: Learn tells the tutor where the child is, and never the products', ({ Given, When, And, Then }) => {
+    Given('a child whose grown-up has opened the tables {string}', opened);
+    When('the Times tables screen opens', screenOpens);
+    And('Learn is tapped on x4', async () => learnTapped(4));
+    Then('the tutor is told the child is on {string} studying the 4 times table', (_ctx, name: string) => {
+      const report = currentScreen();
+      expect(report?.name).toBe(name);
+      expect(report?.facts.join('\n')).toContain('4 times table');
+    });
+    And('the tutor is not told a product', () => {
+      const told = JSON.stringify(currentScreen());
+      expect(told).not.toMatch(/\b28\b|\b48\b|= ?\d/);
+    });
+  });
+
+  Scenario('AC2: The way in from Math is a Times tables button', ({ Given, When, And, Then }) => {
+    Given('a phone that holds the profile {string}', async (_ctx, name: string) => {
+      await profileRepo.create({
+        name,
+        avatar: 'dragon-forge-1',
+        themeId: 'dragon-forge',
+        createdAt: new Date(),
+        settings: { ...DEFAULT_SETTINGS },
+        status: 'active',
+      });
+    });
+    When('SpellForge opens', async () => {
+      function TutorGo({ id }: { id: string }) {
+        const { go } = useApp();
+        return createElement('button', { onClick: () => go(id) }, `tutor goes to ${id}`);
+      }
+      render(createElement(AppProvider, null, createElement(Shell), createElement(TutorGo, { id: 'maths-home' })));
+      await leaveTheDoor();
+      await screen.findByRole('heading', { name: /^Hey, / });
+    });
+    And('the tutor says go to {string}', async (_ctx, id: string) => {
+      fireEvent.click(await screen.findByText(`tutor goes to ${id}`));
+    });
+    And('{string} is tapped', async (_ctx, name: string) => {
+      await tap(name);
+    });
+    Then('the screen {string} is shown', async (_ctx, heading: string) => {
+      expect(await screen.findByRole('heading', { name: heading })).toBeInTheDocument();
+    });
+    And('the list shows 13 tables, from x0 to x12', async () => {
+      await screen.findByRole('list', { name: 'Times tables' });
+      listShows13();
+    });
+  });
+});
