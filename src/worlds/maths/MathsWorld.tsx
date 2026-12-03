@@ -139,6 +139,19 @@ export function MathsWorld({ flow: given, profileId, report, language = 'en', pi
                 if (said !== '') void check(said, hint);
               },
               disabled: result !== null,
+              actions: result ? undefined : (
+                <div className="flex flex-wrap gap-2">
+                  <button type="submit" disabled={text.trim() === ''} style={TAP} className={`${BUTTON} bg-sf-primary text-sf-primary-text disabled:opacity-50`}>
+                    Check
+                  </button>
+                  <button type="button" onClick={() => setHint(true)} style={TAP} className={`${BUTTON} bg-sf-surface border border-sf-border text-sf-text`}>
+                    Hint
+                  </button>
+                  <button type="button" onClick={() => void check('', hint)} style={TAP} className={`${BUTTON} bg-sf-surface border border-sf-border text-sf-text`}>
+                    Not sure
+                  </button>
+                </div>
+              ),
             })}
 
             {hint && !result && <p className="text-sf-text">{question.item.hint}</p>}
@@ -156,19 +169,7 @@ export function MathsWorld({ flow: given, profileId, report, language = 'en', pi
                   Next
                 </button>
               </>
-            ) : (
-              <div className="flex flex-wrap gap-2">
-                <button type="submit" disabled={text.trim() === ''} style={TAP} className={`${BUTTON} bg-sf-primary text-sf-primary-text disabled:opacity-50`}>
-                  Check
-                </button>
-                <button type="button" onClick={() => setHint(true)} style={TAP} className={`${BUTTON} bg-sf-surface border border-sf-border text-sf-text`}>
-                  Hint
-                </button>
-                <button type="button" onClick={() => void check('', hint)} style={TAP} className={`${BUTTON} bg-sf-surface border border-sf-border text-sf-text`}>
-                  Not sure
-                </button>
-              </div>
-            )}
+            ) : null}
           </form>
         )}
       </div>
