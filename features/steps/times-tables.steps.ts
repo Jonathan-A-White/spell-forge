@@ -120,12 +120,19 @@ const checkTapped = async (): Promise<void> => {
   await tap('Check');
 };
 
+// A role query walks the whole page's accessibility tree, and the page holds the 13 rows: about 370 ms for the digit tiles and 180 ms for Check of
+// each row, so a run of 13 rows took 7 s, and still about 70 ms a query inside the form alone, because the accessible name is worked out for every button. Here
+// the open form is found by its answer zone and the tiles and Check by their text among its buttons: a disabled button takes no click, so a tile or Check
+// that is not live still fails the step (mw-g2cslw4.14).
 const everyRowAnswered = async (table: number, wrong: readonly string[]): Promise<void> => {
   for (let a = 0; a <= 12; a += 1) {
     const label = `${table} × ${a}`;
     await practiceRowTapped(undefined, label);
-    answerBuilt(undefined, String(a * table + (wrong.includes(label) ? 1 : 0)));
-    await checkTapped();
+    const form = (await screen.findByTestId('answer-zone')).closest('form') as HTMLElement;
+    for (const digit of String(a * table + (wrong.includes(label) ? 1 : 0))) {
+      fireEvent.click(within(form).getByText(digit, { selector: 'button' }));
+    }
+    await act(async () => void fireEvent.click(within(form).getByText('Check', { selector: 'button' })));
   }
 };
 
