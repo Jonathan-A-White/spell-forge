@@ -5,10 +5,10 @@
 
 import { ALL_TABLES } from '../../learn/maths';
 
-/** What the screen shows: the list of tables, or Learn on one table. */
-export type TimesTablesMode = 'list' | 'learn';
+/** What the screen shows: the list of tables, Learn on one table, or Drill on one (where every tutor link lands: products blank). */
+export type TimesTablesMode = 'list' | 'learn' | 'drill';
 
-/** Where the screen opens. `table` names the table of Learn; a place with no table (or a table that is not ×0 to ×12) opens the list. */
+/** Where the screen opens. `table` names the table of Learn or Drill; a place with no table (or a table that is not ×0 to ×12) opens the list. */
 export interface TimesTablesPlace {
   mode: TimesTablesMode;
   table?: number;
@@ -19,9 +19,9 @@ export const LIST_PLACE: TimesTablesPlace = { mode: 'list' };
 
 let held: TimesTablesPlace | undefined;
 
-/** A place made safe to open at: Learn only with a whole table from ×0 to ×12, else the list. */
+/** A place made safe to open at: Learn or Drill only with a whole table from ×0 to ×12, else the list. */
 export function tidyPlace(place: TimesTablesPlace): TimesTablesPlace {
-  if (place.mode === 'learn' && place.table !== undefined && ALL_TABLES.includes(place.table)) return { mode: 'learn', table: place.table };
+  if (place.mode !== 'list' && place.table !== undefined && ALL_TABLES.includes(place.table)) return { mode: place.mode, table: place.table };
   return LIST_PLACE;
 }
 

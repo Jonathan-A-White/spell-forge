@@ -74,14 +74,15 @@ export function isTutorTalkAnswer(value: unknown): value is TutorTalkAnswer {
   if (!isObject(value)) return false;
   // `undefined` is a field left out, as JSON has it
   const given = Object.fromEntries(Object.entries(value).filter(([, field]) => field !== undefined));
-  if (!hasOnly(given, ['words', 'profile_update', 'goal_suggestion', 'world', 'memory_update', 'form_values', 'form_ask', 'maker_request'])) return false;
+  if (!hasOnly(given, ['words', 'profile_update', 'goal_suggestion', 'world', 'times_table', 'memory_update', 'form_values', 'form_ask', 'maker_request'])) return false;
   if (!isText(given.words, 1000)) return false;
-  const { profile_update, goal_suggestion, world, memory_update, form_values, form_ask, maker_request } = given;
+  const { profile_update, goal_suggestion, world, times_table, memory_update, form_values, form_ask, maker_request } = given;
   if (profile_update !== undefined && !isProfileUpdate(profile_update)) return false;
   if (goal_suggestion !== undefined) {
     if (!isObject(goal_suggestion) || !hasOnly(goal_suggestion, ['id', 'why']) || !isText(goal_suggestion.id) || !isText(goal_suggestion.why, 200)) return false;
   }
   if (world !== undefined && !(typeof world === 'string' && (TALK_WORLDS as readonly string[]).includes(world))) return false;
+  if (times_table !== undefined && !(Number.isInteger(times_table) && (times_table as number) >= 0 && (times_table as number) <= 12)) return false;
   if (memory_update !== undefined && !isMemoryUpdate(memory_update)) return false;
   if (form_values !== undefined) {
     const isValue = (entry: unknown) =>
