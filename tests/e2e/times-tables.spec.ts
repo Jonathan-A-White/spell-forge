@@ -23,23 +23,18 @@ async function fitsThePhone(page: Page): Promise<void> {
 }
 
 /**
- * The screen's own height fills the window and no more: the page (html, body, #root) is the window's height, and the Shell's scroll box has nothing to
- * scroll, so a button strip above a screen that asks for the window's height does not push the page a button's height down.
+ * The page (html, body) is the window's height, and the Times tables button sits in the heading's row, not in a strip above the screen. Math's first question
+ * is a random one and a tall one (a number pad, a voice bar) scrolls inside the Shell's scroll box, so that box having nothing to scroll is not the claim.
  */
-async function fitsTheWindowHeight(page: Page): Promise<void> {
-  const heights = await page.evaluate(() => {
-    const box = document.querySelector('[data-scroll-box]')!;
-    return {
-      window: window.innerHeight,
-      page: document.documentElement.scrollHeight,
-      body: document.body.scrollHeight,
-      boxScroll: box.scrollHeight,
-      boxClient: box.clientHeight,
-    };
-  });
+async function buttonIsInTheHeadingRow(page: Page): Promise<void> {
+  const heights = await page.evaluate(() => ({ window: window.innerHeight, page: document.documentElement.scrollHeight, body: document.body.scrollHeight }));
   expect(heights.page).toBe(heights.window);
   expect(heights.body).toBe(heights.window);
-  expect(heights.boxScroll).toBe(heights.boxClient);
+  const heading = (await page.getByRole('heading', { name: 'Math' }).boundingBox())!;
+  const button = (await page.getByRole('button', { name: 'Times tables' }).boundingBox())!;
+  const middle = button.y + button.height / 2;
+  expect(middle).toBeGreaterThanOrEqual(heading.y);
+  expect(middle).toBeLessThanOrEqual(heading.y + heading.height);
 }
 
 /** Keeps what a grown-up's ticks (×1, ×2, ×3) and the child's tries (×1 solid) leave on the phone, where the Maths keep puts them. */
@@ -79,8 +74,8 @@ test('the Times tables screen: the list, its chips, a lock with its reason and L
   await expect(page.getByRole('heading', { name: 'Math' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Times tables' })).toBeVisible();
   await expect(page.getByText('One moment...')).toBeHidden();
-  // Math's own screen with its Times tables button above it: the page is the window's height, nothing to scroll down
-  await fitsTheWindowHeight(page);
+  // Math's own screen with its Times tables button in the heading's row: the page is the window's height
+  await buttonIsInTheHeadingRow(page);
   await page.getByRole('button', { name: 'Times tables' }).click();
   await expect(page.getByRole('heading', { name: 'Times tables' })).toBeVisible();
 
