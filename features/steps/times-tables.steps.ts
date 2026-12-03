@@ -6,6 +6,11 @@ import { createElement } from 'react';
 import { afterAll, expect, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { describeFeature, loadFeature } from '@amiceli/vitest-cucumber';
+import type { TutorAnswer, TutorTurn } from '../../src/contracts';
+import { tutorRepo } from '../../src/data/repositories';
+import { Homework } from '../../src/worlds/maths/homework';
+import type { MathsFlow, MathsQuestion } from '../../src/worlds/maths/maths-flow';
+import { MathsWorld as MathsScreen } from '../../src/shell/screens/maths';
 import { Shell } from '../../src/shell/Shell';
 import { AppProvider } from '../../src/shell/app-context';
 import { useApp } from '../../src/shell/app-state';
@@ -122,6 +127,85 @@ const everyRowAnswered = async (table: number, wrong: readonly string[]): Promis
     answerBuilt(undefined, String(a * table + (wrong.includes(label) ? 1 : 0)));
     await checkTapped();
   }
+};
+
+// ─── The ways in (mw-g2cslw4.6) ────────────────────────
+
+/** A flow that asks the one question again and again, and says right when the answer is the item's. */
+const askingOnly = (problem: string, answer: string, table?: number): MathsFlow => {
+  const question: MathsQuestion = {
+    key: `fake:${problem}`,
+    stage: 'frontier',
+    nodeId: 'times-tables',
+    nodeName: 'Times tables',
+    form: 'type',
+    item: { problem, answer, hint: 'Skip count by either number.', ...(table === undefined ? {} : { table }) },
+  };
+  return {
+    question: async () => question,
+    answer: async (given) => ({ right: given.trim() === answer, counted: given.trim() === answer, nodeId: 'times-tables', stage: 'frontier', solid: false, placementOver: false }),
+  };
+};
+
+/** The Math screen of the real wiring (screens/maths.tsx), over a flow of its own; the Times tables screen takes over when the view becomes it. */
+function MathsOnItsOwn({ flow }: { flow: MathsFlow }) {
+  const { view } = useApp();
+  return view === 'times-tables' ? createElement(MathsScreen, { view: 'times-tables' }) : createElement(MathsScreen, { flow, forms: ['type'] });
+}
+
+const profileHeld = async (_ctx: unknown, name: string): Promise<void> => {
+  await profileRepo.create({
+    name,
+    avatar: 'dragon-forge-1',
+    themeId: 'dragon-forge',
+    createdAt: new Date(),
+    settings: { ...DEFAULT_SETTINGS },
+    status: 'active',
+  });
+};
+
+const mathAsking = async (_ctx: unknown, problem: string): Promise<void> => {
+  const fact = /^(\d+) × (\d+) = \?$/.exec(problem);
+  const answer = fact ? String(Number(fact[1]) * Number(fact[2])) : '8';
+  render(createElement(AppProvider, null, createElement(MathsOnItsOwn, { flow: askingOnly(problem, answer, fact ? Number(fact[2]) : undefined) })));
+  await screen.findByText(problem);
+};
+
+const answeredInMath = async (_ctx: unknown, problem: string, given: string): Promise<void> => {
+  fireEvent.change(await screen.findByLabelText('Your answer'), { target: { value: given } });
+  await act(async () => void fireEvent.click(screen.getByRole('button', { name: 'Check' })));
+  await screen.findByRole('status');
+  expect(problem).toBeTruthy();
+};
+
+const buttonShown = async (_ctx: unknown, name: string): Promise<void> => {
+  expect(await screen.findByRole('button', { name })).toBeInTheDocument();
+};
+
+const noButton = (_ctx: unknown, name: string): void => {
+  expect(screen.queryByRole('button', { name })).toBeNull();
+};
+
+const buttonTapped = async (_ctx: unknown, name: string): Promise<void> => {
+  await tap(name);
+};
+
+// A homework problem on its own screen: the tutor's answer to it (a probe, or none yet) is a turn, and the way to a table is a spy.
+let practised: ReturnType<typeof vi.fn>;
+
+const homeworkProbed = async (_ctx: unknown, problem: string): Promise<void> => {
+  await homeworkOn(problem, { action: 'math_probe', focus_words: [], prompt_to_child: 'Look at the ones. Which is bigger?', layer_diagnosis: 'math' });
+};
+
+const homeworkOn = async (problem: string, answer?: TutorAnswer): Promise<void> => {
+  const session = await tutorRepo.createSession({ profileId: 'p1', strictness: 'meaning-gated', problemKind: 'plain', targetText: problem });
+  const turns = answer
+    ? [{ id: 't1', sessionId: session.id, index: 1, mode: 'math', sentAt: new Date(), status: 'answered', request: {}, attachments: [], answer } as unknown as TutorTurn]
+    : [];
+  practised = vi.fn();
+  await act(async () => {
+    render(createElement(Homework, { session, targetText: problem, turns, deps: { say: async () => undefined }, onFinished: () => undefined, onPracticeTable: practised }));
+  });
 };
 
 
@@ -437,6 +521,101 @@ describeFeature(feature, ({ Scenario, BeforeEachScenario }) => {
     });
     And('the tray has {number} tiles', (_ctx, count: number) => {
       expect(within(screen.getByRole('list', { name: 'Tiles' })).queryAllByRole('button')).toHaveLength(count);
+    });
+  });
+
+  Scenario('AC3: Home has a Times tables tile that opens the list', ({ Given, When, And, Then }) => {
+    Given('a phone that holds the profile {string}', profileHeld);
+    When('SpellForge opens', async () => {
+      render(createElement(AppProvider, null, createElement(Shell)));
+      await leaveTheDoor();
+      await screen.findByRole('heading', { name: /^Hey, / });
+    });
+    And('the Home tile {string} is tapped', async (_ctx, title: string) => {
+      await act(async () => void fireEvent.click(await screen.findByRole('button', { name: new RegExp(`^${title}`) })));
+    });
+    Then('the screen {string} is shown', async (_ctx, heading: string) => {
+      expect(await screen.findByRole('heading', { name: heading })).toBeInTheDocument();
+    });
+    And('the list shows 13 tables, from x0 to x12', async () => {
+      await screen.findByRole('list', { name: 'Times tables' });
+      listShows13();
+    });
+  });
+
+  Scenario('AC1: A wrong 2 × 4 in Math shows the button Practice the x4 table', ({ Given, And, When, Then }) => {
+    Given('a phone that holds the profile {string}', profileHeld);
+    And('Math is asking {string} of the 4 times table', mathAsking);
+    When('{string} is answered in Math with {string}', answeredInMath);
+    Then('the button {string} is shown', buttonShown);
+  });
+
+  Scenario('AC1: A right 2 × 4 in Math shows no such button', ({ Given, And, When, Then }) => {
+    Given('a phone that holds the profile {string}', profileHeld);
+    And('Math is asking {string} of the 4 times table', mathAsking);
+    When('{string} is answered in Math with {string}', answeredInMath);
+    Then('no button {string} is shown', noButton);
+  });
+
+  Scenario('AC1: A wrong answer to a problem that is not a times fact shows no such button', ({ Given, And, When, Then }) => {
+    Given('a phone that holds the profile {string}', profileHeld);
+    And('Math is asking {string}', mathAsking);
+    When('{string} is answered in Math with {string}', answeredInMath);
+    Then('no button {string} is shown', noButton);
+  });
+
+  Scenario('AC1: The button opens x4 in Drill with the row of 2 × 4 ringed and no product shown', ({ Given, And, When, Then }) => {
+    Given('a phone that holds the profile {string}', profileHeld);
+    And('Math is asking {string} of the 4 times table', mathAsking);
+    When('{string} is answered in Math with {string}', answeredInMath);
+    And('the button {string} is tapped', buttonTapped);
+    Then('Drill is shown on the 4 times table', async () => {
+      expect(await screen.findByRole('list', { name: 'Drill the 4 times table' })).toBeInTheDocument();
+    });
+    And('the row {string} is ringed', (_ctx, label: string) => {
+      expect(practiceRow(label)).toHaveAttribute('data-ringed', 'true');
+      expect(screen.getAllByRole('listitem').filter((item) => item.getAttribute('data-ringed') === 'true')).toHaveLength(1);
+    });
+    And('the row {string} shows no product', (_ctx, label: string) => {
+      expect(practiceRow(label)).toHaveAttribute('data-state', 'blank');
+      expect(practiceRow(label).textContent).not.toMatch(/=\s*\d/);
+    });
+    And('Drill shows 13 rows, none of them showing a product', () => {
+      const rows = within(screen.getByRole('list', { name: 'Drill the 4 times table' })).getAllByRole('listitem');
+      expect(rows).toHaveLength(13);
+      for (const item of rows) expect(item.textContent).not.toMatch(/=\s*\d/);
+    });
+  });
+
+  Scenario("AC1: A table's Drill opened by hand rings no row", ({ Given, When, And, Then }) => {
+    Given('a child whose grown-up has opened the tables {string}', opened);
+    When('the Times tables screen opens', screenOpens);
+    And('Drill is tapped on x4', async () => practiceTapped('Drill', 4));
+    Then('no row is ringed', () => {
+      expect(screen.queryAllByRole('listitem').filter((item) => item.hasAttribute('data-ringed'))).toHaveLength(0);
+    });
+  });
+
+  Scenario('AC2: A wrong times fact in a homework probe shows the button Practice the x4 table', ({ Given, When, Then }) => {
+    Given('a homework problem {string} that the tutor has probed', homeworkProbed);
+    Then('the button {string} is shown', buttonShown);
+    When('the button {string} is tapped', buttonTapped);
+    Then('the table to practise is 4, with the row {string} ringed', (_ctx, label: string) => {
+      expect(practised).toHaveBeenCalledExactlyOnceWith({ table: 4, ring: label });
+    });
+  });
+
+  Scenario('AC2: A homework problem that is not a times fact shows no such button', ({ Given, Then }) => {
+    Given('a homework problem {string} that the tutor has probed', homeworkProbed);
+    Then('no button is offered to practise a table', () => {
+      expect(screen.queryByRole('button', { name: /^Practice the x\d+ table$/ })).toBeNull();
+    });
+  });
+
+  Scenario('AC2: A homework problem that is not yet probed shows no such button', ({ Given, Then }) => {
+    Given('a homework problem {string} that the tutor has not yet answered', async (_ctx, problem: string) => homeworkOn(problem));
+    Then('no button is offered to practise a table', () => {
+      expect(screen.queryByRole('button', { name: /^Practice the x\d+ table$/ })).toBeNull();
     });
   });
 });

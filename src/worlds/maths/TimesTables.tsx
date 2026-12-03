@@ -33,9 +33,9 @@ export function TimesTables({ profileId, keep: givenKeep, speak, onBack }: Times
   const [levels, setLevels] = useState<Levels | null>(null);
   const [extent, setExtent] = useState<Extent>(DEFAULT_EXTENT);
   // A place held for this screen (a tutor's "go" to one table) opens it on Learn, Drill or Fill; a screen opened by hand shows the list.
-  const [at, setAt] = useState<{ mode: Exclude<TimesTablesMode, 'list'>; table: number } | null>(() => {
+  const [at, setAt] = useState<{ mode: Exclude<TimesTablesMode, 'list'>; table: number; ring?: string } | null>(() => {
     const place = peekPlace();
-    return place.mode !== 'list' && place.table !== undefined ? { mode: place.mode, table: place.table } : null;
+    return place.mode !== 'list' && place.table !== undefined ? { mode: place.mode, table: place.table, ...(place.ring ? { ring: place.ring } : {}) } : null;
   });
   // Practice can take a solid table back to learning (a miss is a try), so the list reads the keep again when it comes back.
   const [reads, setReads] = useState(0);
@@ -82,7 +82,7 @@ export function TimesTables({ profileId, keep: givenKeep, speak, onBack }: Times
           <TableList levels={levels} extent={extent} onExtent={setExtent} onLearn={open('learn')} onDrill={open('drill')} onFill={open('fill')} />
         )}
         {levels !== null && at?.mode === 'learn' && <Learn table={at.table} speak={speak} />}
-        {levels !== null && at?.mode === 'drill' && <TableDrill table={at.table} keep={keep} onDone={leave} />}
+        {levels !== null && at?.mode === 'drill' && <TableDrill table={at.table} keep={keep} ringed={at.ring} onDone={leave} />}
         {levels !== null && at?.mode === 'fill' && <TableFill table={at.table} keep={keep} onDone={leave} />}
       </div>
     </div>

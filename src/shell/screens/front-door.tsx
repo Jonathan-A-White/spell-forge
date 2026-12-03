@@ -12,6 +12,7 @@ import { createTutorTalkSend } from '../../features/front-door/tutor-talk-send';
 import { doorContext } from '../../features/front-door/door-context';
 import { askGreeting, createMakerRequests, createMakerSender, forgetAsk, pendingAsk } from '../../features/requests';
 import { useApp } from '../app-state';
+import { openPractice } from '../../worlds/maths/practice-table';
 import { screenContext } from '../report-screen';
 import { HOME_VIEW, openView, type ViewId } from '../worlds';
 
@@ -128,6 +129,7 @@ export function FrontDoorWorld({ view }: { view: ViewId | null }) {
           onProfileChange={app.setActiveProfile}
           shared={app.shared}
           onSharedUsed={() => app.setShared(null)}
+          onPracticeTable={(place) => openPractice(place, setView)}
         />
       );
 

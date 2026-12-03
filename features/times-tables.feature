@@ -150,3 +150,62 @@ Feature: The Times tables screen
     And the row "4 × 6" is tapped with it
     Then the row "4 × 6" shows 24 and stays filled
     And the tray has 12 tiles
+
+  # Ways in (mw-g2cslw4.6): a Times tables tile on Home, and, after a wrong times fact in Math or in a homework probe, a button that opens that table in
+  # Drill with the row of the fact ringed. Drill, never Learn: it shows no product. A fact is a row of its table, either way round: the fact
+  # 2 × 4 is the row "4 × 2" of the 4 times table.
+
+  Scenario: AC3: Home has a Times tables tile that opens the list
+    Given a phone that holds the profile "Rowan"
+    When SpellForge opens
+    And the Home tile "Times tables" is tapped
+    Then the screen "Times tables" is shown
+    And the list shows 13 tables, from x0 to x12
+
+  Scenario: AC1: A wrong 2 × 4 in Math shows the button Practice the x4 table
+    Given a phone that holds the profile "Rowan"
+    And Math is asking "2 × 4 = ?" of the 4 times table
+    When "2 × 4 = ?" is answered in Math with "9"
+    Then the button "Practice the x4 table" is shown
+
+  Scenario: AC1: A right 2 × 4 in Math shows no such button
+    Given a phone that holds the profile "Rowan"
+    And Math is asking "2 × 4 = ?" of the 4 times table
+    When "2 × 4 = ?" is answered in Math with "8"
+    Then no button "Practice the x4 table" is shown
+
+  Scenario: AC1: A wrong answer to a problem that is not a times fact shows no such button
+    Given a phone that holds the profile "Rowan"
+    And Math is asking "What is 5 + 3?"
+    When "What is 5 + 3?" is answered in Math with "9"
+    Then no button "Practice the x4 table" is shown
+
+  Scenario: AC1: The button opens x4 in Drill with the row of 2 × 4 ringed and no product shown
+    Given a phone that holds the profile "Rowan"
+    And Math is asking "2 × 4 = ?" of the 4 times table
+    When "2 × 4 = ?" is answered in Math with "9"
+    And the button "Practice the x4 table" is tapped
+    Then Drill is shown on the 4 times table
+    And the row "4 × 2" is ringed
+    And the row "4 × 2" shows no product
+    And Drill shows 13 rows, none of them showing a product
+
+  Scenario: AC1: A table's Drill opened by hand rings no row
+    Given a child whose grown-up has opened the tables "1, 2, 3 and 4"
+    When the Times tables screen opens
+    And Drill is tapped on x4
+    Then no row is ringed
+
+  Scenario: AC2: A wrong times fact in a homework probe shows the button Practice the x4 table
+    Given a homework problem "2 × 4 = ?" that the tutor has probed
+    Then the button "Practice the x4 table" is shown
+    When the button "Practice the x4 table" is tapped
+    Then the table to practise is 4, with the row "4 × 2" ringed
+
+  Scenario: AC2: A homework problem that is not a times fact shows no such button
+    Given a homework problem "A shop sells 24 apples in 3 bags. How many in each bag?" that the tutor has probed
+    Then no button is offered to practise a table
+
+  Scenario: AC2: A homework problem that is not yet probed shows no such button
+    Given a homework problem "2 × 4 = ?" that the tutor has not yet answered
+    Then no button is offered to practise a table

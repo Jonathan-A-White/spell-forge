@@ -17,6 +17,8 @@ export interface TableDrillProps {
   keep: MathsKeep;
   /** The app language the problem is spoken in; English when absent. */
   language?: string;
+  /** The label of the row to ring ('4 × 2'): where "Practice the x4 table" starts. A ring shows no product and asks nothing; the row is tapped as any other. */
+  ringed?: string;
   /** Leave Drill (the list of tables again). */
   onDone?: () => void;
 }
@@ -26,7 +28,7 @@ const BUTTON = 'px-5 sf-control font-bold active:scale-[0.97] transition-transfo
 
 type Note = { right: true } | { right: false; hint: string };
 
-export function TableDrill({ table, keep, language = 'en', onDone }: TableDrillProps) {
+export function TableDrill({ table, keep, language = 'en', ringed, onDone }: TableDrillProps) {
   const grid = useMemo(() => timesTable(table), [table]);
   const places = useMemo(() => grid.rows.map((row) => cellName(grid, row, 0)), [grid]);
   const [drill, setDrill] = useState<Drill>(() => startRun(places));
@@ -137,7 +139,7 @@ export function TableDrill({ table, keep, language = 'en', onDone }: TableDrillP
           const state = stateOf(place);
           const tappable = state === 'blank' || state === 'open';
           return (
-            <li key={place} data-testid={`row-${row.label}`} data-state={state}>
+            <li key={place} data-testid={`row-${row.label}`} data-state={state} {...(row.label === ringed ? { 'data-ringed': 'true' } : {})}>
               <button
                 type="button"
                 disabled={!tappable}
@@ -146,7 +148,7 @@ export function TableDrill({ table, keep, language = 'en', onDone }: TableDrillP
                 style={TAP}
                 className={`w-full flex items-center justify-between gap-3 px-4 rounded-xl border text-sf-text active:scale-[0.99] transition-transform ${
                   state === 'open' ? 'bg-sf-surface border-sf-primary border-2' : 'bg-sf-surface border-sf-border'
-                }`}
+                } ${row.label === ringed && state !== 'right' ? 'ring-4 ring-sf-primary' : ''}`}
               >
                 <span className="text-lg font-bold">{row.label}</span>
                 <span className="text-lg">{state === 'right' ? `= ${row.cells[0].form}` : '= ?'}</span>

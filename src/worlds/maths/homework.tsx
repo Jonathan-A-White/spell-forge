@@ -17,6 +17,7 @@ import type { TutorDeps } from '../../features/tutor/tutor-flow';
 import { CameraIcon, CheckIcon, PencilIcon, RetryIcon, SayAgainButton, SendIcon, Waiting } from '../../features/tutor/pictures';
 import { TutorSpeechBar } from '../../features/tutor/speech-bar';
 import { ConceptPicture } from './ConceptPicture';
+import { practiceFor, practiceLabel, type PracticeTable } from './practice-table';
 import { tutorSayFor } from '../../features/tutor/tutor-voice';
 
 const LARGE_TEXT = {
@@ -46,11 +47,13 @@ export interface HomeworkProps {
   node?: string;
   /** The picture for a concept, or undefined when there is none to show: the picture module's when absent (Kestrel 19d). */
   picture?: (node: MnemonicNode) => Promise<string | undefined>;
+  /** Opens a table in Drill with a row ringed, for "Practice the x4 table" after a probe of a times fact; no such button when absent. */
+  onPracticeTable?: (place: PracticeTable) => void;
   /** The session has ended well: the closing line, for the screen to keep showing. */
   onFinished: (closingLine: string) => void;
 }
 
-export function Homework({ session, targetText, turns, deps, node, picture, onFinished }: HomeworkProps) {
+export function Homework({ session, targetText, turns, deps, node, picture, onPracticeTable, onFinished }: HomeworkProps) {
   const licensed = useSyncExternalStore(subscribeLicence, () => licenceState() !== 'unlicensed');
   const [text, setText] = useState('');
   const [photo, setPhoto] = useState<File | null>(null);
@@ -121,6 +124,8 @@ export function Homework({ session, targetText, turns, deps, node, picture, onFi
   const confirmed = action === 'confirm_answer';
   const done = action === 'done';
   const showForm = !waiting && !confirmed && !done && (!probing || retriedAfter === latest?.id);
+  // a probe of a times fact (the problem is read as a fact here: nodeForProblem knows only the listed problems) offers its table, in Drill
+  const practice = probing && onPracticeTable ? practiceFor(targetText) : null;
   const canSend = !sending && (photo !== null || text.trim().length > 0);
 
   return (
@@ -156,6 +161,10 @@ export function Homework({ session, targetText, turns, deps, node, picture, onFi
 
       {probing && retriedAfter !== latest?.id && latest && (
         <button type="button" onClick={() => { setRetriedAfter(latest.id); setText(''); setPhoto(null); }} className={`${PRIMARY} ${ICON_BUTTON}`} style={TAP}><RetryIcon />Try again</button>
+      )}
+
+      {practice && onPracticeTable && (
+        <button type="button" onClick={() => onPracticeTable(practice)} className={SECONDARY} style={TAP}>{practiceLabel(practice.table)}</button>
       )}
 
       {showForm && !licensed && <LicenceLine />}

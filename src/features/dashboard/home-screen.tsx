@@ -28,7 +28,7 @@ interface HomeScreenProps {
   coinBalance: CoinBalance | null;
   learningProgress: WordLearningProgress[];
   gradeGoal?: number;
-  onNavigate: (view: 'progress' | 'practice' | 'practice-games' | 'quiz' | 'learning' | 'list-editor' | 'settings' | 'word-lists' | 'share' | 'monster-stable' | 'coin-history' | 'practice-calendar' | 'tutor' | 'maths-home', wordFilter?: Set<string>) => void;
+  onNavigate: (view: 'progress' | 'practice' | 'practice-games' | 'quiz' | 'learning' | 'list-editor' | 'settings' | 'word-lists' | 'share' | 'monster-stable' | 'coin-history' | 'practice-calendar' | 'tutor' | 'maths-home' | 'times-tables', wordFilter?: Set<string>) => void;
   onSwitchProfile: () => void;
   hasMultipleProfiles: boolean;
 }
@@ -267,6 +267,16 @@ export function HomeScreen({
               accent="from-indigo-500/20 to-sky-500/10"
               iconColor="text-indigo-500"
             />
+
+            {/* Times tables — the tables x0 to x12, one tap from Home */}
+            <NavCard
+              title="Times tables"
+              subtitle="Tables from 0 to 12"
+              icon={<TimesTablesIcon />}
+              onClick={() => onNavigate('times-tables')}
+              accent="from-amber-500/20 to-yellow-500/10"
+              iconColor="text-amber-500"
+            />
           </div>
 
           {/* My Words — combined word lists + add words */}
@@ -404,6 +414,14 @@ function GamesIcon() {
       <rect x="13" y="2" width="9" height="9" rx="1" />
       <rect x="2" y="13" width="9" height="9" rx="1" />
       <path d="M17.5 13v9M13 17.5h9" />
+    </svg>
+  );
+}
+
+function TimesTablesIcon() {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} className="w-7 h-7">
+      <path d="M6 6l12 12M18 6L6 18" />
     </svg>
   );
 }

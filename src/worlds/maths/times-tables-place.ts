@@ -15,6 +15,8 @@ export const TABLE_MODES: readonly TimesTablesMode[] = ['learn', 'drill', 'fill'
 export interface TimesTablesPlace {
   mode: TimesTablesMode;
   table?: number;
+  /** The label of the one row to ring in Drill ('4 × 2'): where a tutor's or a wrong answer's "Practice the x4 table" starts; only Drill takes it. */
+  ring?: string;
 }
 
 /** The list: where the screen opens when nothing is held. */
@@ -22,9 +24,14 @@ export const LIST_PLACE: TimesTablesPlace = { mode: 'list' };
 
 let held: TimesTablesPlace | undefined;
 
-/** A place made safe to open at: Learn, Drill or Fill only with a whole table from ×0 to ×12, else the list. */
+/** Is this the label of a row of the table ('4 × 2' of the 4 times table)? */
+const isRowOf = (ring: string | undefined, table: number): boolean => ring !== undefined && ALL_TABLES.some((a) => ring === `${table} × ${a}`);
+
+/** A place made safe to open at: Learn, Drill or Fill only with a whole table from ×0 to ×12, else the list; a ring only in Drill and only on a row of the table. */
 export function tidyPlace(place: TimesTablesPlace): TimesTablesPlace {
-  if (TABLE_MODES.includes(place.mode) && place.table !== undefined && ALL_TABLES.includes(place.table)) return { mode: place.mode, table: place.table };
+  if (TABLE_MODES.includes(place.mode) && place.table !== undefined && ALL_TABLES.includes(place.table)) {
+    return place.mode === 'drill' && isRowOf(place.ring, place.table) ? { mode: place.mode, table: place.table, ring: place.ring } : { mode: place.mode, table: place.table };
+  }
   return LIST_PLACE;
 }
 

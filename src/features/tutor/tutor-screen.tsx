@@ -11,7 +11,7 @@ import type { Profile, TutorSession, TutorStrictness, TutorTurn } from '../../co
 import { tutorRepo } from '../../data/repositories';
 import { useVisibleInterval } from '../../shell/visible-interval';
 import { GristInFlight } from '../../grist';
-import { MathLoop } from './math-loop';
+import { MathLoop, type MathLoopProps } from './math-loop';
 import { GrownUps } from '../../worlds/grown-ups/GrownUps';
 import { ReadingLoop } from './reading-loop';
 import { SayAgainButton, Waiting } from './pictures';
@@ -33,6 +33,8 @@ export interface TutorScreenProps {
   shared?: SharedItem | null;
   /** Called once the shared picture has been sent or dropped. */
   onSharedUsed?: () => void;
+  /** Opens a table in Drill with a row ringed ("Practice the x4 table" after a probe of a times fact); no such button when absent. */
+  onPracticeTable?: MathLoopProps['onPracticeTable'];
 }
 
 interface Snapshot {
@@ -64,7 +66,7 @@ function currentProblemTurn(turns: TutorTurn[]): TutorTurn | undefined {
   return turns.filter((t) => t.mode === 'problem-in').sort((a, b) => b.index - a.index)[0];
 }
 
-export function TutorScreen({ profile, onBack, onProfileChange, deps = {}, shared, onSharedUsed }: TutorScreenProps) {
+export function TutorScreen({ profile, onBack, onProfileChange, deps = {}, shared, onSharedUsed, onPracticeTable }: TutorScreenProps) {
   const [snapshot, setSnapshot] = useState<Snapshot | null>(null);
   const [strictness, setStrictness] = useState<TutorStrictness>(profile.settings.tutorStrictness ?? 'meaning-gated');
   const [text, setText] = useState(shared?.text ?? '');
@@ -270,7 +272,7 @@ export function TutorScreen({ profile, onBack, onProfileChange, deps = {}, share
       <div className="space-y-4">
         <p className="text-sf-muted text-sm">{answeredKind === 'plain' ? 'A plain problem' : answeredKind === 'word' ? 'A word problem' : 'Your problem'}</p>
         {session && (mathsStarted || mathTurns.length > 0 ? (
-          <MathLoop session={session} targetText={answeredText} turns={mathTurns} deps={deps} onFinished={setFarewell} />
+          <MathLoop session={session} targetText={answeredText} turns={mathTurns} deps={deps} onPracticeTable={onPracticeTable} onFinished={setFarewell} />
         ) : (
           <ReadingLoop
             session={session}

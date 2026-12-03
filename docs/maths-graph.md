@@ -161,7 +161,7 @@ open the node asks as it always did (2 to 10, mixed), and so does the placement 
 ## The Times tables screen (mw-g2cslw4.4)
 
 `src/worlds/maths/TimesTables.tsx` is the screen over the grid (`times-tables-list.ts` holds what it reads off the levels as pure code: the chips, the standings, the lock reason), the view `times-tables` of the Maths world (`src/shell/worlds.ts`, drawn by `src/shell/screens/maths.tsx`;
-Math reaches it by the Times tables button above its own screen, the Home tile is a later story).
+Math reaches it by the Times tables button above its own screen and Home by its Times tables tile; after a wrong times fact in Math, or a probe of one in homework, "Practice the x4 table" opens that table in Drill with the row of the fact ringed (`practice-table.ts`: the fact is read by `factOf`, the table is the one the fact was asked of, else the larger factor; Drill, never Learn, so no product is shown)).
 
 - The list: the 13 tables ×0 to ×12, each **Solid**, **Learning** or locked. A table is open when `standingOf(cell, tableLevels(kept), extent)` says `open`: a grown-up's tick (or the next-table rule) opens it,
   and its tries make it solid. A table that is not open says what it waits for: `Opens when x3 is solid` for ×4 (the table before it in the school order, `opensWhen`), and `A grown-up can open it` for ×0, ×1 and any

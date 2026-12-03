@@ -66,7 +66,8 @@ test('a button is native-feel and the hover washes on Home let a tap through (mw
 });
 
 // mw-79en7t.86: Home's Math and Tutor tiles sat outside the tile grid, so they ran together, out of line, short of the right edge.
-// A layout claim is proven on the rendered boxes: the six tiles share two columns of one width, a gap apart.
+// A layout claim is proven on the rendered boxes: the tiles share two columns of one width, a gap apart.
+// mw-g2cslw4.6: Home has seven tiles now, the Times tables tile being the one on the last row, in the left column.
 for (const width of [390, 360]) {
   test(`Home's tiles line up in two columns at ${width} wide (mw-79en7t.86)`, async ({ page }) => {
     await page.setViewportSize({ width, height: 844 });
@@ -84,8 +85,8 @@ for (const width of [390, 360]) {
       expect(found, name).not.toBeNull();
       return found!;
     };
-    const [progress, learn, games, quiz, math, tutor] = [
-      await box('Progress'), await box('Learn'), await box('Games'), await box('Quiz'), await box('Math'), await box('Tutor'),
+    const [progress, learn, games, quiz, math, tutor, times] = [
+      await box('Progress'), await box('Learn'), await box('Games'), await box('Quiz'), await box('Math'), await box('Tutor'), await box('Times tables'),
     ];
     const near = (a: number, b: number) => expect(Math.abs(a - b)).toBeLessThanOrEqual(1);
 
@@ -103,6 +104,10 @@ for (const width of [390, 360]) {
     near(math.y, tutor.y);
     // a row's gap below the row above
     near(math.y - (games.y + games.height), gap);
+    // the Times tables tile is the seventh: the left column again, the same width, a gap below Math
+    near(times.x, math.x);
+    near(times.width, math.width);
+    near(times.y - (math.y + math.height), gap);
     await shot(page, `home-tiles-${width}`);
   });
 }

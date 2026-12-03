@@ -9,6 +9,7 @@ import type { MnemonicNode } from '../../learn/mnemonic-pictures';
 import { useVisibleInterval } from '../../shell/visible-interval';
 import { ConceptPicture } from './ConceptPicture';
 import { MATHS_FORM_IDS, formFor, openForm, type MathsFormId } from './drill-forms';
+import { practiceFor, practiceLabel, type PracticeTable } from './practice-table';
 import { createMathsFlow, storageGraphStore, storageKeep, type MathsAnswer, type MathsFlow, type MathsQuestion } from './maths-flow';
 import { IDLE_LOOK_MS, MATHS_SCREEN_NAME, screenReport, type ScreenReport } from './maths-report';
 
@@ -24,6 +25,8 @@ export interface MathsWorldProps {
   picture?: (node: MnemonicNode) => Promise<string | undefined>;
   /** The forms a question may be put in (drill-forms.ts); all four when absent. */
   forms?: readonly MathsFormId[];
+  /** Opens a table in Drill with a row ringed: "Practice the x4 table", offered after a wrong times fact (practice-table.ts). No button when absent. */
+  onPractice?: (place: PracticeTable) => void;
   onBack?: () => void;
 }
 
@@ -31,7 +34,7 @@ const TAP = { minHeight: 'var(--sf-tap-target-size)' } as const;
 
 const BUTTON = 'px-5 sf-control font-bold active:scale-[0.97] transition-transform';
 
-export function MathsWorld({ flow: given, profileId, report, language = 'en', picture, forms = MATHS_FORM_IDS, onBack }: MathsWorldProps) {
+export function MathsWorld({ flow: given, profileId, report, language = 'en', picture, forms = MATHS_FORM_IDS, onPractice, onBack }: MathsWorldProps) {
   const flow = useMemo(
     () =>
       given ??
@@ -91,6 +94,8 @@ export function MathsWorld({ flow: given, profileId, report, language = 'en', pi
     if (text.trim() !== '') void check(text, hint);
   };
 
+  const practice = onPractice && question && result && !result.answer.right ? practiceFor(question.item.problem, question.item.table) : null;
+
   return (
     <div className="min-h-screen bg-sf-bg p-4">
       <div className="max-w-lg mx-auto">
@@ -138,6 +143,12 @@ export function MathsWorld({ flow: given, profileId, report, language = 'en', pi
             {result ? (
               <>
                 <Feedback result={result} question={question} />
+                {/* a wrong times fact: its table in Drill, which shows no product (the fact is read from the problem; the table it was asked of is the first choice) */}
+                {onPractice && practice && (
+                  <button type="button" onClick={() => onPractice(practice)} style={TAP} className={`${BUTTON} bg-sf-surface border border-sf-border text-sf-text`}>
+                    {practiceLabel(practice.table)}
+                  </button>
+                )}
                 <button type="button" onClick={next} style={TAP} className={`${BUTTON} bg-sf-primary text-sf-primary-text`}>
                   Next
                 </button>
