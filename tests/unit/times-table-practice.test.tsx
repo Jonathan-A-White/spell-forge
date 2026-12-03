@@ -1,4 +1,4 @@
-// tests/unit/times-table-practice.test.tsx: counting in Drill and Fill (mw-g2cslw4.5, design decision 4 A, PROVISIONAL): a run's first miss writes one
+// tests/unit/times-table-practice.test.tsx: counting in Drill and Fill (mw-g2cslw4.5, design decision 4, option A, still to be confirmed): a run's first miss writes one
 // uncounted try for the table, a run with only rights writes none, and practice never makes a table solid. Also the voice way of answering a Drill row.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';

@@ -1,7 +1,7 @@
 // src/worlds/maths/times-table-fill.tsx — Fill one times table (Kestrel, mw-g2cslw4.5): the 13 rows with their products blank and the 13 products laid out as
 // shuffled tiles. He taps a tile and then a row (or a row and then a tile): a right tile stays in its row, a wrong one goes back to the tiles. Show fills the
 // rest for him, so a child who is stuck is never left stuck. The run is learn-kit/table's (startFill, placeTile, showTheRest, fillScore). Counting is Drill's
-// (design decision 4, PROVISIONAL A): a run's first slip writes one uncounted try for the table (recordTableMiss, maths-flow.ts); a clean Fill never counts.
+// (design decision 4, option A, still to be confirmed by the Governor): a run's first slip writes one uncounted try for the table (recordTableMiss, maths-flow.ts); a clean Fill never counts.
 import { useMemo, useState } from 'react';
 import { cellName, fillOf, fillScore, placeTile, showTheRest, slipWritten, startFill, type Fill } from 'learn-kit/table';
 import { timesTable } from '../../learn/maths';

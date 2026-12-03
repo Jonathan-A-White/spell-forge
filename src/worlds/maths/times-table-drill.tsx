@@ -1,7 +1,7 @@
 // src/worlds/maths/times-table-drill.tsx — Drill on one times table (Kestrel, mw-g2cslw4.5): the 13 rows with their products blank; he taps a row and gives the
 // answer by number tiles or by voice (DoForm, ask-forms.tsx), and the phone checks it (checkAnswer, never self-graded). A right answer fills the row with its
 // product; a wrong one (or "Not sure") shows the hint and leaves the row blank; when every row is graded the score reads "N of M" and "Drill the missed again"
-// asks only the missed rows. The run is learn-kit/table's (startRun, gradeCell, scoreOf, drillMissed). Counting (design decision 4, PROVISIONAL A): a run's first
+// asks only the missed rows. The run is learn-kit/table's (startRun, gradeCell, scoreOf, drillMissed). Counting (design decision 4, option A, still to be confirmed by the Governor): a run's first
 // miss writes one uncounted try for the table (recordTableMiss, maths-flow.ts) and rights here never count, so practice cannot make a table solid.
 import { useMemo, useState, type FormEvent } from 'react';
 import { cellName, drillMissed, gradeCell, markMissWritten, revealCell, scoreOf, startRun, type Drill } from 'learn-kit/table';
