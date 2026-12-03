@@ -4,7 +4,14 @@
     "date": "2026-12-03",
     "story": "mw-g2cslw4.5",
     "kind": "new",
-    "text": "Each open times table can now be practised two ways, Drill (answer each row by number tiles or by voice) and Fill (put the shuffled answers in their rows)."
+    "text": "Each open times table can now be practiced two ways, Drill (answer each row by number tiles or by voice) and Fill (put the shuffled answers in their rows)."
+  },
+  {
+    "version": "0.2.23",
+    "date": "2026-12-03",
+    "story": "mw-g2cslw4.7",
+    "kind": "new",
+    "text": "the tutor can send him straight to the times table he got wrong, to practice it, without telling him the answer."
   },
   {
     "version": "0.2.22",
