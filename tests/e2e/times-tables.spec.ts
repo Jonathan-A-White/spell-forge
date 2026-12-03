@@ -1,0 +1,101 @@
+// tests/e2e/times-tables.spec.ts: the Times tables screen at a phone's 390x844, in a real browser, on the built app (the config's preview, the phone project).
+// A new child opens Math from Home, taps Times tables (the button above Math's own screen) and sees the list x0 to x12: x1 solid, x2 and x3 learning (what a
+// grown-up's tick and a child's tries put on the phone, written to localStorage the way the Maths keep writes them), the rest locked with their reason. The
+// chips change the list, Learn on x3 shows its 13 rows with their products, and each screen sits inside the window with nothing to scroll sideways and a shot kept.
+//
+// Run: npx playwright test tests/e2e/times-tables.spec.ts --project=phone (it builds the app and serves it on this worktree's own port).
+import { expect, test, type Page } from '@playwright/test';
+import { shot } from './shot';
+import { leaveTheDoor } from './door';
+import { noTapGuard } from './tap-guard';
+
+test.use({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block' });
+
+async function fitsThePhone(page: Page): Promise<void> {
+  const widths = await page.evaluate(() => ({
+    window: window.innerWidth,
+    page: document.documentElement.scrollWidth,
+    body: document.body.scrollWidth,
+  }));
+  expect(widths.window).toBe(390);
+  expect(widths.page).toBeLessThanOrEqual(widths.window);
+  expect(widths.body).toBeLessThanOrEqual(widths.window);
+}
+
+/** Keeps what a grown-up's ticks (×1, ×2, ×3) and the child's tries (×1 solid) leave on the phone, where the Maths keep puts them. */
+async function keepTheTables(page: Page): Promise<void> {
+  await page.evaluate(async () => {
+    const profileId = await new Promise<string>((resolve, reject) => {
+      const open = indexedDB.open('SpellForgeDB');
+      open.onerror = () => reject(open.error);
+      open.onsuccess = () => {
+        const all = open.result.transaction('profiles').objectStore('profiles').getAll();
+        all.onerror = () => reject(all.error);
+        all.onsuccess = () => resolve((all.result[0] as { id: string }).id);
+      };
+    });
+    const keep = { placement: null, tries: {}, tables: [1, 2, 3], tableTries: { '1': Array.from({ length: 12 }, () => true) } };
+    localStorage.setItem(`sf-maths-keep:${profileId}`, JSON.stringify(keep));
+  });
+}
+
+test('the Times tables screen: the list, its chips, a lock with its reason and Learn, at 390x844', async ({ page }) => {
+  const pageErrors: string[] = [];
+  page.on('pageerror', (error) => pageErrors.push(error.message));
+  await noTapGuard(page);
+
+  // --- A new child is welcomed, then Home; what the grown-up ticked is kept on the phone ---
+  await page.goto('/spell-forge/');
+  await expect(page.getByRole('heading', { name: 'Welcome to Kestrel!' })).toBeVisible();
+  await page.getByPlaceholder('Enter your name').fill('Rowan');
+  await page.getByRole('button', { name: 'Next' }).click();
+  await page.getByRole('button', { name: 'Start Forging!' }).click();
+  await leaveTheDoor(page);
+  await expect(page.getByRole('heading', { name: 'Hey, Rowan!' })).toBeVisible();
+  await keepTheTables(page);
+
+  // --- The way in: Home, Math, and the Times tables button above Math ---
+  await page.getByRole('button', { name: /^Math/ }).click();
+  await expect(page.getByRole('heading', { name: 'Math' })).toBeVisible();
+  await page.getByRole('button', { name: 'Times tables' }).click();
+  await expect(page.getByRole('heading', { name: 'Times tables' })).toBeVisible();
+
+  // --- The list: 13 tables, x1 solid, x2 and x3 learning, the rest locked with the reason ---
+  const list = page.getByRole('list', { name: 'Times tables' });
+  await expect(list.getByRole('listitem')).toHaveCount(13);
+  await expect(page.getByTestId('table-1')).toContainText('Solid');
+  await expect(page.getByTestId('table-2')).toContainText('Learning');
+  await expect(page.getByTestId('table-3')).toContainText('Learning');
+  await expect(page.getByTestId('table-4')).toContainText('Locked');
+  await expect(page.getByTestId('table-4')).toContainText('Opens when x3 is solid');
+  await expect(page.getByTestId('table-4').getByRole('button')).toHaveCount(0);
+  await fitsThePhone(page);
+  await shot(page, 'times-tables-list');
+
+  // --- The chips change the list ---
+  await page.getByRole('button', { name: 'Solid only' }).click();
+  await expect(list.getByRole('listitem')).toHaveCount(1);
+  await page.getByRole('button', { name: 'Any' }).click();
+  await expect(list.getByRole('listitem')).toHaveCount(13);
+  await expect(page.getByTestId('table-4')).toContainText('Not yet');
+  await page.getByRole('button', { name: 'Solid and frontier' }).click();
+  await expect(page.getByTestId('table-4')).toContainText('Locked');
+
+  // --- Learn on x3: 13 rows with their products ---
+  await page.getByRole('button', { name: 'Learn the ×3 table' }).click();
+  await expect(page.getByRole('heading', { name: 'The 3 times table' })).toBeVisible();
+  const rows = page.getByRole('list', { name: 'The 3 times table' }).getByRole('listitem');
+  await expect(rows).toHaveCount(13);
+  await expect(rows.nth(0)).toContainText('3 × 0');
+  await expect(rows.nth(7)).toContainText('3 × 7');
+  await expect(rows.nth(7)).toContainText('21');
+  await expect(rows.nth(12)).toContainText('36');
+  await fitsThePhone(page);
+  await shot(page, 'times-tables-learn');
+
+  // --- Back is the list again, and back again is Math ---
+  await page.getByRole('button', { name: 'Go back' }).click();
+  await expect(page.getByRole('list', { name: 'Times tables' }).getByRole('listitem')).toHaveCount(13);
+
+  expect(pageErrors).toEqual([]);
+});

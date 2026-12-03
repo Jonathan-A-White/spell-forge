@@ -23,8 +23,9 @@ const browserEnv = existsSync(extraLibDir)
   ? { ...process.env, LD_LIBRARY_PATH: [extraLibDir, process.env.LD_LIBRARY_PATH].filter(Boolean).join(':') }
   : undefined;
 
-const PHONE_SPEC = '**/phone-width.spec.ts';
-const NOT_PHONE_SPEC = '**/!(phone-width).spec.ts';
+// The phone project's specs: the first screen, and the Times tables screen (mw-g2cslw4.4), both against the built app.
+const PHONE_SPECS = ['**/phone-width.spec.ts', '**/times-tables.spec.ts'];
+const NOT_PHONE_SPEC = '**/!(phone-width|times-tables).spec.ts';
 const DEFAULT_TEST_MATCH = '**/*.@(spec|test).?(c|m)[jt]s?(x)';
 
 export default defineConfig({
@@ -50,14 +51,14 @@ export default defineConfig({
   projects: [
     {
       name: 'chromium',
-      ...playwrightTimingFilter({ testMatch: [DEFAULT_TEST_MATCH], testIgnore: [PHONE_SPEC] }),
+      ...playwrightTimingFilter({ testMatch: [DEFAULT_TEST_MATCH], testIgnore: PHONE_SPECS }),
       use: { ...devices['Desktop Chrome'], channel: 'chromium', launchOptions: { env: browserEnv } },
     },
     // `npx playwright test --project=phone`: the specs that prove a layout claim, at a phone's 390x844, against the built app.
     {
       name: 'phone',
       // every spec but the phone one is ignored, so MW_TIMING=only (whose testMatch is the timing globs alone) does not run a timing spec here too
-      ...playwrightTimingFilter({ testMatch: [PHONE_SPEC], testIgnore: [NOT_PHONE_SPEC] }),
+      ...playwrightTimingFilter({ testMatch: PHONE_SPECS, testIgnore: [NOT_PHONE_SPEC] }),
       use: {
         ...devices['Desktop Chrome'],
         channel: 'chromium',

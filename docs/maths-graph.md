@@ -16,6 +16,7 @@ and the two share no code, so each can change on its own.
 - [Proving on a problem he has not met (Kestrel 20a)](#proving-on-a-problem-he-has-not-met-kestrel-20a)
 - [The times tables (mw-w87e3oc.2)](#the-times-tables-mw-w87e3oc2)
 - [The times table grid (mw-g2cslw4.3)](#the-times-table-grid-mw-g2cslw43)
+- [The Times tables screen (mw-g2cslw4.4)](#the-times-tables-screen-mw-g2cslw44)
 - [What the maths loop handles today](#what-the-maths-loop-handles-today)
 - [The SAT Math domains](#the-sat-math-domains)
 - [The competition tier](#the-competition-tier)
@@ -155,6 +156,19 @@ open the node asks as it always did (2 to 10, mixed), and so does the placement 
   Tries are kept per table, not per fact (`tableTries`), so every row of a table shares one standing.
 - `factOf(problem)`: the two factors of a fact written as `timesFact` writes it (`'2 × 4 = ?'` gives `[2, 4]`), or `null`. `nodeForProblem` knows only a node's listed problems, so a
   homework problem that is a times fact is read here.
+
+## The Times tables screen (mw-g2cslw4.4)
+
+`src/worlds/maths/TimesTables.tsx` is the screen over the grid (`times-tables-list.ts` holds what it reads off the levels as pure code: the chips, the standings, the lock reason), the view `times-tables` of the Maths world (`src/shell/worlds.ts`, drawn by `src/shell/screens/maths.tsx`;
+Math reaches it by the Times tables button above its own screen, the Home tile is a later story).
+
+- The list: the 13 tables ×0 to ×12, each **Solid**, **Learning** or locked. A table is open when `standingOf(cell, tableLevels(kept), extent)` says `open`: a grown-up's tick (or the next-table rule) opens it,
+  and its tries make it solid. A table that is not open says what it waits for: `Opens when x3 is solid` for ×4 (the table before it in the school order, `opensWhen`), and `A grown-up can open it` for ×0, ×1 and any
+  table whose predecessor is already solid. Tries are kept for a table, not a fact, so the chips work on the list of tables.
+- The chips, Any, Solid and frontier (first), Solid only: Any shows all 13, a table not open as **Not yet**; Solid and frontier shows all 13, a table not open as **Locked**; Solid only lists only the tables that are solid.
+- Learn on an open table: its 13 facts with their products (the Governor's decision of 2026-12-03: Learn shows the products, as a study chart; every tutor link lands in Drill). A tap on a row says it out loud
+  ('4 times 7 is 28') through the one speech engine. The screen tells the tutor its name and which table, never a product.
+- `times-tables-place.ts` is the small held place a screen is asked to open at (`holdPlace({ mode: 'learn', table: 4 })` before `openView('times-tables')`); the screen takes it once, and a screen opened by hand shows the list.
 
 ## What the maths loop handles today
 
