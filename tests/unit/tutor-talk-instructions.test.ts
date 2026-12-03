@@ -79,6 +79,16 @@ describe('the tutor-talk instructions', () => {
     const request = JSON.parse(readFileSync('grinds/tutor-talk.request.schema.json', 'utf8')) as { properties: Record<string, unknown> };
     for (const field of Object.keys(request.properties)) expect(parts[1].text, field).toContain(`\`${field}\``);
   });
+  // mw-g2cslw4.7: the tutor opens a times table from talk, always in Drill (the Governor's decision 1 A), saying the table
+  // and never a product; part 10 checks it again.
+  it('say in part 6 that a times_table opens Drill and the words state no product, and check it in part 10', () => {
+    const open = parts[5].text.replace(/\s+/g, ' ');
+    expect(open).toContain('`times_table`');
+    expect(open).toMatch(/in Drill/);
+    expect(open).toMatch(/never a product/);
+    expect(parts[9].text.replace(/\s+/g, ' ')).toMatch(/`times_table`[^\n]*no product/);
+  });
+
   // mw-79en7t.81: the answer sometimes left out maker_request when the words offered to pass the wish on (2 of 3 sends of
   // the maker-request example). The rule is held three times, as on Lampas bible-talk (mw-pn6o9b): by the opening bold
   // line of its part, by the field list of part 2 and by the last check of part 10.

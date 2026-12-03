@@ -43,6 +43,12 @@
       "description": "The world to open now, when he chose one in this turn. Absent otherwise.",
       "enum": ["spelling", "maths"]
     },
+    "times_table": {
+      "description": "A times table to open now in Drill, by its number (4 for the 4 times table), when he chose one in this turn or a times fact he got wrong belongs to it. Drill asks the facts with their products blank, so it hands no answer over. Absent otherwise.",
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 12
+    },
     "memory_update": {
       "description": "What the talk should remember beyond its turns: facts to add or remove, and the summary so far.",
       "type": "object",
