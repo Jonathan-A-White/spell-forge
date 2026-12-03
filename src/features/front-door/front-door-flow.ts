@@ -2,15 +2,17 @@
 // tutor-talk grind (grinds/tutor-talk.json) through @voice-kit/talks' turn loop, the talk kept in the kit's Dexie store, the
 // request built by tutor-talk-request.ts under its budget. The answer is carried out here: its profile_update folds into the
 // learner profile with the turn it came from (getting-to-know.ts), its world opens by id through the registry's one place
-// (src/shell/worlds.ts openWorld, over openView). With no licence no grind is called: the flow offers the worlds instead
-// (src/shell/licence-gate.ts). An answer's maker_request becomes the reply's `maker`, the offer of the Send button
-// (src/features/requests). The screen (FrontDoor.tsx) speaks and draws what this returns.
+// (src/shell/worlds.ts openWorld, over openView), and its times_table opens that table in Drill through the place 'times-table'
+// (mw-g2cslw4.7: every tutor link lands in Drill, products blank, never in Learn, which shows them). With no licence no grind
+// is called: the flow offers the worlds instead (src/shell/licence-gate.ts). An answer's maker_request becomes the reply's
+// `maker`, the offer of the Send button (src/features/requests). The screen (FrontDoor.tsx) speaks and draws what this returns.
 import { emptyProfile, valuesOf, type LearnResult } from 'learn-kit/learner';
 import { createTalks, defineRegistry, type AskOptions, type MemoryUpdate, type OutgoingPicture, type TalkStore, type TutorStore } from 'voice-kit/talks';
 import { createDexieStore } from 'voice-kit/talks/dexie';
 import { profileRepo, tutorRepo } from '../../data/repositories';
 import { NO_LICENCE_LINE, gateGrind } from '../../shell/licence-gate';
-import { openWorld, type ViewId } from '../../shell/worlds';
+import { openView, openWorld, type ViewId } from '../../shell/worlds';
+import { clearPlace, holdPlace } from '../../worlds/maths/times-tables-place';
 import type { MakerOffer } from '../requests/file-from-talk';
 import { answerOfProblem, guardTalkAnswer } from '../tutor/answer-guard';
 import { foldProfileUpdate, turnRef, type ProfileUpdate } from './getting-to-know';
@@ -32,6 +34,8 @@ export interface TutorTalkAnswer {
   profile_update?: ProfileUpdate;
   goal_suggestion?: { id: string; why: string };
   world?: TalkWorld;
+  /** A times table, 0 to 12, to open in Drill. */
+  times_table?: number;
   memory_update?: MemoryUpdate;
   /** The ask the app cannot meet, set when `words` offers to pass it on to the maker. */
   maker_request?: { summary: string };
@@ -66,7 +70,9 @@ export type FrontDoorReply =
       /** The id of the answer's turn, as the learner profile keeps it. */
       turn: string;
       world?: TalkWorld;
-      /** Whether the world opened (a world with no screen yet does not). */
+      /** The times table opened in Drill; it opens instead of the world when an answer names both. */
+      times_table?: number;
+      /** Whether the world or the times table opened (a world with no screen yet does not). */
       opened: boolean;
       /** What became of each value of the profile update, in order. */
       learned: LearnResult[];
@@ -83,7 +89,10 @@ export interface FrontDoorFlow {
   ask(talkId: string, message: string, options?: AskOptions): Promise<FrontDoorReply>;
 }
 
-/** The registry of what the front door's tutor may open: one place, a world by its id. */
+/** The view a times table opens on (src/shell/worlds.ts). */
+const TIMES_TABLES_VIEW = 'times-tables';
+
+/** The registry of what the front door's tutor may open: a world by its id, and a times table, in Drill, by its number. */
 export function frontDoorRegistry(open: (view: ViewId) => void) {
   return defineRegistry({
     places: [
@@ -94,6 +103,19 @@ export function frontDoorRegistry(open: (view: ViewId) => void) {
         open: async (args) => {
           const { world } = args as { world: TalkWorld };
           if (!openWorld(world, open)) throw new Error(`${world} has no screen yet`);
+        },
+      },
+      {
+        name: 'times-table',
+        tell: 'opens one times table, 0 to 12, in Drill, where he answers each fact himself',
+        args: { type: 'object', properties: { table: { type: 'integer', minimum: 0, maximum: 12 } }, required: ['table'], additionalProperties: false },
+        open: async (args) => {
+          const { table } = args as { table: number };
+          // Drill, never Learn: Learn shows the products, so no tutor link hands an answer over
+          holdPlace({ mode: 'drill', table });
+          if (openView(TIMES_TABLES_VIEW, open)) return;
+          clearPlace();
+          throw new Error('the Times tables screen is not there');
         },
       },
     ],
@@ -147,12 +169,20 @@ export function createFrontDoorFlow(deps: FrontDoorFlowDeps): FrontDoorFlow {
     const { answer, talk, reply, user } = await talks.ask(talkId, message, options);
     const turn = turnRef(talkId, talk.turns.length - 1);
     const learned = answer.profile_update ? (await foldProfileUpdate(deps.profileId, answer.profile_update, turn, reply.at)).results : [];
-    const opened = answer.world ? (await registry.open('world', { world: answer.world })).ok : false;
+    // a times table is a place in the math world: it opens instead of the world, never after it
+    const table = answer.times_table;
+    const opened =
+      table !== undefined
+        ? (await registry.open('times-table', { table })).ok
+        : answer.world
+          ? (await registry.open('world', { world: answer.world })).ok
+          : false;
     return {
       kind: 'answer',
       words: answer.words,
       turn,
       ...(answer.world ? { world: answer.world } : {}),
+      ...(table !== undefined ? { times_table: table } : {}),
       opened,
       learned,
       ...(answer.goal_suggestion ? { goal: { ...answer.goal_suggestion } } : {}),

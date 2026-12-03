@@ -12,6 +12,7 @@ import { createFrontDoorFlow, type TutorTalkAnswer, type TutorTalkSend } from '.
 import { foldProfileUpdate, turnRef } from '../../src/features/front-door/getting-to-know';
 import { setLicenceStatus } from '../../src/shell/licence-gate';
 import type { ViewId } from '../../src/shell/worlds';
+import { clearPlace, peekPlace } from '../../src/worlds/maths/times-tables-place';
 
 const CHECKED_AT = 1_760_000_000_000;
 
@@ -32,6 +33,7 @@ beforeEach(async () => {
   store = createDexieStore({ name: `front-door-flow-test-${++storeCount}`, indexedDB, IDBKeyRange });
   profileId = (await profileRepo.createLearner('Sam', 'dragon-forge', { ...DEFAULT_SETTINGS })).id;
   opened.length = 0;
+  clearPlace();
 });
 
 afterEach(() => {
@@ -106,6 +108,49 @@ describe('the front door flow (mw-79en7t.39)', () => {
 
     expect(reply).toMatchObject({ kind: 'answer', world: 'maths', opened: true });
     expect(opened).toEqual(['maths-home']);
+  });
+
+  // mw-g2cslw4.7: the tutor sends him to a times table from talk. Every tutor link lands in Drill, where the products are
+  // blank and he answers them, never in Learn, which shows them (the Governor's decision 1 A, 2026-12-03).
+  it('mw-g2cslw4.7 AC2: an answer with times_table 4 opens the Times tables view on x4 in Drill', async () => {
+    const flow = flowWith(fakeGrind({ words: 'Let us practice the 4 times table together.', times_table: 4 }));
+    const reply = await flow.ask(await flow.start(), 'I got two times four wrong');
+
+    expect(reply).toMatchObject({ kind: 'answer', times_table: 4, opened: true });
+    expect(opened).toEqual(['times-tables']);
+    expect(peekPlace()).toEqual({ mode: 'drill', table: 4 });
+  });
+
+  it('mw-g2cslw4.7: a times table and a world in one answer open the table alone', async () => {
+    const flow = flowWith(fakeGrind({ words: 'The 7 times table it is.', world: 'maths', times_table: 7 }));
+    const reply = await flow.ask(await flow.start(), 'sevens please');
+
+    expect(reply).toMatchObject({ kind: 'answer', world: 'maths', times_table: 7, opened: true });
+    expect(opened).toEqual(['times-tables']);
+    expect(peekPlace()).toEqual({ mode: 'drill', table: 7 });
+  });
+
+  it('mw-g2cslw4.7: a reply with no times_table holds no place on the Times tables screen', async () => {
+    const flow = flowWith(fakeGrind({ words: 'Math! Here we go.', world: 'maths' }));
+    await flow.ask(await flow.start(), 'math please');
+
+    expect(peekPlace()).toEqual({ mode: 'list' });
+  });
+
+  it('mw-g2cslw4.7 AC3: a reply that gives his sum away becomes the teaching turn, and the times table still opens in Drill', async () => {
+    const flow = createFrontDoorFlow({
+      send: fakeGrind({ words: 'Two times four is 8. Let us practice the 4 times table.', times_table: 4 }),
+      store,
+      profileId,
+      open: (view) => opened.push(view),
+      now: () => CHECKED_AT,
+      answers: async () => ['8'],
+    });
+    const reply = await flow.ask(await flow.start(), 'what is 2 x 4');
+
+    expect(reply.kind === 'answer' && reply.words).not.toMatch(/\b8\b|eight/i);
+    expect(reply).toMatchObject({ kind: 'answer', times_table: 4, opened: true });
+    expect(peekPlace()).toEqual({ mode: 'drill', table: 4 });
   });
 
   it('a guessed field is kept as a guess, and a told one later replaces it', async () => {

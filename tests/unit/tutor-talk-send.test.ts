@@ -197,6 +197,7 @@ describe('isTutorTalkAnswer is the answer schema (grinds/tutor-talk.answer.schem
         profile_update: { age: 13, gender: 'boy', experience: 'some', learnerKind: 'quick', speed: 'steady', notes: ['likes dragons'], guessed: ['age'] },
         goal_suggestion: { id: 'spell-it', why: 'you said so' },
         world: 'spelling',
+        times_table: 4,
         memory_update: { add: ['likes dragons'], remove: ['old'], summary: 'so far' },
         form_values: [{ field: 'name', value: 'Sam' }],
         form_ask: 'name',
@@ -222,6 +223,10 @@ describe('isTutorTalkAnswer is the answer schema (grinds/tutor-talk.answer.schem
       { words: 'Hi', form_values: [{ field: 'name' }] },
       { words: 'Hi', form_values: Array.from({ length: 9 }, () => ({ field: 'a', value: 'b' })) },
       { words: 'Hi', form_ask: '' },
+      { words: 'Hi', times_table: 13 },
+      { words: 'Hi', times_table: -1 },
+      { words: 'Hi', times_table: 2.5 },
+      { words: 'Hi', times_table: '4' },
       [],
     ];
     for (const value of refused) expect(isTutorTalkAnswer(value), JSON.stringify(value)).toBe(false);

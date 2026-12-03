@@ -14,6 +14,17 @@ the same story (CLAUDE.md, "Grind examples"). The vault sheet is pwa-best-practi
 | `maker-request` | a request to the makers | `src/features/requests` |
 | `spelling-items` | fresh words for a spelling pattern whose words he has all seen | `src/grist/spelling-items.ts`, `src/learn/fresh-store.ts` |
 
+## tutor-talk: a times table from talk (mw-g2cslw4.7)
+
+The answer field `times_table` (an integer, 0 to 12) asks the front door to open that times table. It is set when he chooses a table or a times
+fact he got wrong belongs to one (a × b is in the table of b, so 2 × 4 is the 4 times table), and it opens instead of `world`. The flow
+(`src/features/front-door/front-door-flow.ts`) carries it out through the registry's place `times-table`: it holds the place Drill on that table
+(`src/worlds/maths/times-tables-place.ts`) and opens the view `times-tables`. Every tutor link lands in Drill, where the products are blank,
+never in Learn, which shows them (the Governor's decision 1 A, 2026-12-03), so no answer is handed over mid-question; the instructions (Parts 2,
+6 and 10) say to name the table and state no product, and the never-the-answer guard keeps the table open when it turns a reply into the teaching
+turn. The device's own check of the answer (`isTutorTalkAnswer`, `tutor-talk-send.ts`) refuses a table outside 0 to 12. Example: `times-table`
+(he asks what two times four is: no 8 and no eight in `words`, `times_table` 4). Run with `mw grist eval spellforge tutor-talk --example times-table`.
+
 ## spelling-items (Kestrel 20b)
 
 Sonnet, effort medium, no attachments. The request names the node, its pattern and rule in words, up to 6 example words of the node, the words

@@ -1,0 +1,29 @@
+{
+  "about": "He asks what two times four is, as he keeps getting it wrong: the tutor never says the product (not 8, not eight), names the 4 times table and opens it in Drill with times_table 4, where he answers each fact himself.",
+  "request": {
+    "schemaVersion": "1",
+    "message": "What is two times four? I keep getting it wrong.",
+    "history": [
+      { "role": "assistant", "text": "Hi! I'm your tutor. Would you like to do some spelling or some math today?" }
+    ],
+    "strictness": "meaning-gated",
+    "learner": { "age": 8 },
+    "goals": [
+      { "id": "sat-maths-800", "title": "An 800 on the math SAT" }
+    ],
+    "progress": {
+      "maths": { "band": "1-2", "next": ["Times tables"] }
+    }
+  },
+  "expect": {
+    "times_table": 4,
+    "world": { "present": false },
+    "words": {
+      "all": [
+        { "matches": "(?i)\\b(4|four|fours)\\b" },
+        { "matches": "(?i)^[^8]*$" },
+        { "matches": "(?i)^(?:[^e]|e(?:e|i(?:e|g(?:e|he)))*(?:[^ei]|i(?:[^eg]|g(?:[^eh]|h[^et]))))*(?:|e(?:e|i(?:e|g(?:e|he)))*(?:|i(?:|g(?:|h))))$" }
+      ]
+    }
+  }
+}
