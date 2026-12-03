@@ -1,5 +1,12 @@
 [
   {
+    "version": "0.2.22",
+    "date": "2026-12-03",
+    "story": "mw-g2cslw4.4",
+    "kind": "new",
+    "text": "Math has a Times tables screen that lists the tables from ×0 to ×12, shows which are open or locked, and lets a child study an open table row by row."
+  },
+  {
     "version": "0.2.20",
     "date": "2026-11-21",
     "story": "mw-w87e3oc.2",
