@@ -1,5 +1,12 @@
 [
   {
+    "version": "0.2.24",
+    "date": "2026-12-03",
+    "story": "mw-g2cslw4.6",
+    "kind": "new",
+    "text": "Home has a Times tables tile, and after a wrong times fact in Math or in homework help a button opens that table in Drill with the missed fact marked."
+  },
+  {
     "version": "0.2.23",
     "date": "2026-12-03",
     "story": "mw-g2cslw4.5",
