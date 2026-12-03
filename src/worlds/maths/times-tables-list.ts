@@ -2,7 +2,7 @@
 // table stands under a chip, which tables a chip lists, and what a table that is not open waits for. TimesTables.tsx draws it.
 
 import { EXTENTS, standingOf, type Extent, type Levels, type Standing } from 'learn-kit/table';
-import { ALL_TABLES, SCHOOL_ORDER, tableNeed, timesTable } from '../../learn/maths';
+import { ALL_TABLES, FACTS_PER_TABLE, SCHOOL_ORDER, tableNeed, timesFact, timesTable, type MathsItem } from '../../learn/maths';
 
 export const TIMES_TABLES_SCREEN_NAME = 'Times tables';
 
@@ -32,3 +32,13 @@ export function tablesShown(standing: ReadonlyMap<number, Standing>, extent: Ext
 
 /** The line a fact is said as: '4 × 7' and '28' are '4 times 7 is 28'. */
 export const say = (label: string, product: string): string => `${label.replace(' × ', ' times ')} is ${product}`;
+
+/** The question a row asks: its label as the problem ('4 × 7 = ?'), the answer and the hint of the matching fact. */
+export function drillItem(table: number, other: number): MathsItem {
+  // timesFact(table, k + 13) writes the fact as `${table} × ${a} = ?`, the way the row is labelled; its a goes through all of 0 to 12 as k does
+  for (let k = 0; k < FACTS_PER_TABLE; k += 1) {
+    const fact = timesFact(table, k + FACTS_PER_TABLE);
+    if (fact.problem === `${table} × ${other} = ?`) return fact;
+  }
+  return { problem: `${table} × ${other} = ?`, answer: String(table * other), hint: 'Skip count by the table, as many jumps as the other number says.', table };
+}

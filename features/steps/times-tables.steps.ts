@@ -93,6 +93,38 @@ const learnRows = (): HTMLElement[] => {
   return within(list).getAllByRole('listitem');
 };
 
+// ─── Drill and Fill (mw-g2cslw4.5) ────────────────────────
+
+const practiceTapped = async (word: 'Drill' | 'Fill', table: number): Promise<void> => {
+  await act(async () => void fireEvent.click(within(row(table)).getByRole('button', { name: new RegExp(`^${word}`) })));
+  await screen.findByRole('list', { name: `${word} the ${table} times table` });
+};
+
+/** A row of Drill or Fill, by its label ('4 × 7'). */
+const practiceRow = (label: string): HTMLElement => screen.getByTestId(`row-${label}`);
+
+const practiceRowTapped = async (_ctx: unknown, label: string): Promise<void> => {
+  await act(async () => void fireEvent.click(within(practiceRow(label)).getByRole('button')));
+};
+
+const answerBuilt = (_ctx: unknown, answer: string): void => {
+  for (const digit of answer) fireEvent.click(screen.getByRole('button', { name: digit }));
+};
+
+const checkTapped = async (): Promise<void> => {
+  await tap('Check');
+};
+
+const everyRowAnswered = async (table: number, wrong: readonly string[]): Promise<void> => {
+  for (let a = 0; a <= 12; a += 1) {
+    const label = `${table} × ${a}`;
+    await practiceRowTapped(undefined, label);
+    answerBuilt(undefined, String(a * table + (wrong.includes(label) ? 1 : 0)));
+    await checkTapped();
+  }
+};
+
+
 describeFeature(feature, ({ Scenario, BeforeEachScenario }) => {
   BeforeEachScenario(freshPhone);
 
@@ -288,6 +320,123 @@ describeFeature(feature, ({ Scenario, BeforeEachScenario }) => {
     And('the list shows 13 tables, from x0 to x12', async () => {
       await screen.findByRole('list', { name: 'Times tables' });
       listShows13();
+    });
+  });
+  Scenario('AC1: Drill blanks the products and a right answer by number tiles marks the row', ({ Given, When, And, Then }) => {
+    Given('a child whose grown-up has opened the tables {string}', opened);
+    When('the Times tables screen opens', screenOpens);
+    And('Drill is tapped on x4', async () => practiceTapped('Drill', 4));
+    And('the row {string} is tapped', practiceRowTapped);
+    And('the answer {string} is built from the tiles', answerBuilt);
+    And('Check is tapped', checkTapped);
+    Then('the row {string} is marked right and shows the product {number}', (_ctx, label: string, product: number) => {
+      expect(practiceRow(label)).toHaveAttribute('data-state', 'right');
+      expect(practiceRow(label)).toHaveTextContent(String(product));
+    });
+    And('Drill shows 13 rows, from {string} to {string}, and the other 12 show no product', (_ctx, first: string, last: string) => {
+      const rows = within(screen.getByRole('list', { name: 'Drill the 4 times table' })).getAllByRole('listitem');
+      expect(rows).toHaveLength(13);
+      expect(rows[0]).toHaveTextContent(first);
+      expect(rows[12]).toHaveTextContent(last);
+      const blank = rows.filter((item) => item.getAttribute('data-state') === 'blank');
+      expect(blank).toHaveLength(12);
+      for (const item of blank) expect(item.textContent).not.toMatch(/=\s*\d/);
+    });
+  });
+
+  Scenario('AC2: A wrong answer in Drill shows the hint and does not mark the row', ({ Given, When, And, Then }) => {
+    Given('a child whose grown-up has opened the tables {string}', opened);
+    When('the Times tables screen opens', screenOpens);
+    And('Drill is tapped on x4', async () => practiceTapped('Drill', 4));
+    And('the row {string} is tapped', practiceRowTapped);
+    And('the answer {string} is built from the tiles', answerBuilt);
+    And('Check is tapped', checkTapped);
+    Then('the hint {string} is shown', (_ctx, hint: string) => {
+      expect(screen.getByTestId('drill-note')).toHaveTextContent(hint);
+    });
+    And('the row {string} is not marked right and shows no product', (_ctx, label: string) => {
+      expect(practiceRow(label)).not.toHaveAttribute('data-state', 'right');
+      expect(practiceRow(label).textContent).not.toMatch(/=\s*\d/);
+    });
+  });
+
+  Scenario('AC2: Drill scores N of M, and Drill the missed again asks only the missed rows', ({ Given, When, And, Then }) => {
+    Given('a child whose grown-up has opened the tables {string}', opened);
+    When('the Times tables screen opens', screenOpens);
+    And('Drill is tapped on x4', async () => practiceTapped('Drill', 4));
+    And('every row is answered, getting {string} and {string} wrong', async (_ctx, a: string, b: string) => everyRowAnswered(4, [a, b]));
+    Then('the score reads {string}', (_ctx, score: string) => {
+      expect(screen.getByTestId('score')).toHaveTextContent(new RegExp(`^${score}$`));
+    });
+    When('Drill the missed again is tapped', async () => tap('Drill the missed again'));
+    Then('only the rows {string} and {string} are asked', (_ctx, a: string, b: string) => {
+      const asked = within(screen.getByRole('list', { name: 'Drill the 4 times table' }))
+        .getAllByRole('listitem')
+        .filter((item) => item.getAttribute('data-state') === 'blank')
+        .map((item) => item.getAttribute('data-testid'));
+      expect(asked).toEqual([`row-${a}`, `row-${b}`]);
+    });
+    And('every other row shows its product', () => {
+      const shown = within(screen.getByRole('list', { name: 'Drill the 4 times table' }))
+        .getAllByRole('listitem')
+        .filter((item) => item.getAttribute('data-state') !== 'blank');
+      expect(shown).toHaveLength(11);
+      for (const item of shown) expect(item.textContent).toMatch(/=\s*\d/);
+    });
+  });
+
+  Scenario('AC3: A Drill run that is all right is scored and leaves the table as it was', ({ Given, When, And, Then }) => {
+    Given('a child whose grown-up has opened the tables {string}', opened);
+    When('the Times tables screen opens', screenOpens);
+    And('Drill is tapped on x4', async () => practiceTapped('Drill', 4));
+    And('every row is answered, getting no row wrong', async () => everyRowAnswered(4, []));
+    Then('the score reads {string}', (_ctx, score: string) => {
+      expect(screen.getByTestId('score')).toHaveTextContent(new RegExp(`^${score}$`));
+    });
+    And('Drill the missed again is not offered', () => {
+      expect(screen.queryByRole('button', { name: 'Drill the missed again' })).toBeNull();
+    });
+  });
+
+  Scenario('AC3: Drill tells the tutor where the child is, and never the products', ({ Given, When, And, Then }) => {
+    Given('a child whose grown-up has opened the tables {string}', opened);
+    When('the Times tables screen opens', screenOpens);
+    And('Drill is tapped on x4', async () => practiceTapped('Drill', 4));
+    Then('the tutor is told the child is on {string} drilling the 4 times table', (_ctx, name: string) => {
+      const report = currentScreen();
+      expect(report?.name).toBe(name);
+      expect(report?.facts.join('\n')).toContain('Drilling the 4 times table');
+    });
+    And('the tutor is not told a product', () => {
+      const told = JSON.stringify(currentScreen());
+      expect(told).not.toMatch(/\b28\b|\b48\b|= ?\d/);
+    });
+  });
+
+  Scenario('AC3: Fill lays the products as tiles, and a wrong tile goes back while a right one stays in its row', ({ Given, When, And, Then }) => {
+    Given('a child whose grown-up has opened the tables {string}', opened);
+    When('the Times tables screen opens', screenOpens);
+    And('Fill is tapped on x4', async () => practiceTapped('Fill', 4));
+    And('the tile {string} is tapped', async (_ctx, form: string) => {
+      const tray = screen.getByRole('list', { name: 'Tiles' });
+      await act(async () => void fireEvent.click(within(tray).getAllByRole('button', { name: form })[0]));
+    });
+    And('the row {string} is tapped', practiceRowTapped);
+    Then('the row {string} is still empty and the tile {string} is still on the tray', (_ctx, label: string, form: string) => {
+      expect(practiceRow(label)).toHaveAttribute('data-state', 'empty');
+      expect(within(screen.getByRole('list', { name: 'Tiles' })).getAllByRole('button', { name: form })).toHaveLength(1);
+    });
+    When('the tile {string} is tapped instead', async (_ctx, form: string) => {
+      const tray = screen.getByRole('list', { name: 'Tiles' });
+      await act(async () => void fireEvent.click(within(tray).getAllByRole('button', { name: form })[0]));
+    });
+    And('the row {string} is tapped with it', practiceRowTapped);
+    Then('the row {string} shows {number} and stays filled', (_ctx, label: string, product: number) => {
+      expect(practiceRow(label)).toHaveAttribute('data-state', 'filled');
+      expect(practiceRow(label)).toHaveTextContent(String(product));
+    });
+    And('the tray has {number} tiles', (_ctx, count: number) => {
+      expect(within(screen.getByRole('list', { name: 'Tiles' })).queryAllByRole('button')).toHaveLength(count);
     });
   });
 });

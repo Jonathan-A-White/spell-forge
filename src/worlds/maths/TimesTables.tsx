@@ -11,7 +11,9 @@ import { useReportScreen } from '../../shell/report-screen';
 import { tableLevels, tableNeed, timesTable } from '../../learn/maths';
 import { storageKeep, type MathsKeep } from './maths-store';
 import { CHIPS, CHIP_LABEL, TIMES_TABLES_SCREEN_NAME, opensWhen, say, standings, tablesShown } from './times-tables-list';
-import { clearPlace, peekPlace } from './times-tables-place';
+import { clearPlace, peekPlace, type TimesTablesMode } from './times-tables-place';
+import { TableDrill } from './times-table-drill';
+import { TableFill } from './times-table-fill';
 
 export interface TimesTablesProps {
   /** The child whose place in the tables is shown; needed when no `keep` is given. */
@@ -30,11 +32,14 @@ export function TimesTables({ profileId, keep: givenKeep, speak, onBack }: Times
   const keep = useMemo(() => givenKeep ?? storageKeep(profileId ?? 'learner'), [givenKeep, profileId]);
   const [levels, setLevels] = useState<Levels | null>(null);
   const [extent, setExtent] = useState<Extent>(DEFAULT_EXTENT);
-  // A place held for this screen (a tutor's "go" to one table) opens it on Learn; a screen opened by hand shows the list.
-  const [learning, setLearning] = useState<number | null>(() => {
+  // A place held for this screen (a tutor's "go" to one table) opens it on Learn, Drill or Fill; a screen opened by hand shows the list.
+  const [at, setAt] = useState<{ mode: Exclude<TimesTablesMode, 'list'>; table: number } | null>(() => {
     const place = peekPlace();
-    return place.mode === 'learn' && place.table !== undefined ? place.table : null;
+    return place.mode !== 'list' && place.table !== undefined ? { mode: place.mode, table: place.table } : null;
   });
+  // Practice can take a solid table back to learning (a miss is a try), so the list reads the keep again when it comes back.
+  const [reads, setReads] = useState(0);
+  const open = (mode: Exclude<TimesTablesMode, 'list'>) => (table: number) => setAt({ mode, table });
 
   useEffect(() => {
     let alive = true;
@@ -44,16 +49,22 @@ export function TimesTables({ profileId, keep: givenKeep, speak, onBack }: Times
     return () => {
       alive = false;
     };
-  }, [keep]);
+  }, [keep, reads]);
 
   // The place is taken once: it is let go as the screen is drawn (peeked above, so a render drawn twice reads it twice).
   useEffect(() => {
     clearPlace();
   }, []);
 
-  useReportScreen(TIMES_TABLES_SCREEN_NAME, learning === null ? ['Choosing a times table'] : [`Studying the ${learning} times table`]);
+  // what the tutor is told never holds a product
+  const doing = { learn: 'Studying', drill: 'Drilling', fill: 'Filling' } as const;
+  useReportScreen(TIMES_TABLES_SCREEN_NAME, at === null ? ['Choosing a times table'] : [`${doing[at.mode]} the ${at.table} times table`]);
 
-  const back = () => (learning === null ? onBack?.() : setLearning(null));
+  const leave = () => {
+    setAt(null);
+    setReads((n) => n + 1);
+  };
+  const back = () => (at === null ? onBack?.() : leave());
 
   return (
     <div className="min-h-screen bg-sf-bg p-4">
@@ -62,21 +73,32 @@ export function TimesTables({ profileId, keep: givenKeep, speak, onBack }: Times
           <button onClick={back} style={TAP} className="px-3 -ml-3 rounded-lg text-sf-muted hover:text-sf-secondary" aria-label="Go back">
             &larr;
           </button>
-          <h1 className="text-sf-heading text-xl font-bold">{learning === null ? TIMES_TABLES_SCREEN_NAME : `The ${learning} times table`}</h1>
+          <h1 className="text-sf-heading text-xl font-bold">{at === null ? TIMES_TABLES_SCREEN_NAME : `The ${at.table} times table`}</h1>
         </div>
 
         {levels === null && <p className="text-sf-muted">One moment...</p>}
 
-        {levels !== null && learning === null && (
-          <TableList levels={levels} extent={extent} onExtent={setExtent} onLearn={setLearning} />
+        {levels !== null && at === null && (
+          <TableList levels={levels} extent={extent} onExtent={setExtent} onLearn={open('learn')} onDrill={open('drill')} onFill={open('fill')} />
         )}
-        {levels !== null && learning !== null && <Learn table={learning} speak={speak} />}
+        {levels !== null && at?.mode === 'learn' && <Learn table={at.table} speak={speak} />}
+        {levels !== null && at?.mode === 'drill' && <TableDrill table={at.table} keep={keep} onDone={leave} />}
+        {levels !== null && at?.mode === 'fill' && <TableFill table={at.table} keep={keep} onDone={leave} />}
       </div>
     </div>
   );
 }
 
-function TableList({ levels, extent, onExtent, onLearn }: { levels: Levels; extent: Extent; onExtent: (extent: Extent) => void; onLearn: (table: number) => void }) {
+interface TableListProps {
+  levels: Levels;
+  extent: Extent;
+  onExtent: (extent: Extent) => void;
+  onLearn: (table: number) => void;
+  onDrill: (table: number) => void;
+  onFill: (table: number) => void;
+}
+
+function TableList({ levels, extent, onExtent, onLearn, onDrill, onFill }: TableListProps) {
   const standing = standings(levels, extent);
   const shown = tablesShown(standing, extent);
   const noneOpen = [...standing.keys()].every((table) => levels.get(tableNeed(table)) === 'notYet');
@@ -123,15 +145,26 @@ function TableList({ levels, extent, onExtent, onLearn }: { levels: Levels; exte
                 )}
               </div>
               {open && (
-                <button
-                  type="button"
-                  onClick={() => onLearn(table)}
-                  aria-label={`Learn the ×${table} table`}
-                  style={TAP}
-                  className={`${BUTTON} bg-sf-primary text-sf-primary-text`}
-                >
-                  Learn
-                </button>
+                <div className="flex flex-wrap justify-end gap-2">
+                  {(
+                    [
+                      ['Learn', onLearn],
+                      ['Drill', onDrill],
+                      ['Fill', onFill],
+                    ] as const
+                  ).map(([word, go]) => (
+                    <button
+                      key={word}
+                      type="button"
+                      onClick={() => go(table)}
+                      aria-label={`${word} the ×${table} table`}
+                      style={TAP}
+                      className={`${BUTTON} ${word === 'Learn' ? 'bg-sf-primary text-sf-primary-text' : 'bg-sf-surface border border-sf-border text-sf-text'}`}
+                    >
+                      {word}
+                    </button>
+                  ))}
+                </div>
               )}
             </li>
           );

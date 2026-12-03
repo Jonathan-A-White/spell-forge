@@ -17,6 +17,7 @@ and the two share no code, so each can change on its own.
 - [The times tables (mw-w87e3oc.2)](#the-times-tables-mw-w87e3oc2)
 - [The times table grid (mw-g2cslw4.3)](#the-times-table-grid-mw-g2cslw43)
 - [The Times tables screen (mw-g2cslw4.4)](#the-times-tables-screen-mw-g2cslw44)
+- [Drill and Fill on a table (mw-g2cslw4.5)](#drill-and-fill-on-a-table-mw-g2cslw45)
 - [What the maths loop handles today](#what-the-maths-loop-handles-today)
 - [The SAT Math domains](#the-sat-math-domains)
 - [The competition tier](#the-competition-tier)
@@ -169,6 +170,17 @@ Math reaches it by the Times tables button above its own screen, the Home tile i
 - Learn on an open table: its 13 facts with their products (the Governor's decision of 2026-12-03: Learn shows the products, as a study chart; every tutor link lands in Drill). A tap on a row says it out loud
   ('4 times 7 is 28') through the one speech engine. The screen tells the tutor its name and which table, never a product.
 - `times-tables-place.ts` is the small held place a screen is asked to open at (`holdPlace({ mode: 'learn', table: 4 })` before `openView('times-tables')`); the screen takes it once, and a screen opened by hand shows the list.
+
+## Drill and Fill on a table (mw-g2cslw4.5)
+
+An open table has three buttons on the list, **Learn**, **Drill** and **Fill**, and the held place takes `mode: 'drill'` or `'fill'` as it takes `'learn'`.
+
+- Drill (`times-table-drill.tsx`, learn-kit/table's `startRun`, `gradeCell`, `scoreOf`, `drillMissed`): the 13 rows with their products blank. He taps a row and answers by the number tiles or by voice (`DoForm`, ask-forms.tsx);
+  the phone checks it with `checkAnswer`, never self-graded. A right answer fills the row with its product; a wrong one, or **Not sure**, shows the hint and leaves the row blank (the product is never shown for a miss).
+  When every row is graded the score reads `N of M`, **Drill the missed again** asks only the missed rows (the rows he had stay shown), and **Start again** asks all 13.
+- Fill (`times-table-fill.tsx`, `startFill`, `placeTile`, `showTheRest`): the products as shuffled tiles; a tile and a row (either first) place it. A right tile stays in its row, a wrong one goes back to the tiles. **Show me** fills the rest.
+- Counting (design decision 4 A, PROVISIONAL): a run's first miss (Drill) or first slip (Fill, **Show me** with rows left counts as one) writes one uncounted try for the table, `recordTableMiss` in maths-flow.ts; the missed-again run is a run of its own.
+  Rights here write nothing, so practice never makes a table solid and never opens the next one: that is still Math's, as before. The tutor is told "Drilling the 4 times table", never a product.
 
 ## What the maths loop handles today
 

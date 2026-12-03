@@ -90,3 +90,63 @@ Feature: The Times tables screen
     And "Times tables" is tapped
     Then the screen "Times tables" is shown
     And the list shows 13 tables, from x0 to x12
+
+  # Drill and Fill (mw-g2cslw4.5): practice on an open table. Drill blanks the products and the child answers each row by number tiles (or by
+  # voice), checked by the phone and never self-graded; Fill lays the products as shuffled tiles to place in their rows. Neither makes a table solid.
+
+  Scenario: AC1: Drill blanks the products and a right answer by number tiles marks the row
+    Given a child whose grown-up has opened the tables "1, 2, 3 and 4"
+    When the Times tables screen opens
+    And Drill is tapped on x4
+    And the row "4 × 7" is tapped
+    And the answer "28" is built from the tiles
+    And Check is tapped
+    Then the row "4 × 7" is marked right and shows the product 28
+    And Drill shows 13 rows, from "4 × 0" to "4 × 12", and the other 12 show no product
+
+  Scenario: AC2: A wrong answer in Drill shows the hint and does not mark the row
+    Given a child whose grown-up has opened the tables "1, 2, 3 and 4"
+    When the Times tables screen opens
+    And Drill is tapped on x4
+    And the row "4 × 7" is tapped
+    And the answer "30" is built from the tiles
+    And Check is tapped
+    Then the hint "Skip count by either number" is shown
+    And the row "4 × 7" is not marked right and shows no product
+
+  Scenario: AC2: Drill scores N of M, and Drill the missed again asks only the missed rows
+    Given a child whose grown-up has opened the tables "1, 2, 3 and 4"
+    When the Times tables screen opens
+    And Drill is tapped on x4
+    And every row is answered, getting "4 × 3" and "4 × 5" wrong
+    Then the score reads "11 of 13"
+    When Drill the missed again is tapped
+    Then only the rows "4 × 3" and "4 × 5" are asked
+    And every other row shows its product
+
+  Scenario: AC3: A Drill run that is all right is scored and leaves the table as it was
+    Given a child whose grown-up has opened the tables "1, 2, 3 and 4"
+    When the Times tables screen opens
+    And Drill is tapped on x4
+    And every row is answered, getting no row wrong
+    Then the score reads "13 of 13"
+    And Drill the missed again is not offered
+
+  Scenario: AC3: Drill tells the tutor where the child is, and never the products
+    Given a child whose grown-up has opened the tables "1, 2, 3 and 4"
+    When the Times tables screen opens
+    And Drill is tapped on x4
+    Then the tutor is told the child is on "Times tables" drilling the 4 times table
+    And the tutor is not told a product
+
+  Scenario: AC3: Fill lays the products as tiles, and a wrong tile goes back while a right one stays in its row
+    Given a child whose grown-up has opened the tables "1, 2, 3 and 4"
+    When the Times tables screen opens
+    And Fill is tapped on x4
+    And the tile "28" is tapped
+    And the row "4 × 6" is tapped
+    Then the row "4 × 6" is still empty and the tile "28" is still on the tray
+    When the tile "24" is tapped instead
+    And the row "4 × 6" is tapped with it
+    Then the row "4 × 6" shows 24 and stays filled
+    And the tray has 12 tiles

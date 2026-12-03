@@ -135,6 +135,17 @@ export async function setOpenTables(keep: MathsKeep, tables: readonly number[]):
   await keep.save(next);
 }
 
+/**
+ * Practice on a table (Drill and Fill, src/worlds/maths/times-table-drill.tsx and -fill.tsx) writes one uncounted try for the table when a run first goes
+ * wrong, and only then: rights there never count, so practice cannot make a table solid and cannot open the next one (the next opens through Math, as before).
+ * The miss goes on the end of the table's own tries, cut to the node's `of`, so it can take a solid table back to learning but never the other way.
+ */
+export async function recordTableMiss(keep: MathsKeep, table: number): Promise<void> {
+  const kept = await keep.load();
+  const rule = (mathsGraph.byId.get(TIMES_TABLES) as MathsNode).solid;
+  await keep.save({ ...kept, tableTries: recordTableTry(kept.tableTries ?? {}, table, false, rule.of) });
+}
+
 /** 'Redo the placement test': forgets the placement, so the child's next entry runs it again (it does not ask what is solid already). */
 export async function redoPlacement(keep: MathsKeep): Promise<void> {
   const kept = await keep.load();

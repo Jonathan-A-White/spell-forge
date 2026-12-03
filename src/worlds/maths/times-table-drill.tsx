@@ -1,0 +1,160 @@
+// src/worlds/maths/times-table-drill.tsx — Drill on one times table (Kestrel, mw-g2cslw4.5): the 13 rows with their products blank; he taps a row and gives the
+// answer by number tiles or by voice (DoForm, ask-forms.tsx), and the phone checks it (checkAnswer, never self-graded). A right answer fills the row with its
+// product; a wrong one (or "Not sure") shows the hint and leaves the row blank; when every row is graded the score reads "N of M" and "Drill the missed again"
+// asks only the missed rows. The run is learn-kit/table's (startRun, gradeCell, scoreOf, drillMissed). Counting (design decision 4, PROVISIONAL A): a run's first
+// miss writes one uncounted try for the table (recordTableMiss, maths-flow.ts) and rights here never count, so practice cannot make a table solid.
+import { useMemo, useState, type FormEvent } from 'react';
+import { cellName, drillMissed, gradeCell, markMissWritten, revealCell, scoreOf, startRun, type Drill } from 'learn-kit/table';
+import { checkAnswer, timesTable } from '../../learn/maths';
+import { DoForm } from './ask-forms';
+import { recordTableMiss } from './maths-flow';
+import type { MathsKeep } from './maths-store';
+import { drillItem } from './times-tables-list';
+
+export interface TableDrillProps {
+  table: number;
+  /** The child's keep: where a run's first miss is written. */
+  keep: MathsKeep;
+  /** The app language the problem is spoken in; English when absent. */
+  language?: string;
+  /** Leave Drill (the list of tables again). */
+  onDone?: () => void;
+}
+
+const TAP = { minHeight: 'var(--sf-tap-target-size)' } as const;
+const BUTTON = 'px-5 sf-control font-bold active:scale-[0.97] transition-transform disabled:opacity-50';
+
+type Note = { right: true } | { right: false; hint: string };
+
+export function TableDrill({ table, keep, language = 'en', onDone }: TableDrillProps) {
+  const grid = useMemo(() => timesTable(table), [table]);
+  const places = useMemo(() => grid.rows.map((row) => cellName(grid, row, 0)), [grid]);
+  const [drill, setDrill] = useState<Drill>(() => startRun(places));
+  const [value, setValue] = useState('');
+  const [note, setNote] = useState<Note | null>(null);
+
+  const score = scoreOf(drill);
+  const asked = drill.open === null ? null : grid.rows[places.indexOf(drill.open)];
+
+  const tapRow = (place: string) => {
+    setValue('');
+    setNote(null);
+    setDrill((d) => revealCell(d, place));
+  };
+
+  const grade = (given: string) => {
+    if (drill.open === null) return;
+    const place = drill.open;
+    const other = places.indexOf(place);
+    const item = drillItem(table, other);
+    const right = given.trim() !== '' && checkAnswer(item, given);
+    let next = gradeCell(drill, place, right);
+    if (!right && !drill.missWritten) {
+      next = markMissWritten(next);
+      void recordTableMiss(keep, table);
+    }
+    setDrill(next);
+    setValue('');
+    setNote(right ? { right: true } : { right: false, hint: item.hint });
+  };
+
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    grade(value);
+  };
+
+  const again = (next: Drill) => {
+    setValue('');
+    setNote(null);
+    setDrill(next);
+  };
+
+  const stateOf = (place: string): 'right' | 'missed' | 'open' | 'blank' => {
+    if (drill.kept.has(place) || drill.graded.get(place) === true) return 'right';
+    if (drill.graded.get(place) === false) return 'missed';
+    return drill.open === place ? 'open' : 'blank';
+  };
+
+  return (
+    <div className="flex flex-col gap-3">
+      <p className="text-sf-muted text-sm">Tap a row, then give the answer with the number tiles or say it.</p>
+
+      {asked && drill.open !== null && (
+        <form onSubmit={submit} className="sf-turn flex flex-col gap-3 p-3 rounded-xl bg-sf-surface border border-sf-border">
+          <DoForm
+            key={drill.open}
+            item={drillItem(table, places.indexOf(drill.open))}
+            language={language}
+            value={value}
+            onChange={setValue}
+            onSpoken={(said) => {
+              setValue(said);
+              if (said !== '') grade(said);
+            }}
+          />
+          <div className="flex flex-wrap gap-2">
+            <button type="submit" disabled={value.trim() === ''} style={TAP} className={`${BUTTON} bg-sf-primary text-sf-primary-text`}>
+              Check
+            </button>
+            <button type="button" onClick={() => grade('')} style={TAP} className={`${BUTTON} bg-sf-surface border border-sf-border text-sf-text`}>
+              Not sure
+            </button>
+          </div>
+        </form>
+      )}
+
+      {note && (
+        <p role="status" data-testid="drill-note" className="text-sf-text text-lg">
+          {note.right ? 'Right! Well done.' : `Not quite yet. A nudge: ${note.hint}`}
+        </p>
+      )}
+
+      {score.done && (
+        <div className="flex flex-col gap-2 p-3 rounded-xl bg-sf-surface border border-sf-border">
+          <p className="text-sf-muted text-sm">Your score</p>
+          <p data-testid="score" className="text-sf-heading text-2xl font-bold">{`${score.had} of ${score.of}`}</p>
+          <div className="flex flex-wrap gap-2">
+            {score.missed.length > 0 && (
+              <button type="button" onClick={() => again(drillMissed(drill))} style={TAP} className={`${BUTTON} bg-sf-primary text-sf-primary-text`}>
+                Drill the missed again
+              </button>
+            )}
+            <button type="button" onClick={() => again(startRun(places))} style={TAP} className={`${BUTTON} bg-sf-surface border border-sf-border text-sf-text`}>
+              Start again
+            </button>
+            {onDone && (
+              <button type="button" onClick={onDone} style={TAP} className={`${BUTTON} bg-sf-surface border border-sf-border text-sf-text`}>
+                Done
+              </button>
+            )}
+          </div>
+        </div>
+      )}
+
+      <ul aria-label={`Drill the ${table} times table`} className="flex flex-col gap-2">
+        {grid.rows.map((row, a) => {
+          const place = places[a];
+          const state = stateOf(place);
+          const tappable = state === 'blank' || state === 'open';
+          return (
+            <li key={place} data-testid={`row-${row.label}`} data-state={state}>
+              <button
+                type="button"
+                disabled={!tappable}
+                aria-current={state === 'open' ? 'true' : undefined}
+                onClick={() => tapRow(place)}
+                style={TAP}
+                className={`w-full flex items-center justify-between gap-3 px-4 rounded-xl border text-sf-text active:scale-[0.99] transition-transform ${
+                  state === 'open' ? 'bg-sf-surface border-sf-primary border-2' : 'bg-sf-surface border-sf-border'
+                }`}
+              >
+                <span className="text-lg font-bold">{row.label}</span>
+                <span className="text-lg">{state === 'right' ? `= ${row.cells[0].form}` : '= ?'}</span>
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+    </div>
+  );
+}

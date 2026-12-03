@@ -5,10 +5,13 @@
 
 import { ALL_TABLES } from '../../learn/maths';
 
-/** What the screen shows: the list of tables, or Learn on one table. */
-export type TimesTablesMode = 'list' | 'learn';
+/** What the screen shows: the list of tables, or Learn, Drill or Fill on one table. */
+export type TimesTablesMode = 'list' | 'learn' | 'drill' | 'fill';
 
-/** Where the screen opens. `table` names the table of Learn; a place with no table (or a table that is not ×0 to ×12) opens the list. */
+/** The modes that are about one table. */
+export const TABLE_MODES: readonly TimesTablesMode[] = ['learn', 'drill', 'fill'];
+
+/** Where the screen opens. `table` names the table of Learn, Drill or Fill; a place with no table (or a table that is not ×0 to ×12) opens the list. */
 export interface TimesTablesPlace {
   mode: TimesTablesMode;
   table?: number;
@@ -19,9 +22,9 @@ export const LIST_PLACE: TimesTablesPlace = { mode: 'list' };
 
 let held: TimesTablesPlace | undefined;
 
-/** A place made safe to open at: Learn only with a whole table from ×0 to ×12, else the list. */
+/** A place made safe to open at: Learn, Drill or Fill only with a whole table from ×0 to ×12, else the list. */
 export function tidyPlace(place: TimesTablesPlace): TimesTablesPlace {
-  if (place.mode === 'learn' && place.table !== undefined && ALL_TABLES.includes(place.table)) return { mode: 'learn', table: place.table };
+  if (TABLE_MODES.includes(place.mode) && place.table !== undefined && ALL_TABLES.includes(place.table)) return { mode: place.mode, table: place.table };
   return LIST_PLACE;
 }
 
