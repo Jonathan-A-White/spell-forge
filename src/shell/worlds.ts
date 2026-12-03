@@ -37,7 +37,7 @@ export const VIEWS = [
     'practice-calendar', 'record-test-results', 'test-history', 'test-result-detail', 'trouble-words',
     'spelling-home',
   ]),
-  ...inWorld('maths', ['maths-home']),
+  ...inWorld('maths', ['maths-home', 'times-tables']),
   ...inWorld('grown-ups', ['settings', 'conversations', 'requests', 'share', 'about']),
 ] as const satisfies readonly ViewEntry[];
 

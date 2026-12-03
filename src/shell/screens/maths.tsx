@@ -1,10 +1,30 @@
-// src/shell/screens/maths.tsx: the Maths world's screen: the flow over the open child's place in the maths graph (src/worlds/maths).
+// src/shell/screens/maths.tsx: the Maths world's screens: the flow over the open child's place in the maths graph (src/worlds/maths), and the Times tables
+// screen, which Math reaches by the button above it (the Home tile is a later story).
 import { MathsWorld as Maths } from '../../worlds/maths';
+import { TimesTables } from '../../worlds/maths/TimesTables';
 import { useApp } from '../app-state';
+import type { ViewId } from '../worlds';
 
-export function MathsWorld() {
-  const { activeProfile, goBack } = useApp();
+const TAP = { minHeight: 'var(--sf-tap-target-size)' } as const;
+
+export function MathsWorld({ view }: { view?: ViewId | null }) {
+  const { activeProfile, goBack, setView } = useApp();
   if (!activeProfile) return null;
   // keyed by child: another child starts from his own place
-  return <Maths key={activeProfile.id} profileId={activeProfile.id} onBack={goBack} />;
+  if (view === 'times-tables') return <TimesTables key={activeProfile.id} profileId={activeProfile.id} onBack={goBack} />;
+  return (
+    <div className="bg-sf-bg">
+      <div className="max-w-lg mx-auto px-4 pt-4 flex justify-end">
+        <button
+          type="button"
+          onClick={() => setView('times-tables')}
+          style={TAP}
+          className="px-4 sf-control font-bold border border-sf-border bg-sf-surface text-sf-text active:scale-[0.97] transition-transform"
+        >
+          Times tables
+        </button>
+      </div>
+      <Maths key={activeProfile.id} profileId={activeProfile.id} onBack={goBack} />
+    </div>
+  );
 }

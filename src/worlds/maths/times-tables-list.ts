@@ -1,0 +1,34 @@
+// src/worlds/maths/times-tables-list.ts — What the Times tables screen reads off the levels, as pure code (no React): the screen's name, the chips' words, where each
+// table stands under a chip, which tables a chip lists, and what a table that is not open waits for. TimesTables.tsx draws it.
+
+import { EXTENTS, standingOf, type Extent, type Levels, type Standing } from 'learn-kit/table';
+import { ALL_TABLES, SCHOOL_ORDER, tableNeed, timesTable } from '../../learn/maths';
+
+export const TIMES_TABLES_SCREEN_NAME = 'Times tables';
+
+/** The chips, in order, and the words on each. */
+export const CHIPS: readonly Extent[] = EXTENTS;
+export const CHIP_LABEL: Readonly<Record<Extent, string>> = { any: 'Any', 'solid+frontier': 'Solid and frontier', solid: 'Solid only' };
+
+/** What a table waits for when a grown-up alone can open it: ×0 and ×1 have no table before them in the school order. */
+export const GROWN_UP_OPENS = 'A grown-up can open it';
+
+/** What a table that is not open waits for: the table before it in the school order being solid, else a grown-up's tick. */
+export function opensWhen(table: number, levels: Levels): string {
+  const at = SCHOOL_ORDER.indexOf(table);
+  const before = at > 0 ? SCHOOL_ORDER[at - 1] : undefined;
+  return before !== undefined && levels.get(tableNeed(before)) !== 'solid' ? `Opens when x${before} is solid` : GROWN_UP_OPENS;
+}
+
+/** Where each table stands under an extent: open, not yet, outside (his, but the chip hides it) or locked. All 13 facts of a table share its need. */
+export function standings(levels: Levels, extent: Extent): Map<number, Standing> {
+  return new Map(ALL_TABLES.map((table) => [table, standingOf(timesTable(table).rows[0].cells[0], levels, extent)]));
+}
+
+/** The tables the list shows under a chip: every table but the ones the chip hides; under Solid only just the tables that are solid, locked or not. */
+export function tablesShown(standing: ReadonlyMap<number, Standing>, extent: Extent): number[] {
+  return ALL_TABLES.filter((table) => (extent === 'solid' ? standing.get(table) === 'open' : standing.get(table) !== 'outside'));
+}
+
+/** The line a fact is said as: '4 × 7' and '28' are '4 times 7 is 28'. */
+export const say = (label: string, product: string): string => `${label.replace(' × ', ' times ')} is ${product}`;

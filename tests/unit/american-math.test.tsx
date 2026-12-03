@@ -121,6 +121,8 @@ describe('the shown text is American', () => {
     'src/worlds/grown-ups/Licence.tsx',
     'src/worlds/grown-ups/where-to-start.tsx',
     'src/worlds/grown-ups/times-tables-row.tsx',
+    'src/worlds/maths/TimesTables.tsx',
+    'src/worlds/maths/times-tables-list.ts',
     'src/features/about/about-screen.tsx',
     'src/features/device-key/device-key-section.tsx',
     'src/features/settings/settings-registry.ts',
