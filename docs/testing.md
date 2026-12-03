@@ -8,13 +8,28 @@ How the rig's tests are shaped (the vault's pwa-best-practices topics 20, 21 and
 |---|---|
 | `npm test` | vitest: `tests/unit/**`, `tests/features/**` (the BSV rules) and `features/steps/**` (the Gherkin features of the app). jsdom, `fake-indexeddb`, `TZ=UTC`. |
 | `npm run test:bdd` | the Gherkin features alone (`features/steps`) |
-| `npx playwright test --project=phone` (`npm run test:phone`) | the phone-width specs (`tests/e2e/phone-width.spec.ts`, and `tests/e2e/times-tables.spec.ts`: the Times tables screen, its list, chips, locks and Learn, with a shot of the list and of Learn) at 390x844 against the BUILT app: it runs `npm run build`, then `vite preview` on a port of its own, and blocks service workers |
+| `npx playwright test --project=phone` (`npm run test:phone`) | the phone-width specs (`tests/e2e/phone-width.spec.ts`, and `tests/e2e/times-tables.spec.ts`: the Times tables screen, its list, chips, locks and Learn, with a shot of the list and of Learn, and `tests/e2e/times-tables-demo.spec.ts`: the demo walk, taps below, with a shot of each step) at 390x844 against the BUILT app: it runs `npm run build`, then `vite preview` on a port of its own, and blocks service workers |
 | `npx playwright test --project=chromium` | the older specs in `tests/e2e/`, against the same built app. `playwright.config.ts` builds and serves it once (one worker) for every spec, and each spec calls `noTapGuard(page)` from `tests/e2e/tap-guard.ts` (the tap guard's `sf-tap-guard-ms` seam set to 0). `worlds.spec.ts` serves the app with `vite` (dev) on its own port, one above. `spelling-world.spec.ts` serves the app with `vite` (dev) on its own port, three above (the Spelling world has no card on Home yet, so the tutor's `go` opens it; pictures, words and a coin are put in Dexie through the dev server's own modules). `front-door.spec.ts` walks the built app with the Tutor on (the door is the landing view): `page.route` plays the Postern backend and the mill (it opens each delivered tutor-talk grist and answers it), a share is parked in the `spell-forge-share` database as the worker parks it, and voice-kit's `speechInitScript` and `micInitScript` stand in for the voice and the ear. `maths-world.spec.ts` walks the real app with `vite` (dev) five ports above (a picture for every maths concept and a homework session are put in Dexie through the dev server's own modules; the Maths world has no card on Home yet, so the tutor's `go` opens it). `grown-ups.spec.ts` walks the real app with `vite` (dev) four ports above, and reaches How is it going from the Grown-ups home (the Spelling world's progress is put in localStorage first). The testnet spec went with the BSV Debug screen |
 | `npm run test:nightly` | everything: `TZ=UTC vitest run`, then every Playwright spec, timing tests included |
 
 The app is built for `/` now (`scripts/app-base.mjs`), but `playwright.config.ts` sets `SF_BASE=/spell-forge/` for every build and dev server the specs start, so each spec still opens the app under `/spell-forge/` and a base other than `/` stays proved. `tests/e2e/moved.spec.ts` is the exception: it builds the moved page (`vite.moved.config.ts`) into a temp directory and serves it itself.
 
 The phone project's port is derived from the worktree's path (4400 to 5399, `tests/support/preview-port.ts`), so landings on one host run side by side; `PREVIEW_PORT=<n>` overrides it (for every project) and `PW_REUSE=1` reuses a preview you already started. A spec that asserts a phone's bounds sets its own viewport (`test.use({ viewport })`) and ends with `shot(page, name)` (`tests/e2e/shot.ts`, written to `shots/`, ignored by git).
+
+## The times tables demo taps
+
+`tests/e2e/times-tables-demo.spec.ts` (`npm run test:phone -- tests/e2e/times-tables-demo.spec.ts`, mw-g2cslw4.19) walks the demo of mw-g2cslw4.8 and writes a shot of each step to `shots/demo-times-tables-<step>.png`. The same taps, in order, on his son's phone at kestrel.allmymind.org:
+
+1. Tutor > Grown-ups, the PIN (chosen the first time). Open "Math: where to start", pick "Times tables", "Start here" (so Math asks the tables). Open "Math: Times tables" and tick ×4 (untick ×1, which placing him opened) (`1-tick`).
+2. Back to Home. The "Times tables" tile (`2-tile`); tap it.
+3. The list: ×4 says Learning, ×5 says Locked with "Opens when x2 is solid" and no buttons (`3-list`).
+4. "Learn" on ×4: 13 rows with their products, 4 × 7 = 28 (`4-learn`). Back.
+5. "Drill" on ×4: tap the row 4 × 3, tap the tiles 1 and 2, "Check": "Right! Well done." and the row shows = 12 (`5-drill`). Back.
+6. "Fill" on ×4: tap the tile 8, then the row 4 × 2; tap the tile 36, then the row 4 × 9 (`6-fill`).
+7. Back to Home, "Math". Answer 2 × 4 wrongly (9): "Not quite yet", and the button "Practice the x4 table" shows (`7-wrong`). The walk passes each other question with "Not sure" until 2 × 4 is asked; on the phone, any ×4 fact answered wrongly shows the button.
+8. Tap "Practice the x4 table": ×4 opens in Drill with the row 4 × 2 (2 × 4) ringed and no product shown (`8-landing`).
+
+The spec writes localStorage once to make 2 × 4 come quickly: every topic but Times tables is marked solid, so a sitting asks only the tables (a real child's Math mixes the other topics in).
 
 ## Features (BDD)
 
