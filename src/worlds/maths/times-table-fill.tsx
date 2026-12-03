@@ -2,7 +2,7 @@
 // shuffled tiles. He taps a tile and then a row (or a row and then a tile): a right tile stays in its row, a wrong one goes back to the tiles. Show fills the
 // rest for him, so a child who is stuck is never left stuck. The run is learn-kit/table's (startFill, placeTile, showTheRest, fillScore). Counting is Drill's
 // (design decision 4, option A, still to be confirmed by the Governor): a run's first slip writes one uncounted try for the table (recordTableMiss, maths-flow.ts); a clean Fill never counts.
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { cellName, fillOf, fillScore, placeTile, showTheRest, slipWritten, startFill, type Fill } from 'learn-kit/table';
 import { timesTable } from '../../learn/maths';
 import { recordTableMiss } from './maths-flow';
@@ -32,6 +32,22 @@ export function TableFill({ table, keep, random = Math.random, onDone }: TableFi
   const [slipped, setSlipped] = useState(false);
 
   const score = fillScore(fill);
+
+  // The tray is pinned over the bottom of the scroll box, so after a placement the next open row is brought in above it (never under it).
+  const trayRef = useRef<HTMLDivElement>(null);
+  const listRef = useRef<HTMLUListElement>(null);
+  const placedCount = fill.tiles.length;
+  const firstRun = useRef(true);
+  useEffect(() => {
+    if (firstRun.current) {
+      firstRun.current = false;
+      return;
+    }
+    const next = listRef.current?.querySelector<HTMLElement>('[data-state="empty"]');
+    if (!next || typeof next.scrollIntoView !== 'function') return;
+    next.style.scrollMarginBottom = `${trayRef.current?.offsetHeight ?? 0}px`;
+    next.scrollIntoView({ block: 'nearest' });
+  }, [placedCount]);
 
   const place = (tileId: number, at: string) => {
     const placed = placeTile(fill, tileId, at);
@@ -80,56 +96,7 @@ export function TableFill({ table, keep, random = Math.random, onDone }: TableFi
     <div className="flex flex-col gap-3">
       <p className="text-sf-muted text-sm">Tap a product, then the row it belongs in.</p>
 
-      {slipped && (
-        <p role="status" data-testid="fill-note" className="text-sf-text text-lg">
-          Not that one. It goes back with the others, so try another.
-        </p>
-      )}
-
-      {score.done ? (
-        <div className="flex flex-col gap-2 p-3 rounded-xl bg-sf-surface border border-sf-border">
-          <p role="status" data-testid="fill-done" className="text-sf-heading text-xl font-bold">
-            Every row is filled.
-          </p>
-          <div className="flex flex-wrap gap-2">
-            <button type="button" onClick={restart} style={TAP} className={`${BUTTON} bg-sf-primary text-sf-primary-text`}>
-              Start again
-            </button>
-            {onDone && (
-              <button type="button" onClick={onDone} style={TAP} className={`${BUTTON} bg-sf-surface border border-sf-border text-sf-text`}>
-                Done
-              </button>
-            )}
-          </div>
-        </div>
-      ) : (
-        <>
-          <ul aria-label="Tiles" className="flex flex-wrap gap-2">
-            {fill.tiles.map((t) => (
-              <li key={t.id}>
-                <button
-                  type="button"
-                  aria-pressed={tile === t.id}
-                  onClick={() => tapTile(t.id)}
-                  style={{ ...TAP, minWidth: 'var(--sf-tap-target-size)' }}
-                  className={`px-3 sf-control border text-sf-heading text-xl font-bold active:scale-[0.97] transition-transform ${
-                    tile === t.id ? 'bg-sf-primary text-sf-primary-text border-sf-primary' : 'bg-sf-surface border-sf-border'
-                  }`}
-                >
-                  {t.form}
-                </button>
-              </li>
-            ))}
-          </ul>
-          <div>
-            <button type="button" onClick={show} style={TAP} className={`${BUTTON} bg-sf-surface border border-sf-border text-sf-text`}>
-              Show me
-            </button>
-          </div>
-        </>
-      )}
-
-      <ul aria-label={`Fill the ${table} times table`} className="flex flex-col gap-2">
+      <ul ref={listRef} aria-label={`Fill the ${table} times table`} className="flex flex-col gap-2">
         {cells.map(({ place: at, label, form }) => {
           const state = fillOf(fill, at) === 'filled' ? 'filled' : 'empty';
           return (
@@ -151,6 +118,62 @@ export function TableFill({ table, keep, random = Math.random, onDone }: TableFi
           );
         })}
       </ul>
+      {/* The tray comes after the rows in the page and is sticky to the bottom of the scroll box: it stays in view while the rows scroll, and at the end of
+          the scroll it sits in its own place below the last row, so no row is ever hidden under it. */}
+      <div
+        ref={trayRef}
+        data-testid="fill-tray"
+        className="sticky bottom-0 z-10 -mx-4 px-4 py-2 flex flex-col gap-2 bg-sf-bg border-t border-sf-border"
+      >
+        {slipped && (
+          <p role="status" data-testid="fill-note" className="text-sf-text text-lg">
+            Not that one. It goes back with the others, so try another.
+          </p>
+        )}
+
+        {score.done ? (
+          <div className="flex flex-col gap-2 p-3 rounded-xl bg-sf-surface border border-sf-border">
+            <p role="status" data-testid="fill-done" className="text-sf-heading text-xl font-bold">
+              Every row is filled.
+            </p>
+            <div className="flex flex-wrap gap-2">
+              <button type="button" onClick={restart} style={TAP} className={`${BUTTON} bg-sf-primary text-sf-primary-text`}>
+                Start again
+              </button>
+              {onDone && (
+                <button type="button" onClick={onDone} style={TAP} className={`${BUTTON} bg-sf-surface border border-sf-border text-sf-text`}>
+                  Done
+                </button>
+              )}
+            </div>
+          </div>
+        ) : (
+          <>
+            <ul aria-label="Tiles" className="flex flex-wrap gap-2">
+              {fill.tiles.map((t) => (
+                <li key={t.id}>
+                  <button
+                    type="button"
+                    aria-pressed={tile === t.id}
+                    onClick={() => tapTile(t.id)}
+                    style={{ ...TAP, minWidth: 'var(--sf-tap-target-size)' }}
+                    className={`px-3 sf-control border text-sf-heading text-xl font-bold active:scale-[0.97] transition-transform ${
+                      tile === t.id ? 'bg-sf-primary text-sf-primary-text border-sf-primary' : 'bg-sf-surface border-sf-border'
+                    }`}
+                  >
+                    {t.form}
+                  </button>
+                </li>
+              ))}
+            </ul>
+            <div>
+              <button type="button" onClick={show} style={TAP} className={`${BUTTON} bg-sf-surface border border-sf-border text-sf-text`}>
+                Show me
+              </button>
+            </div>
+          </>
+        )}
+      </div>
     </div>
   );
 }
