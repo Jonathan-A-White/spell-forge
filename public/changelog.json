@@ -1,5 +1,12 @@
 [
   {
+    "version": "0.2.47",
+    "date": "2026-12-04",
+    "story": "mw-g2cslw4.56",
+    "kind": "new",
+    "text": "After a miss in Drill or Fill on a times table, a \"Visualize it\" button shows the fact as rows of dots."
+  },
+  {
     "version": "0.2.45",
     "date": "2026-12-04",
     "story": "mw-g2cslw4.93",
