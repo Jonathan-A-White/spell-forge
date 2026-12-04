@@ -1,5 +1,19 @@
 [
   {
+    "version": "0.2.43",
+    "date": "2026-12-04",
+    "story": "mw-g2cslw4.55",
+    "kind": "new",
+    "text": "After a wrong times fact in Math there is a \"Visualize it\" button that draws the fact as rows of dots the child can drag to try other facts."
+  },
+  {
+    "version": "0.2.43",
+    "date": "2026-12-04",
+    "story": "mw-g2cslw4.91",
+    "kind": "fixed",
+    "text": "the tutor now knows when you are drilling the rows you missed, instead of thinking you are still filling the table."
+  },
+  {
     "version": "0.2.42",
     "date": "2026-12-04",
     "story": "mw-g2cslw4.87",
