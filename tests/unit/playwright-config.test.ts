@@ -65,3 +65,24 @@ describe('the guides describe how a phone spec joins now (mw-g2cslw4.86)', () =>
     expect(found).toEqual([]);
   });
 });
+
+describe('no guide names a times tables phone spec at the old path (mw-g2cslw4.90)', () => {
+  const docs = (): string[] =>
+    readdirSync(join(root, 'docs'))
+      .filter((name) => name.endsWith('.md'))
+      .map((name) => join('docs', name));
+
+  it('the times tables specs are named tests/e2e/phone/..., never tests/e2e/times-tables...', () => {
+    const found = docs().filter((file) => readFileSync(join(root, file), 'utf-8').includes('tests/e2e/times-tables'));
+    expect(found).toEqual([]);
+  });
+
+  it('no guide names any phone spec that exists at its old path in tests/e2e itself', () => {
+    const found: string[] = [];
+    for (const file of ['CLAUDE.md', ...docs()]) {
+      const text = readFileSync(join(root, file), 'utf-8');
+      for (const name of phoneSpecs()) if (text.includes(`tests/e2e/${name}`)) found.push(`${file}: ${name}`);
+    }
+    expect(found).toEqual([]);
+  });
+});
