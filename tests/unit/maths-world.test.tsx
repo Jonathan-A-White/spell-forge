@@ -1,6 +1,6 @@
 // Kestrel 19a (mw-79en7t.57), AC2: the Maths world hosts the flow's questions, tells the tutor where the child is (M37: its name and the
 // node, never the answer), and runs its timers through useVisibleInterval (M10).
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { memoryStore } from 'learn-kit/graph';
 import * as visibleInterval from '../../src/shell/visible-interval';
@@ -8,6 +8,7 @@ import { MathsWorld } from '../../src/worlds/maths/MathsWorld';
 import type { ScreenReport } from '../../src/worlds/maths/maths-report';
 import { createMathsFlow, memoryKeep, type MathsFlow, type MathsQuestion } from '../../src/worlds/maths/maths-flow';
 import { installDialog } from '../support/dialog';
+import { mathsGraph, TIMES_TABLES, type MathsNode } from '../../src/learn/maths';
 
 vi.mock('../../src/shell/visible-interval', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../src/shell/visible-interval')>();
@@ -263,5 +264,288 @@ describe('MathsWorld: Visualize it', () => {
     await tap('Done');
     expect(JSON.stringify({ ...localStorage })).toBe(before);
     expect(screen.getByRole('button', { name: 'Next' })).toBeInTheDocument();
+  });
+});
+
+// "Make ×4 solid" (docs/times-tables-path.md, Story 4, mw-g2cslw4.43): MathsWorld takes an aim. The heading names the table, the promise is shown and spoken once, the steps to solid
+// sit under the heading and fill, and when the round is over the end panel shows. Every number is the flow's, read from the rule.
+describe("MathsWorld: the aimed round", () => {
+  const RULE = (mathsGraph.byId.get(TIMES_TABLES) as MathsNode).solid;
+  const AIM = { table: 4 };
+  const KEPT = {
+    placement: null,
+    tries: {},
+    tables: [1, 2, 3, 4],
+    tableTries: {
+      "1": [true, true, true, true, true],
+      "2": [true, true, true, true, true],
+      "3": [true, true, true, true, true],
+    },
+  };
+
+  /** The flow of a round aimed at ×4, over a keep with ×1 to ×3 solid and ×4 open. */
+  const aimedFlow = (aim = AIM) =>
+    createMathsFlow({
+      store: memoryStore(),
+      keep: memoryKeep({ ...KEPT }),
+      now: () => NOW,
+      seed: 3,
+      aim,
+    });
+
+  /**
+   * A stand-in flow with a rule of its own (`right` of `of`), for the numbers the real rule cannot show: every first asking is a fact of ×4, a right answer counts, and
+   * the table opened by the last step is ×6.
+   */
+  const standIn = (right: number, of: number): MathsFlow => {
+    let toGo = right;
+    let asked = 0;
+    const questionAt = (n: number): MathsQuestion => ({
+      key: `fake:${n}`,
+      stage: "frontier",
+      nodeId: "times-tables",
+      nodeName: "Times tables",
+      form: "type",
+      item: {
+        problem: `4 × ${n + 2} = ?`,
+        answer: String(4 * (n + 2)),
+        hint: "Skip count by 4.",
+        table: 4,
+      },
+    });
+    return {
+      question: async () =>
+        toGo === 0 || asked >= of || toGo > of - asked
+          ? null
+          : questionAt(asked),
+      answer: async (given) => {
+        const ok = given.trim() === questionAt(asked).item.answer;
+        asked += 1;
+        if (ok) toGo -= 1;
+        return {
+          right: ok,
+          counted: ok,
+          nodeId: "times-tables",
+          stage: "frontier",
+          solid: false,
+          placementOver: false,
+          table: 4,
+          tableSolid: toGo === 0,
+          toGo,
+          ...(toGo === 0 ? { opened: 6 } : {}),
+        };
+      },
+      round: async () => ({ table: 4, right, of, toGo, asked }),
+    };
+  };
+
+  const drawAimed = async (
+    flow: MathsFlow,
+    extra: Partial<React.ComponentProps<typeof MathsWorld>> = {},
+  ) => {
+    const speak = vi.fn(async () => undefined);
+    await act(
+      async () =>
+        void render(
+          <MathsWorld
+            flow={flow}
+            aim={AIM}
+            forms={["type"]}
+            speak={speak}
+            {...extra}
+          />,
+        ),
+    );
+    await screen.findByLabelText("Your answer");
+    return { speak };
+  };
+
+  /** Answers the question showing, right or wrong, then taps Next. */
+  const answerOne = async (flow: MathsFlow, ok: boolean) => {
+    const q = (await flow.question())!;
+    type(ok ? q.item.answer : `${q.item.answer}0`);
+    await tap("Check");
+    await screen.findByRole("status");
+    await tap("Next");
+  };
+
+  const marks = () =>
+    within(screen.getByTestId("solid-marks")).getAllByTestId("solid-mark");
+  const filled = () =>
+    marks().filter((mark) => mark.getAttribute("data-filled") === "true")
+      .length;
+
+  it("names the table in its heading, and the promise holds the rule's two numbers", async () => {
+    await drawAimed(aimedFlow());
+    expect(
+      screen.getByRole("heading", { name: "Make ×4 solid" }),
+    ).toBeInTheDocument();
+    expect(screen.getByTestId("solid-promise")).toHaveTextContent(
+      `${RULE.of} questions. ${RULE.right} right makes ×4 solid.`,
+    );
+  });
+
+  it("a rule of 3 of 4 changes the promise and the marks", async () => {
+    await drawAimed(standIn(3, 4));
+    expect(screen.getByTestId("solid-promise")).toHaveTextContent(
+      "4 questions. 3 right makes ×4 solid.",
+    );
+    expect(marks()).toHaveLength(3);
+  });
+
+  it("the marks under the heading are `right` in number, none filled at the start, and one more is filled after a counted right", async () => {
+    const flow = aimedFlow();
+    await drawAimed(flow);
+    expect(marks()).toHaveLength(RULE.right);
+    expect(filled()).toBe(0);
+    await answerOne(flow, true);
+    await screen.findByLabelText("Your answer");
+    expect(filled()).toBe(1);
+    await answerOne(flow, true);
+    await screen.findByLabelText("Your answer");
+    expect(filled()).toBe(2);
+  });
+
+  it("a miss fills no mark, and a mark is a shape as well as a colour", async () => {
+    const flow = aimedFlow();
+    await drawAimed(flow);
+    await answerOne(flow, false);
+    await screen.findByLabelText("Your answer");
+    expect(filled()).toBe(0);
+    // the miss is put once more, and that second asking counts for nothing
+    await answerOne(flow, true);
+    await screen.findByLabelText("Your answer");
+    expect(filled()).toBe(0);
+    await answerOne(flow, true);
+    await screen.findByLabelText("Your answer");
+    expect(filled()).toBe(1);
+    expect(marks().filter((mark) => mark.textContent === "✓")).toHaveLength(1);
+    expect(
+      marks()
+        .filter((mark) => mark.getAttribute("data-filled") !== "true")
+        .every((mark) => mark.textContent === ""),
+    ).toBe(true);
+  });
+
+  it("the marks have one label in words", async () => {
+    const flow = aimedFlow();
+    await drawAimed(flow);
+    await answerOne(flow, true);
+    await screen.findByLabelText("Your answer");
+    expect(screen.getByTestId("solid-marks")).toHaveAttribute(
+      "aria-label",
+      `1 of ${RULE.right} steps to ×4 solid`,
+    );
+  });
+
+  it("shows the promise on the first question and says it once", async () => {
+    const flow = standIn(4, 5);
+    const { speak } = await drawAimed(flow);
+    expect(speak).toHaveBeenCalledExactlyOnceWith(
+      "5 questions. 4 right makes ×4 solid.",
+    );
+    await answerOne(flow, true);
+    await screen.findByLabelText("Your answer");
+    expect(screen.queryByTestId("solid-promise")).toBeNull();
+    expect(speak).toHaveBeenCalledTimes(1);
+  });
+
+  it('says "One step closer" after a right answer that counts', async () => {
+    const flow = aimedFlow();
+    await drawAimed(flow);
+    const q = (await flow.question())!;
+    type(q.item.answer);
+    await tap("Check");
+    expect(await screen.findByRole("status")).toHaveTextContent(
+      "One step closer.",
+    );
+  });
+
+  it("at solid the status names the table and the one that opened, with a button to it", async () => {
+    const flow = standIn(4, 5);
+    const onOpenTable = vi.fn();
+    const { speak } = await drawAimed(flow, { onOpenTable });
+    for (let i = 0; i < 4; i += 1) {
+      await answerOne(flow, true);
+      if (i < 3) await screen.findByLabelText("Your answer");
+    }
+    const status = await screen.findByTestId("solid-end");
+    expect(status).toHaveTextContent("×4 is solid!");
+    expect(status).toHaveTextContent("×6 is open now.");
+    expect(screen.queryByLabelText("Your answer")).toBeNull();
+    expect(speak).toHaveBeenLastCalledWith(
+      "×4 is solid! You earned that. ×6 is open now.",
+    );
+    await tap("Go to the ×6 table");
+    expect(onOpenTable).toHaveBeenCalledExactlyOnceWith(6);
+  });
+
+  it("a real round of four right answers ends at solid", async () => {
+    const flow = aimedFlow();
+    await drawAimed(flow);
+    for (let i = 0; i < RULE.right; i += 1) {
+      await answerOne(flow, true);
+      if (i < RULE.right - 1) await screen.findByLabelText("Your answer");
+    }
+    expect(await screen.findByTestId("solid-end")).toHaveTextContent(
+      "×4 is solid!",
+    );
+  });
+
+  it('a round that ends short says how many more, and keeps "Practice the x4 table"', async () => {
+    const flow = aimedFlow();
+    const onPractice = vi.fn();
+    await drawAimed(flow, { onPractice });
+    // a miss and its second asking, then another miss: solid is out of reach for this round
+    for (let i = 0; i < 3 && screen.queryByLabelText("Your answer"); i += 1) {
+      await answerOne(flow, false);
+      await act(async () => undefined);
+    }
+    const end = await screen.findByTestId("solid-end");
+    expect(end).toHaveTextContent(`0 right. ${RULE.right} more will do it.`);
+    expect(end).not.toHaveTextContent("is solid");
+    await tap("Practice the x4 table");
+    expect(onPractice).toHaveBeenCalledOnce();
+    expect(onPractice.mock.calls[0][0].table).toBe(4);
+  });
+
+  it("a round with one right and then out of reach counts the rights it had", async () => {
+    const flow = standIn(4, 5);
+    await drawAimed(flow);
+    await answerOne(flow, true);
+    await screen.findByLabelText("Your answer");
+    await answerOne(flow, false);
+    await screen.findByLabelText("Your answer");
+    await answerOne(flow, false);
+    expect(await screen.findByTestId("solid-end")).toHaveTextContent(
+      "1 right. 3 more will do it.",
+    );
+  });
+
+  it("a table that is not open asks nothing and says so", async () => {
+    const flow = createMathsFlow({
+      store: memoryStore(),
+      keep: memoryKeep({ placement: null, tries: {}, tables: [1] }),
+      now: () => NOW,
+      seed: 3,
+      aim: AIM,
+    });
+    await act(
+      async () =>
+        void render(
+          <MathsWorld flow={flow} aim={AIM} forms={["type"]} speak={vi.fn()} />,
+        ),
+    );
+    expect(await screen.findByTestId("solid-end")).toHaveTextContent(
+      "×4 is not open yet.",
+    );
+  });
+
+  it("with no aim the heading is Math, and no marks or promise show", async () => {
+    await renderWorld();
+    await screen.findByLabelText("Your answer");
+    expect(screen.getByRole("heading", { name: "Math" })).toBeInTheDocument();
+    expect(screen.queryByTestId("solid-marks")).toBeNull();
+    expect(screen.queryByTestId("solid-promise")).toBeNull();
   });
 });
