@@ -209,3 +209,15 @@ Feature: The Times tables screen
   Scenario: AC2: A homework problem that is not yet probed shows no such button
     Given a homework problem "2 × 4 = ?" that the tutor has not yet answered
     Then no button is offered to practise a table
+
+  # "Make x4 solid" (mw-g2cslw4.43): the Times tables list has a quiet button on every open table that is not solid. It opens Math, aimed at that table: the heading
+  # names it and every question is a fact of it.
+
+  Scenario: AC2: A tap on Make x4 solid on the list lands on Math, and the first problem is a fact of x4
+    Given a phone that holds the profile "Rowan"
+    And Math's keep has the tables "1, 2, 3 and 4" open, with x1, x2 and x3 solid
+    When SpellForge opens and the tutor says go to "times-tables"
+    And "Make ×4 solid" is tapped
+    Then the screen "Make ×4 solid" is shown
+    And the first problem is a fact of x4
+    And the promise "5 questions. 4 right makes ×4 solid." is shown

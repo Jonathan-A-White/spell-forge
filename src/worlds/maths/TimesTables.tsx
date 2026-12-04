@@ -25,6 +25,7 @@ import {
 } from './times-tables-list';
 import { StripKey, TableStrip } from './table-strip';
 import { clearPlace, peekPlace, type TimesTablesMode } from './times-tables-place';
+import { makeSolidLabel } from './solid-round';
 import { TableDrill } from './times-table-drill';
 import { TableFill } from './times-table-fill';
 
@@ -35,13 +36,15 @@ export interface TimesTablesProps {
   keep?: MathsKeep;
   /** Says a line out loud; the one speech engine's English voice when absent. */
   speak?: (text: string) => Promise<void>;
+  /** "Make ×4 solid": opens Math aimed at the table (solid-round.ts). No such button when absent. */
+  onMakeSolid?: (table: number) => void;
   onBack?: () => void;
 }
 
 const TAP = { minHeight: 'var(--sf-tap-target-size)' } as const;
 const BUTTON = 'px-4 sf-control font-bold active:scale-[0.97] transition-transform';
 
-export function TimesTables({ profileId, keep: givenKeep, speak, onBack }: TimesTablesProps) {
+export function TimesTables({ profileId, keep: givenKeep, speak, onMakeSolid, onBack }: TimesTablesProps) {
   const keep = useMemo(() => givenKeep ?? storageKeep(profileId ?? 'learner'), [givenKeep, profileId]);
   const [levels, setLevels] = useState<Levels | null>(null);
   // the tries of each table, which the need line counts (the levels alone do not hold them)
@@ -117,6 +120,7 @@ export function TimesTables({ profileId, keep: givenKeep, speak, onBack }: Times
             onLearn={open('learn')}
             onDrill={open('drill')}
             onFill={open('fill')}
+            onMakeSolid={onMakeSolid}
           />
         )}
         {levels !== null && at !== null && (
@@ -141,9 +145,10 @@ interface TableListProps {
   onLearn: (table: number) => void;
   onDrill: (table: number) => void;
   onFill: (table: number) => void;
+  onMakeSolid?: (table: number) => void;
 }
 
-function TableList({ levels, tries, paths, extent, onExtent, onLearn, onDrill, onFill }: TableListProps) {
+function TableList({ levels, tries, paths, extent, onExtent, onLearn, onDrill, onFill, onMakeSolid }: TableListProps) {
   const standing = standings(levels, extent);
   const shown = tablesShown(standing, extent);
   const noneOpen = [...standing.keys()].every((table) => levels.get(tableNeed(table)) === 'notYet');
@@ -224,6 +229,12 @@ function TableList({ levels, tries, paths, extent, onExtent, onLearn, onDrill, o
                   <span data-testid="table-words" className="text-sf-muted text-sm">
                     {stripReading(table, paths[String(table)] ?? {}, tries[String(table)] ?? [], rule).words}
                   </span>
+                  {/* the aimed round: a quiet button on every open table that is not solid */}
+                  {!solid && onMakeSolid && (
+                    <button type="button" onClick={() => onMakeSolid(table)} style={TAP} className={`${BUTTON} self-start border border-sf-border bg-sf-surface text-sf-text`}>
+                      {makeSolidLabel(table)}
+                    </button>
+                  )}
                 </>
               )}
             </li>
