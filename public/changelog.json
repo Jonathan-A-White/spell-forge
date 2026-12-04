@@ -1,5 +1,12 @@
 [
   {
+    "version": "0.2.39",
+    "date": "2026-12-04",
+    "story": "mw-g2cslw4.82",
+    "kind": "fixed",
+    "text": "on the tutor's reading screen the Read it button no longer jumps up when you scroll to the bottom."
+  },
+  {
     "version": "0.2.38",
     "date": "2026-12-04",
     "story": "mw-g2cslw4.63",
