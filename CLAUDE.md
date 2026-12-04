@@ -141,6 +141,7 @@ docs/typed-text-sweep.md # every place the old app took typed text from a child,
 docs/kestrel-sweeps.md # the Spelling world's two sweeps (2026-10-25): every caller of the old SM-2 scheduler and adaptive engine (kept, and why), and every game and drill's speech (voice-kit only, language named)
 docs/motion.md # the motion rules (src/look/motion.ts): what moves, how long (named durations and easings held equal to index.css's tokens by a test), reduced motion, pause when hidden, native-feel CSS
 docs/never-the-answer.md # the never-the-answer rule, the teaching turn that replaces a leak, the red-team list, the parent-ask decision, and the sweep of every grind
+docs/times-tables-playground.md #
 docs/what-the-tutor-is-told.md # the table of what a tutor-talk turn carries (settings, learner, goal, progress, screen) and why the rest is not sent
 docs/grinds.md # every grind, what it asks and where the app side lives; the spelling-items grind (fresh words, the check, the stock) in full
 docs/hosting.md # where Kestrel is served (the VPS at the root of kestrel.allmymind.org; the old Pages address shows the moved page), the base, the VPS deploy, the nginx site and certificate, the name sweep
