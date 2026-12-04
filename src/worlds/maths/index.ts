@@ -29,3 +29,6 @@ export { MATHS_FORM_IDS, askForms, canDo, formFor, openForm, spokenAnswer } from
 export type { AskForm, AskProps, MathsFormId } from './drill-forms.ts';
 export { memoryFactStore, noteAnswers, noteRun, storageFactStore } from './fact-store.ts';
 export type { FactStore, FactsKept, TableTimes, TimedRun } from './fact-store.ts';
+export { FocusSwitch } from './focus-switch.tsx';
+export type { Focus } from './focus-switch.tsx';
+export type { SetAim } from './set-words.ts';

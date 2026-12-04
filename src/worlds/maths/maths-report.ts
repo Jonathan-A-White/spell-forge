@@ -19,8 +19,26 @@ const STAGE_FACT: Record<MathsStage, string> = {
   due: 'Going over something learned before',
 };
 
-/** The screen as the tutor is told of it: where the child is and the problem on the screen. Never the answer, never the hint. */
-export function screenReport(question: MathsQuestion | null): ScreenReport {
+/** Where he is in a focused Math: choosing a set, in one (its question's place and the set's size), or at its end. */
+export interface SetPlace {
+  phase: 'start' | 'asking' | 'end';
+  place?: number;
+  size?: number;
+}
+
+export const FOCUS_FACT = 'Focus: times tables';
+
+/**
+ * The screen as the tutor is told of it: where the child is and the problem on the screen. Never the answer, never the hint. In a focused Math (`set`) it also says the focus and the
+ * place in the set ("Question 4 of 10"), and never a product: the problem is '4 × 7 = ?'.
+ */
+export function screenReport(question: MathsQuestion | null, set?: SetPlace): ScreenReport {
+  if (set) {
+    const size = set.size === undefined ? '' : ` of ${set.size}`;
+    if (set.phase === 'start') return { name: MATHS_SCREEN_NAME, facts: [FOCUS_FACT, 'Choosing a set of questions'] };
+    if (!question || set.phase === 'end') return { name: MATHS_SCREEN_NAME, facts: [FOCUS_FACT, `Finished a set${size === '' ? '' : ` of ${set.size} questions`}`] };
+    return { name: MATHS_SCREEN_NAME, facts: [FOCUS_FACT, `Question ${set.place ?? 1}${size}`, `Problem: ${question.item.problem}`] };
+  }
   if (!question) return { name: MATHS_SCREEN_NAME, facts: ['Nothing to ask just now: all done for today'] };
   return {
     name: MATHS_SCREEN_NAME,
