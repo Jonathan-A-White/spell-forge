@@ -21,6 +21,7 @@ and the two share no code, so each can change on its own.
 - [Drill and Fill on a table (mw-g2cslw4.5)](#drill-and-fill-on-a-table-mw-g2cslw45)
 - [The times tables' path (mw-g2cslw4.40)](#the-times-tables-path-mw-g2cslw440)
 - [A fact's record (mw-g2cslw4.65)](#a-facts-record-mw-g2cslw465)
+- [The facts are kept (mw-g2cslw4.66)](#the-facts-are-kept-mw-g2cslw466)
 - [A Math round aimed at one table (mw-g2cslw4.42)](#a-math-round-aimed-at-one-table-mw-g2cslw442)
 - ["Make ×4 solid": the aimed round on the Math screen (mw-g2cslw4.43)](#make-4-solid-the-aimed-round-on-the-math-screen-mw-g2cslw443)
 - [What the maths loop handles today](#what-the-maths-loop-handles-today)
@@ -110,7 +111,7 @@ sitting is `planDrill`'s mix of the frontier and the reviews that are due, two i
 `checkAnswer`, no network: a right answer without a hint is a counted try, a node is solid when its own `solid` rule holds over its
 last tries (`triesSolid`), and a wrong answer or a right one after a hint does not count. The kit's review schedule runs beside it, so a
 solid node comes back when due. `maths-store.ts` keeps the child's place in localStorage (`sf-maths-graph:<profile id>`,
-`sf-maths-keep:<profile id>`), because the graph's node states are small. `MathsWorld.tsx` draws one question at a time ("Not sure" is
+`sf-maths-keep:<profile id>`, and, from Part 2, the per-fact records in `sf-maths-facts:<profile id>`: see "The facts are kept"), because the graph's node states are small. `MathsWorld.tsx` draws one question at a time ("Not sure" is
 an answer, a wrong one gets the hint and a way on), tells the tutor where the child is through its `report` prop (the screen's name,
 the node, its problem; never the answer or the hint; the `screen` of `docs/what-the-tutor-is-told.md`) and looks again for a due review
 on `useVisibleInterval` when there is nothing to ask. Its one drill form is `type`; hear, see and do are 19b's.
@@ -219,6 +220,12 @@ An open table has three buttons on the list, **Learn**, **Drill** and **Fill**, 
 - `FAST_RULES` (`think`, `tap`, `inARow`, `allow`) is the one place the fast rule's numbers are written, and `FACT_KEEP` the sizes of a record (`last` five, `ms` three). `fastTime(a, b, rules)` is `think` plus a `tap` for each digit of the product and one for Check: 4000, 4500 and 5000 ms.
 - `noteFact(known, answer, now, rules)` is the only thing that changes a record, over learn-kit/graph's `nextReview` and `isDue`. The answer says how it was given: `recalled` (Math, or a first Drill answer), `timed` (Time me, with `ms`), `helped` (a right writes nothing, a miss is a miss) or `chosen` (Fill, Learn, the playground: nothing). A right moves the review on only when the fact is due or has no record; a miss always counts, empties `ms` and removes `fast`. It returns a new record, or the one it was given when nothing is written (undefined for none).
 - `factLevel` reads `new`, `look-again`, `know-it` or `fast` from a record; `tableFast` (12 of 13) and `tableFastCount` read a table; `levelCounts` and `dueCount` give the numbers for the words and for a grown-up's line. None is stored.
+
+## The facts are kept (mw-g2cslw4.66)
+
+`fact-store.ts` keeps what he has shown of each times fact in one value of its own, `sf-maths-facts:<profile id>` (`FactsKept`: `facts` by key, and `times` by table, which Time me fills later). A `FactStore` is `load` and `save`: `memoryFactStore` for a test and for a flow given none, `storageFactStore(profileId)` over localStorage (an empty Storage, a value that is not JSON, or one of the wrong shape reads as no facts and no times; a full Storage loses the record, never the session). `noteAnswers(store, answers, now)` is the one writer of a record: it loads, puts each answer through `noteFact`, saves, and saves nothing when no answer wrote anything; writes to one store wait their turn, so two at once both land. It never touches `sf-maths-keep:`.
+
+`createMathsFlow` takes `facts` and, at each graded answer (`noteTimesFact`, beside `markTableRow` in `answerDrill`), writes the fact `factOf` reads off the problem, whether or not the question carries a table: a first asking with no hint is `recalled` (a right or a miss), a hinted right or a right on the second asking is `helped` (a right writes nothing), and a problem that is not a times fact writes nothing. The flow holds no copy of the facts: it loads the keep once and saves that copy whole, so a fact held there would be wiped, and each write is `noteAnswers`' own load, change and save. `MathsWorld` gives the flow `storageFactStore` for the child.
 
 ## A Math round aimed at one table (mw-g2cslw4.42)
 

@@ -1,0 +1,107 @@
+// src/worlds/maths/fact-store.ts — Where what he has shown of each times fact is kept (docs/times-tables-path.md, Part 2, What part 2 keeps): one value of its own,
+// sf-maths-facts:<profileId>, read and written whole. It is written by load, change, save at each answer and held by nobody: the flow keeps its own copy of the keep and
+// saves it whole, and facts held that way would be wiped by a stale copy, so the flow holds none of these. `noteAnswers` is the one writer of a record (each answer goes
+// through `noteFact`); no screen changes a record by hand.
+import { noteFact, type FactAnswer, type FactKnown } from '../../learn/maths';
+
+/** One round of Time me that ran to its end. */
+export interface TimedRun {
+  right: number;
+  of: number;
+  /** The sum of his answer times, in ms. */
+  ms: number;
+  /** When it ended (ms since the epoch). */
+  at: number;
+}
+
+/** A table's rounds of Time me: the best by betterRun, and the last five, oldest first. */
+export interface TableTimes {
+  best: TimedRun;
+  runs: TimedRun[];
+}
+
+/** The value under sf-maths-facts:<profileId>: what he has shown of each fact, and each table's times. */
+export interface FactsKept {
+  /** By the fact's key ('4x7'). A fact never answered from memory has no entry. */
+  facts: Record<string, FactKnown>;
+  /** By the table's number as text. A table never timed has no entry. */
+  times: Record<string, TableTimes>;
+}
+
+export interface FactStore {
+  load(): Promise<FactsKept>;
+  save(kept: FactsKept): Promise<void>;
+}
+
+const empty = (): FactsKept => ({ facts: {}, times: {} });
+
+const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
+
+/** What a stored value makes of a FactsKept: anything that is not an object reads as nothing kept, and a missing half as empty. */
+function tidy(value: unknown): FactsKept {
+  if (!isRecord(value)) return empty();
+  return {
+    facts: isRecord(value.facts) ? (value.facts as FactsKept['facts']) : {},
+    times: isRecord(value.times) ? (value.times as FactsKept['times']) : {},
+  };
+}
+
+/** A store in memory, for a test and for a flow given none. */
+export function memoryFactStore(initial?: FactsKept): FactStore {
+  let kept = structuredClone(initial ?? empty());
+  return {
+    load: async () => structuredClone(kept),
+    save: async (next) => {
+      kept = structuredClone(next);
+    },
+  };
+}
+
+const factsKey = (profileId: string): string => `sf-maths-facts:${profileId}`;
+
+/** The child's facts over a Storage (localStorage). A full or blocked storage loses the record, never the session. */
+export function storageFactStore(profileId: string, storage: Storage = localStorage): FactStore {
+  return {
+    load: async () => {
+      try {
+        const raw = storage.getItem(factsKey(profileId));
+        return raw === null ? empty() : tidy(JSON.parse(raw));
+      } catch {
+        return empty();
+      }
+    },
+    save: async (kept) => {
+      try {
+        storage.setItem(factsKey(profileId), JSON.stringify(kept));
+      } catch {
+        // a full or blocked storage loses the record, never the session
+      }
+    },
+  };
+}
+
+// load, change, save is not atomic: two writers on one store at once would each load the same value. Each store's writes wait their turn.
+const turns = new WeakMap<FactStore, Promise<unknown>>();
+
+/**
+ * Some answers at `now`, each put through `noteFact` in order, into the store: loads, changes, saves. An answer that writes nothing leaves its record as it was, and when
+ * none of them wrote anything nothing is saved. Records the answers did not name, and the times, are carried through untouched.
+ */
+export function noteAnswers(store: FactStore, answers: readonly FactAnswer[], now: number): Promise<void> {
+  const run = async (): Promise<void> => {
+    const kept = await store.load();
+    let changed = false;
+    for (const answer of answers) {
+      const before = kept.facts[answer.fact];
+      const after = noteFact(before, answer, now);
+      if (after === before) continue;
+      if (after) kept.facts[answer.fact] = after;
+      else delete kept.facts[answer.fact];
+      changed = true;
+    }
+    if (changed) await store.save(kept);
+  };
+  const next = (turns.get(store) ?? Promise.resolve()).then(run, run);
+  turns.set(store, next.catch(() => undefined));
+  return next;
+}

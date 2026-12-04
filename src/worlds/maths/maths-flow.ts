@@ -16,6 +16,7 @@ import {
   TIMES_TABLES,
   allTablesSolid,
   checkAnswer,
+  factKey,
   factOf,
   makeProblems,
   mathsGraph,
@@ -29,6 +30,7 @@ import {
   type MathsNode,
   type RowMark,
 } from '../../learn/maths';
+import { memoryFactStore, noteAnswers, type FactStore } from './fact-store';
 import type { MathsKept, MathsKeep } from './maths-store';
 import { withMarks } from './table-path-store';
 
@@ -106,6 +108,11 @@ export interface MathsFlow {
 export interface MathsFlowDeps {
   store: GraphStore;
   keep: MathsKeep;
+  /**
+   * Where what he shows of each times fact is kept (src/worlds/maths/fact-store.ts); one in memory, lasting as long as the flow, when absent. The flow holds no copy of
+   * it: each graded times fact is written through `noteAnswers`, load, change and save at that answer.
+   */
+  facts?: FactStore;
   /** The child's seen ledger (src/learn/fresh-store.ts); one in memory, lasting as long as the flow, when absent. */
   fresh?: FreshStore;
   graph?: Graph<MathsNode>;
@@ -199,6 +206,7 @@ interface Queued {
 export function createMathsFlow(deps: MathsFlowDeps): MathsFlow {
   const { store, keep } = deps;
   const fresh = deps.fresh ?? new MemoryFreshStore();
+  const facts = deps.facts ?? memoryFactStore();
   const graph = (deps.graph ?? mathsGraph) as Graph<MathsNode>;
   const now = deps.now ?? Date.now;
   const seedOf = (): number => deps.seed ?? Math.floor(now() / 1000);
@@ -360,6 +368,18 @@ export function createMathsFlow(deps: MathsFlowDeps): MathsFlow {
   }
 
   /**
+   * A graded times fact is written to the fact store, beside its row's mark and whether or not it carries a table: right with no hint on a first asking, or wrong, is an
+   * answer from memory; right after a hint or on the second asking writes nothing (he was helped). Any other problem writes nothing. The write is the store's own load,
+   * change and save at this answer (`noteAnswers`): the flow keeps no copy of the facts, so a save of the keep cannot undo it.
+   */
+  async function noteTimesFact(question: MathsQuestion, right: boolean, hinted: boolean): Promise<void> {
+    const fact = factOf(question.item.problem);
+    if (!fact) return;
+    const how = right && (hinted || question.repeat) ? 'helped' : 'recalled';
+    await noteAnswers(facts, [{ fact: factKey(fact[0], fact[1]), right, how }], now());
+  }
+
+  /**
    * Grades a drill answer through learn-kit/fresh's recordAnswer, with `missedBefore` read from the node's review row. A right answer without a
    * hint on a fresh problem is 'known': the one try that counts, and the node can go solid on it. A right on a problem he has seen is 'to-confirm'
    * after a miss (the node is marked, nothing advances) and 'seen' otherwise (nothing counts, but a solid node whose review is due is answered).
@@ -379,6 +399,7 @@ export function createMathsFlow(deps: MathsFlowDeps): MathsFlow {
     }
     const wasSolid = (await store.get(node.id))?.level === 'solid';
     await markTableRow(question, right, hinted);
+    await noteTimesFact(question, right, hinted);
     if (verdict === 'missed' || verdict === 'known') {
       const k = await load();
       const counted = verdict === 'known';

@@ -13,6 +13,7 @@ import { MATHS_FORM_IDS, formFor, openForm, type MathsFormId } from './drill-for
 import { practiceFor, practiceLabel, type PracticeTable } from './practice-table';
 import { VisualizeIt, factFrom } from './playground';
 import { MarkIcon } from './table-marks';
+import { storageFactStore } from './fact-store';
 import { createMathsFlow, storageGraphStore, storageKeep, type MathsAnswer, type MathsFlow, type MathsQuestion, type MathsRound } from './maths-flow';
 import { IDLE_LOOK_MS, MATHS_SCREEN_NAME, screenReport, type ScreenReport } from './maths-report';
 import { SolidEnd, SolidMarks, SolidPromise } from './solid-round-view';
@@ -58,6 +59,7 @@ export function MathsWorld({ flow: given, profileId, report, language = 'en', pi
       createMathsFlow({
         store: storageGraphStore(profileId ?? 'learner'),
         keep: storageKeep(profileId ?? 'learner'),
+        facts: storageFactStore(profileId ?? 'learner'),
         fresh: storageFreshStore('maths', profileId ?? 'learner'),
         ...(aimTable === undefined ? {} : { aim: { table: aimTable } }),
       }),

@@ -25,6 +25,7 @@ import {
   type MathsKeep,
   type MathsQuestion,
 } from '../../src/worlds/maths/maths-flow';
+import { memoryFactStore, type FactStore } from '../../src/worlds/maths/fact-store';
 
 const NOW = Date.UTC(2026, 9, 25, 9, 0, 0);
 const levelOf = (id: string): number => (mathsGraph.byId.get(id) as MathsNode).level;
@@ -914,3 +915,130 @@ describe('a Math round aimed at one table', () => {
     }
   });
 });
+
+// mw-g2cslw4.66 (docs/times-tables-path.md, Part 2, Story 15): Math writes what each graded times fact shows, into the fact store, beside the row's mark.
+describe('Math writes the facts', () => {
+  const asRow = (q: MathsQuestion): number => {
+    const [a, b] = factOf(q.item.problem) as [number, number];
+    return a === q.item.table ? b : a;
+  };
+  let facts: FactStore;
+  beforeEach(() => {
+    facts = memoryFactStore();
+  });
+
+  /** A flow over a child with only ×4 open, whose next times question asks 3 × 4 (either way round, as `order` says: the problem's first factor). */
+  async function flowAskingThreeFour(): Promise<{ flow: MathsFlow; question: MathsQuestion }> {
+    for (let seed = 0; seed < 200; seed += 1) {
+      store = memoryStore();
+      keep = memoryKeep();
+      facts = memoryFactStore();
+      await placeAt({ store, keep, now: () => NOW }, 'times-tables');
+      await setOpenTables(keep, [4]);
+      const flow = flowOver({ seed, facts });
+      const question = await flow.question();
+      if (question && question.nodeId === 'times-tables' && question.item.table === 4 && asRow(question) === 3) return { flow, question };
+    }
+    throw new Error('no seed asks 3 x 4 of the 4 table first');
+  }
+  const record = async (key: string) => (await facts.load()).facts[key];
+
+  it('a right 3 × 4 with no hint gives 3x4 a last of one right and a review', async () => {
+    const { flow, question } = await flowAskingThreeFour();
+    await flow.answer(question.item.answer);
+    const known = await record('3x4');
+    expect(known?.last).toEqual([true]);
+    expect(known?.review).toBeDefined();
+    expect(Object.keys((await facts.load()).facts)).toEqual(['3x4']);
+  });
+
+  it('a right 4 × 3 writes the same fact', async () => {
+    // both orders of the fact are asked of the 4 table: find one asked as '4 × 3' and one as '3 × 4'
+    const seen = new Set<string>();
+    for (let seed = 0; seed < 200 && seen.size < 2; seed += 1) {
+      store = memoryStore();
+      keep = memoryKeep();
+      facts = memoryFactStore();
+      await placeAt({ store, keep, now: () => NOW }, 'times-tables');
+      await setOpenTables(keep, [4]);
+      const flow = flowOver({ seed, facts });
+      const q = (await flow.question()) as MathsQuestion;
+      if (q.item.table !== 4 || asRow(q) !== 3) continue;
+      const first = (factOf(q.item.problem) as [number, number])[0];
+      seen.add(String(first));
+      await flow.answer(q.item.answer);
+      expect((await record('3x4'))?.last).toEqual([true]);
+    }
+    expect([...seen].sort()).toEqual(['3', '4']);
+  });
+
+  it('a miss gives it a miss and a review due the next day', async () => {
+    const { flow, question } = await flowAskingThreeFour();
+    await flow.answer(wrongAnswerFor(question.item));
+    const known = await record('3x4');
+    expect(known?.last).toEqual([false]);
+    expect(known?.review.due).toBe(NOW + DAY);
+  });
+
+  it('a right after a hint writes nothing', async () => {
+    const { flow, question } = await flowAskingThreeFour();
+    await flow.answer(question.item.answer, { hinted: true });
+    expect(await facts.load()).toEqual({ facts: {}, times: {} });
+  });
+
+  it('a right on the second asking leaves the record as the miss made it', async () => {
+    const { flow, question } = await flowAskingThreeFour();
+    await flow.answer(wrongAnswerFor(question.item));
+    const afterMiss = await record('3x4');
+    const again = (await flow.question()) as MathsQuestion;
+    expect(again.repeat).toBe(true);
+    await flow.answer(again.item.answer);
+    expect(await record('3x4')).toEqual(afterMiss);
+  });
+
+  it('a question that is not a times fact writes nothing', async () => {
+    await placeAt({ store, keep, now: () => NOW }, 'divide-equal-groups');
+    const flow = flowOver({ facts });
+    for (let i = 0; i < 8; i += 1) {
+      const q = (await flow.question()) as MathsQuestion;
+      await flow.answer(i % 2 === 0 ? q.item.answer : wrongAnswerFor(q.item));
+    }
+    expect(await facts.load()).toEqual({ facts: {}, times: {} });
+  });
+
+  it('a flow given no store keeps its own, and the keep does not carry the facts', async () => {
+    const { flow, question } = await flowAskingThreeFour();
+    await flow.answer(question.item.answer);
+    expect(JSON.stringify(await keep.load())).not.toContain('3x4');
+    const lone = flowOver();
+    await expect(lone.question()).resolves.not.toBeUndefined();
+  });
+
+  it('two flows over one store do not undo each other\'s writes', async () => {
+    // both flows load before either answers, as two screens' flows would
+    const one = await flowAskingThreeFour();
+    const sharedFacts = facts;
+    const otherKeep = memoryKeep();
+    const otherStore = memoryStore();
+    await placeAt({ store: otherStore, keep: otherKeep, now: () => NOW }, 'times-tables');
+    await setOpenTables(otherKeep, [7]);
+    let other: { flow: MathsFlow; question: MathsQuestion } | undefined;
+    for (let seed = 0; seed < 200 && !other; seed += 1) {
+      const flow = createMathsFlow({ store: otherStore, keep: memoryKeep(await otherKeep.load()), now: () => NOW, seed, facts: sharedFacts });
+      const question = await flow.question();
+      if (question && question.item.table === 7 && factKeyOf(question) !== '3x4') other = { flow, question };
+    }
+    expect(other).toBeDefined();
+    await one.flow.answer(one.question.item.answer);
+    await other!.flow.answer(other!.question.item.answer);
+    await one.flow.answer(((await one.flow.question()) as MathsQuestion).item.answer);
+    const written = (await sharedFacts.load()).facts;
+    expect(written['3x4']).toBeDefined();
+    expect(written[factKeyOf(other!.question)]).toBeDefined();
+  });
+});
+
+function factKeyOf(q: MathsQuestion): string {
+  const [a, b] = factOf(q.item.problem) as [number, number];
+  return `${Math.min(a, b)}x${Math.max(a, b)}`;
+}
