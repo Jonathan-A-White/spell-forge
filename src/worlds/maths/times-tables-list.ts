@@ -148,3 +148,88 @@ export function playgroundFact(levels: Levels): Fact {
   });
   return { rows: 2, cols: newestTable(open) ?? 3 };
 }
+
+// ─── Time me (docs/times-tables-path.md, Part 2, Time me; mw-g2cslw4.72) ──────────────────────────────────────────────────────────
+
+/** The quiet button on a solid table, and the card it opens. */
+export const TIME_ME_LABEL = 'Time me';
+
+/** What the ready card says is coming: spoken once. */
+export const TIME_ME_RULE = '13 questions. Right first, then fast.';
+
+/**
+ * Whether a table offers Time me: it is solid (he has proved it cold in Math), no row of it is marked look again (a row he is mending is not put against the clock), and a
+ * grown-up has not switched Time me off. Held here, by where the button is drawn, and not by a warning.
+ */
+export const timeMeOffered = (solid: boolean, path: TablePath, timing: boolean): boolean => timing && solid && !Object.values(path.rows ?? {}).includes('missed');
+
+/** A round's result as the list and the ready card keep it: how many right, of how many, in how long. */
+export interface Best {
+  right: number;
+  of: number;
+  ms: number;
+}
+
+const plural = (n: number, word: string): string => `${n} ${word}${n === 1 ? '' : 's'}`;
+
+/**
+ * A time in whole seconds ('41 seconds'; '1 minute 12 seconds' past 90), with a tenth only when `versus`, the time it is being compared with, would read the same in whole
+ * seconds ('39.4 seconds' beside '39 seconds').
+ */
+export function secondsWords(ms: number, versus?: number): string {
+  const whole = Math.round(ms / 1000);
+  if (versus !== undefined && versus !== ms && Math.round(versus / 1000) === whole) return `${(ms / 1000).toFixed(1)} seconds`;
+  if (whole <= 90) return plural(whole, 'second');
+  const minutes = Math.floor(whole / 60);
+  const rest = whole % 60;
+  return rest === 0 ? plural(minutes, 'minute') : `${plural(minutes, 'minute')} ${plural(rest, 'second')}`;
+}
+
+/** The best beside Solid on the list: 'best 41 s', or the count before a round with every answer right, 'best 12 of 13'. */
+export function bestWords(best: Best): string {
+  if (best.right < best.of) return `best ${best.right} of ${best.of}`;
+  const whole = Math.round(best.ms / 1000);
+  return whole > 90 ? `best ${Math.floor(whole / 60)} min ${whole % 60} s` : `best ${whole} s`;
+}
+
+/** His best on the ready card: 'Your best: 13 of 13 in 47 seconds.', or 'Your best: 12 of 13.' before a round with every answer right. */
+export const yourBest = (best: Best): string => (best.right < best.of ? `Your best: ${best.right} of ${best.of}.` : `Your best: ${best.right} of ${best.of} in ${secondsWords(best.ms)}.`);
+
+/** What the end of a round says: the headline (and what it counts), and the line after it; the clock put away says its one line. No line says slow or slower. */
+export interface TimedWords {
+  headline: string;
+  more?: string;
+}
+
+/** How much faster, in whole seconds ('6'), or in tenths when it is under a second ('0.4'). */
+const fasterBy = (ms: number): string => (Math.round(ms / 1000) >= 1 ? String(Math.round(ms / 1000)) : (ms / 1000).toFixed(1));
+
+/**
+ * The words of a round that ran to its end, against his best before it (none for a first round): all right and a first time to beat, a new best by so many seconds, close to
+ * or further from it; not all right, the count and "Get all 13 first", or one more than his best.
+ */
+export function roundWords(run: Best, before: Best | undefined): TimedWords {
+  if (run.right < run.of) {
+    const ahead = before && run.right > before.right ? run.right - before.right : 0;
+    if (before && ahead > 0) return { headline: `${run.right} of ${run.of}.`, more: `${ahead === 1 ? 'One' : ahead} more than your best.` };
+    return { headline: `${run.right} of ${run.of}.`, more: `Get all ${run.of} first. Then go for time.` };
+  }
+  const first = !before || before.right < before.of;
+  if (first) return { headline: `All ${run.of} right in ${secondsWords(run.ms)}.`, more: 'That is your time to beat.' };
+  if (run.ms < before.ms) return { headline: `${secondsWords(run.ms, before.ms)}.`, more: `${fasterBy(before.ms - run.ms)} faster than your best.` };
+  const off = Math.round((run.ms - before.ms) / 1000);
+  if (off >= 1 && off <= 3) return { headline: `${secondsWords(run.ms)}.`, more: `${off} off your best.` };
+  return { headline: `All ${run.of} right in ${secondsWords(run.ms, before.ms)}.`, more: `Your best is ${Math.round(before.ms / 1000)}.` };
+}
+
+/** The clock put away at the third miss: kind, with what there is to look at. */
+export const clockAway = (missed: number): string => `Let's put the clock away for now. ${missed} to look at.`;
+
+/** The other factor of a fact of a table: the row it is in ('4x7' of the 4 times table is row 7, and '7x4' too; '4x4' is row 4). */
+export function otherFactor(table: number, fact: string): number {
+  const [a, b] = fact.split('x').map(Number) as [number, number];
+  return a === table ? b : a;
+}
+
+/** A missed fact as the row Drill lists it, the table first: '4 × 7' for 4x7 and for 7x4 alike. */
+export const rowOf = (table: number, fact: string): string => `${table} × ${otherFactor(table, fact)}`;
