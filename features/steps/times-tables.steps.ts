@@ -21,7 +21,8 @@ import { profileRepo } from '../../src/data/repositories';
 import { DEFAULT_SETTINGS } from '../../src/accessibility/defaults';
 import { mathsGraph, TIMES_TABLES, type MathsNode } from '../../src/learn/maths';
 import { TimesTables } from '../../src/worlds/maths/TimesTables';
-import { memoryKeep, type MathsKept } from '../../src/worlds/maths/maths-store';
+import { memoryKeep, storageKeep, type MathsKept } from '../../src/worlds/maths/maths-store';
+import { factOf } from '../../src/learn/maths';
 import { leaveTheDoor } from '../../tests/support/leave-the-door';
 
 const feature = await loadFeature('features/times-tables.feature');
@@ -624,6 +625,40 @@ describeFeature(feature, ({ Scenario, BeforeEachScenario }) => {
     Given('a homework problem {string} that the tutor has not yet answered', async (_ctx, problem: string) => homeworkOn(problem));
     Then('no button is offered to practise a table', () => {
       expect(screen.queryByRole('button', { name: /^Practice the x\d+ table$/ })).toBeNull();
+    });
+  });
+
+  Scenario('AC2: A tap on Make x4 solid on the list lands on Math, and the first problem is a fact of x4', ({ Given, And, When, Then }) => {
+    Given('a phone that holds the profile {string}', profileHeld);
+    And("Math's keep has the tables {string} open, with x1, x2 and x3 solid", async (_ctx, tables: string) => {
+      const [child] = await profileRepo.getAll();
+      opened(undefined, tables);
+      for (const table of [1, 2, 3]) solid(table);
+      await storageKeep(child.id).save(kept);
+    });
+    When('SpellForge opens and the tutor says go to {string}', async (_ctx, id: string) => {
+      function TutorGo() {
+        const { go } = useApp();
+        return createElement('button', { onClick: () => go(id) }, `tutor goes to ${id}`);
+      }
+      render(createElement(AppProvider, null, createElement(Shell), createElement(TutorGo)));
+      await leaveTheDoor();
+      await screen.findByRole('heading', { name: /^Hey, / });
+      fireEvent.click(await screen.findByText(`tutor goes to ${id}`));
+      await screen.findByRole('list', { name: 'Times tables' });
+    });
+    And('{string} is tapped', async (_ctx, name: string) => {
+      await tap(name);
+    });
+    Then('the screen {string} is shown', async (_ctx, heading: string) => {
+      expect(await screen.findByRole('heading', { name: heading })).toBeInTheDocument();
+    });
+    And('the first problem is a fact of x4', async () => {
+      const [shown] = await screen.findAllByText(/^\d+ × \d+ = \?$/);
+      expect(factOf(shown.textContent ?? '')).toContain(4);
+    });
+    And('the promise {string} is shown', async (_ctx, line: string) => {
+      expect(await screen.findByTestId('solid-promise')).toHaveTextContent(line);
     });
   });
 });

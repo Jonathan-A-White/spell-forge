@@ -171,3 +171,86 @@ test('the Times tables screen: the list, its chips, a lock with its reason and L
 
   expect(pageErrors).toEqual([]);
 });
+
+/** The page (html, body) is the window's height: nothing the aimed round draws makes the page scroll (the Shell's own box scrolls inside it). */
+async function pageIsTheWindowHeight(page: Page): Promise<void> {
+  const heights = await page.evaluate(() => ({ window: window.innerHeight, page: document.documentElement.scrollHeight, body: document.body.scrollHeight }));
+  expect(heights.page).toBe(heights.window);
+  expect(heights.body).toBe(heights.window);
+}
+
+/** ×1 to ×3 solid and ×4 open with one right to go (three rights and a miss: 4 of 5 is one right away), where the Maths keep puts them. */
+async function keepTheAimedTables(page: Page): Promise<void> {
+  await page.evaluate(async () => {
+    const profileId = await new Promise<string>((resolve, reject) => {
+      const open = indexedDB.open('SpellForgeDB');
+      open.onerror = () => reject(open.error);
+      open.onsuccess = () => {
+        const all = open.result.transaction('profiles').objectStore('profiles').getAll();
+        all.onerror = () => reject(all.error);
+        all.onsuccess = () => resolve((all.result[0] as { id: string }).id);
+      };
+    });
+    const solid = Array.from({ length: 5 }, () => true);
+    const keep = { placement: null, tries: {}, tables: [1, 2, 3, 4], tableTries: { '1': solid, '2': solid, '3': solid, '4': [true, true, true, false] } };
+    localStorage.setItem(`sf-maths-keep:${profileId}`, JSON.stringify(keep));
+  });
+}
+
+test('Make ×4 solid: the aimed round and its solid ending, at 390x844', async ({ page }) => {
+  const pageErrors: string[] = [];
+  page.on('pageerror', (error) => pageErrors.push(error.message));
+  await noTapGuard(page);
+
+  await page.goto('/spell-forge/');
+  await expect(page.getByRole('heading', { name: 'Welcome to Kestrel!' })).toBeVisible();
+  await page.getByPlaceholder('Enter your name').fill('Rowan');
+  await page.getByRole('button', { name: 'Next' }).click();
+  await page.getByRole('button', { name: 'Start Forging!' }).click();
+  await leaveTheDoor(page);
+  await expect(page.getByRole('heading', { name: 'Hey, Rowan!' })).toBeVisible();
+  await keepTheAimedTables(page);
+
+  // --- The list: a quiet "Make ×4 solid" on the open table that is not solid, and on no solid one ---
+  await page.getByRole('button', { name: /^Math/ }).click();
+  await page.getByRole('button', { name: 'Times tables' }).click();
+  await expect(page.getByTestId('table-4').getByRole('button', { name: 'Make ×4 solid' })).toBeVisible();
+  await expect(page.getByTestId('table-3').getByRole('button', { name: /^Make/ })).toHaveCount(0);
+  await page.getByTestId('table-4').getByRole('button', { name: 'Make ×4 solid' }).click();
+
+  // --- The aimed round: the heading names the table, the promise is shown, three of the four steps are filled ---
+  await expect(page.getByRole('heading', { name: 'Make ×4 solid' })).toBeVisible();
+  await expect(page.getByTestId('solid-promise')).toHaveText('5 questions. 4 right makes ×4 solid.');
+  await expect(page.getByTestId('solid-marks').getByTestId('solid-mark')).toHaveCount(4);
+  await expect(page.getByTestId('solid-marks').locator('[data-filled="true"]')).toHaveCount(3);
+  await expect(page.getByRole('button', { name: 'Check' })).toBeVisible();
+  await fitsThePhone(page);
+  await pageIsTheWindowHeight(page);
+  // a tall question (number pad, voice bar) scrolls inside the Shell's box: the shot is of its top, where the heading, the steps and the promise are
+  await page.locator('[data-scroll-box]').evaluate((box) => void (box.scrollTop = 0));
+  await expect(page.getByTestId('solid-marks')).toBeInViewport();
+  await shot(page, 'times-tables-aimed-round');
+
+  // --- One right answer, however the question is put (typed, heard, seen or done with the tiles), makes it solid ---
+  const seen = (await page.locator('svg[role="img"][aria-label*="="]').count()) > 0;
+  const problem = seen
+    ? ((await page.locator('svg[role="img"][aria-label*="="]').getAttribute('aria-label')) ?? '')
+    : (await page.locator('p.text-2xl.font-bold').first().innerText()).trim();
+  const [a, b] = (problem.match(/\d+/g) ?? []).map(Number);
+  expect(a * b).not.toBeNaN();
+  const answer = String(a * b);
+  if ((await page.getByTestId('answer-zone').count()) > 0) for (const digit of answer) await page.getByRole('button', { name: digit, exact: true }).click();
+  else await page.getByLabel('Your answer').fill(answer);
+  await page.getByRole('button', { name: 'Check' }).click();
+  await expect(page.getByRole('status')).toContainText('Right.');
+  await page.getByRole('button', { name: 'Next' }).click();
+
+  // --- The ending: ×4 is solid, and the steps are all filled ---
+  await expect(page.getByTestId('solid-end')).toContainText('×4 is solid!');
+  await expect(page.getByTestId('solid-marks').locator('[data-filled="true"]')).toHaveCount(4);
+  await fitsThePhone(page);
+  await pageIsTheWindowHeight(page);
+  await shot(page, 'times-tables-solid-ending');
+
+  expect(pageErrors).toEqual([]);
+});

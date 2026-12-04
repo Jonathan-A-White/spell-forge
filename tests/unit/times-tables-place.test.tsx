@@ -1,7 +1,7 @@
 // tests/unit/times-tables-place.test.tsx: the held place of the Times tables screen (it is taken once, and only a whole table opens Learn), what a table that
 // is not open waits for, and a screen opened at a held place (a tutor's "go" to one table) shows Learn on it, not the list.
-import { beforeEach, describe, expect, it } from 'vitest';
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { createElement } from 'react';
 import type { Levels } from 'learn-kit/table';
 import { LIST_PLACE, clearPlace, holdPlace, peekPlace, takePlace, tidyPlace } from '../../src/worlds/maths/times-tables-place';
@@ -10,6 +10,7 @@ import { howSolid, needLine, opensWhen, timesTablesRule } from '../../src/worlds
 import { memoryKeep } from '../../src/worlds/maths/maths-store';
 import { rightsToSolid } from '../../src/learn/maths';
 import { currentScreen } from '../../src/shell/report-screen';
+import { clearAim, holdAim, makeSolidLabel, openSolidRound, peekAim, promiseLine, tidyAim } from '../../src/worlds/maths/solid-round';
 
 beforeEach(() => {
   cleanup();
@@ -289,5 +290,78 @@ describe('the strip and its words on the list (mw-g2cslw4.46)', () => {
     expect(key).toHaveTextContent('New');
     const chips = screen.getByRole('group', { name: 'Show' });
     expect(chips.compareDocumentPosition(key) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+});
+
+describe('solid-round.ts: the held aim', () => {
+  beforeEach(() => clearAim());
+
+  it('holds none until one is held, and can be looked at again and again', () => {
+    expect(peekAim()).toBeUndefined();
+    holdAim({ table: 4 });
+    expect(peekAim()).toEqual({ table: 4 });
+    expect(peekAim()).toEqual({ table: 4 });
+  });
+
+  it('a later aim replaces an earlier one, and clearing lets go', () => {
+    holdAim({ table: 4 });
+    holdAim({ table: 7 });
+    expect(peekAim()).toEqual({ table: 7 });
+    clearAim();
+    expect(peekAim()).toBeUndefined();
+  });
+
+  it('holds only a whole table from 0 to 12', () => {
+    expect(tidyAim({ table: 12 })).toEqual({ table: 12 });
+    expect(tidyAim({ table: 13 })).toBeNull();
+    expect(tidyAim({ table: 2.5 })).toBeNull();
+    holdAim({ table: 13 });
+    expect(peekAim()).toBeUndefined();
+  });
+
+  it('opens Math with the aim held, and holds nothing when there is no Math to open', () => {
+    const open = vi.fn();
+    expect(openSolidRound(4, open)).toBe(true);
+    expect(open).toHaveBeenCalledExactlyOnceWith('maths-home');
+    expect(peekAim()).toEqual({ table: 4 });
+    clearAim();
+    expect(openSolidRound(13, open)).toBe(false);
+    expect(peekAim()).toBeUndefined();
+  });
+
+  it('words the button and the promise from the numbers it is given', () => {
+    expect(makeSolidLabel(4)).toBe('Make ×4 solid');
+    expect(promiseLine({ table: 4, right: 4, of: 5 })).toBe('5 questions. 4 right makes ×4 solid.');
+    expect(promiseLine({ table: 7, right: 3, of: 4 })).toBe('4 questions. 3 right makes ×7 solid.');
+  });
+});
+
+describe('"Make ×4 solid" on the list (mw-g2cslw4.43)', () => {
+  const keepWith = () =>
+    memoryKeep({ placement: null, tries: {}, tables: [1, 2, 3], tableTries: { '1': [true, true, true, true, true] } });
+
+  it('is a quiet button on every open table that is not solid, and on no other', async () => {
+    render(createElement(TimesTables, { keep: keepWith(), onMakeSolid: vi.fn() }));
+    await screen.findByTestId('table-2');
+    expect(within(screen.getByTestId('table-2')).getByRole('button', { name: 'Make ×2 solid' })).toBeInTheDocument();
+    expect(within(screen.getByTestId('table-3')).getByRole('button', { name: 'Make ×3 solid' })).toBeInTheDocument();
+    // solid, locked: none
+    expect(within(screen.getByTestId('table-1')).queryByRole('button', { name: /^Make/ })).toBeNull();
+    expect(within(screen.getByTestId('table-4')).queryByRole('button', { name: /^Make/ })).toBeNull();
+    expect(screen.getAllByRole('button', { name: /^Make ×\d+ solid$/ })).toHaveLength(2);
+  });
+
+  it('a tap asks for the aimed round of that table', async () => {
+    const onMakeSolid = vi.fn();
+    render(createElement(TimesTables, { keep: keepWith(), onMakeSolid }));
+    await screen.findByTestId('table-3');
+    await act(async () => void fireEvent.click(within(screen.getByTestId('table-3')).getByRole('button', { name: 'Make ×3 solid' })));
+    expect(onMakeSolid).toHaveBeenCalledExactlyOnceWith(3);
+  });
+
+  it('is not drawn when the screen has nowhere to take it', async () => {
+    render(createElement(TimesTables, { keep: keepWith() }));
+    await screen.findByTestId('table-2');
+    expect(screen.queryByRole('button', { name: /^Make ×/ })).toBeNull();
   });
 });
