@@ -40,3 +40,19 @@ export {
 export type { TableTries } from './times-tables.ts';
 export { factOf, tableLevels, tableNeed, timesTable } from './times-table-grid.ts';
 export type { TableKept } from './times-table-grid.ts';
+export {
+  BITES,
+  LADDER,
+  PATH_RULES,
+  allowanceFor,
+  holdFromRound,
+  isStruggling,
+  ladderOf,
+  markCounts,
+  nextOnLadder,
+  nextStep,
+  pieceSize,
+  raiseMark,
+  rightsToSolid,
+} from './times-table-path.ts';
+export type { Allowance, MarkCounts, PathOptions, Piece, RowMark, RowMarks, Step, TablePathState } from './times-table-path.ts';

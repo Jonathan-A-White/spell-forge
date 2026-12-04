@@ -18,6 +18,7 @@ and the two share no code, so each can change on its own.
 - [The times table grid (mw-g2cslw4.3)](#the-times-table-grid-mw-g2cslw43)
 - [The Times tables screen (mw-g2cslw4.4)](#the-times-tables-screen-mw-g2cslw44)
 - [Drill and Fill on a table (mw-g2cslw4.5)](#drill-and-fill-on-a-table-mw-g2cslw45)
+- [The times tables' path (mw-g2cslw4.40)](#the-times-tables-path-mw-g2cslw440)
 - [What the maths loop handles today](#what-the-maths-loop-handles-today)
 - [The SAT Math domains](#the-sat-math-domains)
 - [The competition tier](#the-competition-tier)
@@ -52,6 +53,7 @@ and the two share no code, so each can change on its own.
   learn-kit's `validate` into `mathsGraph`; `COMPETITION_NODES` is the competition tier of every strand. A node that breaks a rule stops the module from loading, so a test fails by name.
 - `times-tables.ts`: the times tables one at a time (see "The times tables" below): the school order, the facts of an open table, when the next table opens and when the node is solid.
 - `times-table-grid.ts`: the times tables as `learn-kit/table` tables (see "The times table grid" below): `timesTable(n)`, `tableLevels(kept)` and `factOf(problem)`.
+- `times-table-path.ts`: the path of a times table to solid as pure code (see "The times tables' path" below): the bites, the ladder, the thresholds, the marks, the next step and the steps left to solid.
 - `index.ts`: the barrel; import from `src/learn/maths`.
 
 ## The grade bands
@@ -181,6 +183,18 @@ An open table has three buttons on the list, **Learn**, **Drill** and **Fill**, 
 - Fill (`times-table-fill.tsx`, `startFill`, `placeTile`, `showTheRest`): the products as shuffled tiles; a tile and a row (either first) place it. A right tile stays in its row, a wrong one goes back to the tiles. **Show me** fills the rest.
 - Counting (design decision 4, option A, still to be confirmed): a run's first miss (Drill) or first slip (Fill, **Show me** with rows left counts as one) writes one uncounted try for the table, `recordTableMiss` in maths-flow.ts; the missed-again run is a run of its own.
   Rights here write nothing, so practice never makes a table solid and never opens the next one: that is still Math's, as before. The tutor is told "Drilling the 4 times table", never a product.
+
+## The times tables' path (mw-g2cslw4.40)
+
+`times-table-path.ts` is the rules of `docs/times-tables-path.md` as pure code (no screen, no storage, no words): later stories read it, none of them writes a number of its own.
+
+- `BITES` (0-3, 4-6, 7-10, 11-12) and `ladderOf(bites)`: after each bite but the first comes its join with everything before it, so `LADDER` is 0-3, 4-6, 0-6, 7-10, 0-10, 11-12, 0-12. A piece is `[from, to]`, both rows counted.
+- `PATH_RULES`: the three thresholds, each for a piece of `bigPiece` (7) rows or more and for a bite: `pass` (misses a full Drill round may have and still pass the piece), `ready` (rows new or look again a piece may have and still go to Drill, not Fill) and `struggling` (misses at which a round is no longer close).
+- `raiseMark(mark, answer)`: the one rule that moves a row's mark. A wrong answer (`missed`) sets look again; a right one (`nearly` with help, `known` from memory) only raises.
+- `holdFromRound(first, held)`: every step of the ladder is checked on a round's first answers (`{ '7': false }`, by row), each on its own; the passed ones are merged into what is held, the largest only, lowest first. A held piece is never removed.
+- `nextOnLadder(held)` and `nextStep(state)`: the step of the table (none, Math, or Learn, Fill or Drill on a piece's rows, or Drill on the rows to mend). A solid table's unmarked rows count as known (`markCounts` and `nextStep` both read it so).
+- `rightsToSolid(tries, rule)`: the fewest right answers in a row that make the table solid; 0 exactly when `right` of the last `of` are right, a counted right lowers it by one, a miss never lowers it. Both numbers come from the rule given.
+- `markCounts(state)`: rows known, nearly, look again, new, and held, for the words.
 
 ## What the maths loop handles today
 
