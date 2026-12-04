@@ -6,6 +6,7 @@
 // `position: sticky; bottom: 0` pins only what would otherwise sit below the fold, so a tile and its open row are in view together and the end of the list sits above it.
 // Right and wrong are marked by colour and a symbol on the row and the tile, not only by the note (mw-g2cslw4.24; table-marks.tsx, shared with Drill): a row placed rightly turns green
 // with a tick (a flash, then a light green that stays), a wrong placement marks the row and the tile red with a cross and shakes them, until the next placement.
+// A filled row is aria-disabled, not disabled, so a tap on it says in the status line that it is filled already (mw-g2cslw4.64).
 // After a right placement the next open row is scrolled into view clear of the tray (a scroll margin the height of the tray).
 // A tile can also be dragged (mw-g2cslw4.23): pointer events on the tile (touch-action none, so a finger drags it rather than scrolling), the open row under the finger is
 // lit while it moves, and a drop on a row runs the same placement as tile-then-row (right fills it, wrong counts as a tap does); a drop on no row returns the tile.
@@ -69,6 +70,8 @@ export function TableFill({ table, keep, random = Math.random, onDone }: TableFi
   const [tile, setTile] = useState<number | null>(null);
   const [row, setRow] = useState<string | null>(null);
   const [slipped, setSlipped] = useState(false);
+  /** The label of a filled row he tapped: the status line says it is filled already, so a refused tap is never silent. */
+  const [closedRow, setClosedRow] = useState<string | null>(null);
   const [drag, setDrag] = useState<Drag | null>(null);
   /** The rows the child placed rightly (a row Show me fills is not one of them), and the one just placed, which flashes. */
   const [rights, setRights] = useState<ReadonlySet<string>>(new Set());
@@ -93,6 +96,7 @@ export function TableFill({ table, keep, random = Math.random, onDone }: TableFi
       void recordTableMiss(keep, table);
     }
     filledAt.current = placed.right ? at : null;
+    setClosedRow(null);
     if (placed.right) {
       setRights((was) => new Set(was).add(at));
       setFresh(at);
@@ -160,7 +164,13 @@ export function TableFill({ table, keep, random = Math.random, onDone }: TableFi
   };
 
   const tapRow = (at: string) => {
-    if (fillOf(fill, at) !== 'empty') return;
+    if (fillOf(fill, at) !== 'empty') {
+      // a filled row stays closed, and says so in words
+      setClosedRow(cells.find((c) => c.place === at)?.label ?? null);
+      setSlipped(false);
+      return;
+    }
+    setClosedRow(null);
     if (tile !== null) place(tile, at);
     else setRow(row === at ? null : at);
   };
@@ -182,6 +192,7 @@ export function TableFill({ table, keep, random = Math.random, onDone }: TableFi
     setTile(null);
     setRow(null);
     setSlipped(false);
+    setClosedRow(null);
     setRights(new Set());
     setFresh(null);
     setWrong(null);
@@ -198,13 +209,20 @@ export function TableFill({ table, keep, random = Math.random, onDone }: TableFi
     setRow(null);
     setFresh(null);
     setWrong(null);
+    setClosedRow(null);
   };
 
   // The note sits in the tray while there is one (where he is looking), else above the rows
-  const note = slipped && (
+  const note = slipped ? (
     <p role="status" data-testid="fill-note" className="text-sf-text text-lg">
       <MarkIcon mark="wrong" /> Not that one. It goes back with the others, so try another.
     </p>
+  ) : (
+    closedRow !== null && (
+      <p role="status" data-testid="fill-note" className="text-sf-text text-lg">
+        {closedRow} is filled already.
+      </p>
+    )
   );
 
   return (
@@ -243,7 +261,7 @@ export function TableFill({ table, keep, random = Math.random, onDone }: TableFi
                 <button
                   key={mark === 'wrong' ? `wrong-${wrong?.n}` : 'row'}
                   type="button"
-                  disabled={state === 'filled'}
+                  aria-disabled={state === 'filled' ? 'true' : undefined}
                   aria-pressed={row === at}
                   onClick={() => tapRow(at)}
                   style={TAP}

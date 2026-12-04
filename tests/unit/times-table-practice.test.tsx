@@ -414,6 +414,21 @@ describe('Fill and Drill mark right and wrong by colour AND a symbol, one look f
     expect(icon(screen.getByTestId('drill-note'), 'right')).toBeNull();
   });
 
+  it('Fill: a tap on a filled row says in the status line that it is done (mw-g2cslw4.64)', async () => {
+    render(createElement(TableFill, { table: 4, keep: memoryKeep(kept()), random: inOrder }));
+    await place('24', '4 × 6');
+    expect(screen.queryByTestId('fill-note')).toBeNull();
+    const filled = within(screen.getByTestId('row-4 × 6')).getByRole('button');
+    await click(filled);
+    const note = screen.getByTestId('fill-note');
+    expect(note).toHaveAttribute('role', 'status');
+    expect(note).toHaveTextContent('4 × 6 is filled already.');
+    // the row stays closed, and a tile placed afterwards clears the sentence
+    expect(screen.getByTestId('row-4 × 6')).toHaveAttribute('data-state', 'filled');
+    await place('0', '4 × 0');
+    expect(screen.queryByTestId('fill-note')).toBeNull();
+  });
+
   it('Fill: the answer line carries a cross', async () => {
     render(createElement(TableFill, { table: 4, keep: memoryKeep(kept()), random: inOrder }));
     await place('28', '4 × 6');
