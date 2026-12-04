@@ -136,6 +136,7 @@ docs/lampas-sweep.md # every rule of Lampas's CLAUDE.md: taken, not for this app
 docs/module-map.md # the module map (2026-10-10): modules, collisions, proposed refactors, rule breaks, library candidates
 docs/spelling-graph.md # the spelling graph (src/learn/spelling): grade bands, the node shape, how to add a node
 docs/maths-graph.md # the maths graph (src/learn/maths): grade bands, the node shape and item checker, the number nodes, how to add a node
+docs/times-tables-path.md # the path to solid: design and build stories
 docs/typed-text-sweep.md # every place the old app took typed text from a child, with its fate: spoken, a picture, a game's own input, or a grown-up's (2026-10-25)
 docs/kestrel-sweeps.md # the Spelling world's two sweeps (2026-10-25): every caller of the old SM-2 scheduler and adaptive engine (kept, and why), and every game and drill's speech (voice-kit only, language named)
 docs/motion.md # the motion rules (src/look/motion.ts): what moves, how long (named durations and easings held equal to index.css's tokens by a test), reduced motion, pause when hidden, native-feel CSS
