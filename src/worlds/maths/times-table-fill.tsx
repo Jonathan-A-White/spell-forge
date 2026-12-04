@@ -32,6 +32,8 @@ export interface TableFillProps {
   random?: () => number;
   /** Leave Fill (the list of tables again). */
   onDone?: () => void;
+  /** Told when Fill opens (true) or leaves (false) the Drill of the missed rows, so the screen's report to the tutor says Drilling, not Filling. */
+  onDrilling?: (drilling: boolean) => void;
 }
 
 const TAP = { minHeight: 'var(--sf-tap-target-size)' } as const;
@@ -67,7 +69,7 @@ interface Drag {
   over: string | null;
 }
 
-export function TableFill({ table, keep, random = Math.random, onDone }: TableFillProps) {
+export function TableFill({ table, keep, random = Math.random, onDone, onDrilling }: TableFillProps) {
   const cells = useMemo(() => {
     const grid = timesTable(table);
     return grid.rows.map((row) => ({ place: cellName(grid, row, 0), label: row.label, form: row.cells[0].form }));
@@ -85,6 +87,9 @@ export function TableFill({ table, keep, random = Math.random, onDone }: TableFi
   const [retired, setRetired] = useState<ReadonlySet<number>>(new Set());
   /** The rows to drill once the round is over: set when he taps 'Drill the ones I missed'. */
   const [drilling, setDrilling] = useState<string[] | null>(null);
+  useEffect(() => {
+    onDrilling?.(drilling !== null);
+  }, [drilling, onDrilling]);
   /** The row just placed rightly, which flashes. */
   const [fresh, setFresh] = useState<string | null>(null);
   const [wrong, setWrong] = useState<Wrong | null>(null);
