@@ -5,6 +5,7 @@
 
 import type { Level } from 'learn-kit/graph';
 import type { Cell, Levels, Table } from 'learn-kit/table';
+import { triesSolid } from '../solid-rule.ts';
 import { mathsGraph } from './graph.ts';
 import type { MathsNode } from './items.ts';
 import { FACTS_PER_TABLE, TIMES_TABLES, timesFact, type TableTries } from './times-tables.ts';
@@ -53,7 +54,7 @@ export function tableLevels(kept: TableKept): Levels {
   for (let table = 0; table < FACTS_PER_TABLE; table += 1) {
     const tries = kept.tableTries?.[String(table)] ?? [];
     const open = kept.tables?.includes(table) ?? false;
-    const solid = tries.slice(-rule.of).filter(Boolean).length >= rule.right;
+    const solid = triesSolid(tries, rule);
     levels.set(tableNeed(table), solid ? 'solid' : open ? 'frontier' : 'notYet');
   }
   return levels;

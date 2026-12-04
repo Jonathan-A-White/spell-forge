@@ -1,6 +1,6 @@
 // mw-g2cslw4.40, AC1 to AC3: the times tables' path as pure code (src/learn/maths/times-table-path.ts, docs/times-tables-path.md Story 1): the bites and the ladder,
 // the thresholds, the one rule that moves a mark, the pieces a round passes and holds, the next step and the steps left to solid.
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
   BITES,
@@ -19,6 +19,8 @@ import {
 } from '../../src/learn/maths/times-table-path';
 import { mathsGraph, type MathsNode, type SolidRule } from '../../src/learn/maths';
 import { triesSolid } from '../../src/worlds/maths/maths-flow';
+import { triesSolid as spellingTriesSolid } from '../../src/worlds/spelling/spelling-flow';
+import { triesSolid as learnTriesSolid } from '../../src/learn/solid-rule';
 
 const rule = (mathsGraph.byId.get('times-tables') as MathsNode).solid;
 
@@ -342,5 +344,27 @@ describe('the module (AC2, AC3)', () => {
     const body = source.slice(source.indexOf('export function rightsToSolid'));
     const code = body.slice(0, body.indexOf('\n}\n'));
     expect(code).not.toMatch(/[45]/);
+  });
+});
+
+describe('one triesSolid (mw-g2cslw4.79)', () => {
+  it('is the same function in the learn layer, the maths flow and the spelling flow', () => {
+    expect(triesSolid).toBe(learnTriesSolid);
+    expect(spellingTriesSolid).toBe(learnTriesSolid);
+  });
+  it('is the only place that cuts the last `of` tries from a rule', () => {
+    const hits: string[] = [];
+    const walk = (dir: string): void => {
+      for (const entry of readdirSync(dir, { withFileTypes: true })) {
+        const path = `${dir}/${entry.name}`;
+        if (entry.isDirectory()) walk(path);
+        else if (/\.tsx?$/.test(entry.name) && /slice\(-rule\.of\)/.test(readFileSync(path, 'utf8'))) hits.push(path);
+      }
+    };
+    walk('src');
+    expect(hits).toEqual(['src/learn/solid-rule.ts']);
+  });
+  it('rightsToSolid reads the rule through the same function', () => {
+    expect(readFileSync('src/learn/maths/times-table-path.ts', 'utf8')).toMatch(/triesSolid/);
   });
 });

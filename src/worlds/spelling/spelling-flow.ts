@@ -18,7 +18,8 @@ import { answerPlacement, applyPlacement, createForms, placementItem, planDrill,
 import { MemoryFreshStore, markAsked, recordAnswer, type FreshStore, type Stock, type Verdict } from 'learn-kit/fresh';
 import { review, setLevel, type Graph, type GraphStore } from 'learn-kit/graph';
 import { missedLast } from '../../learn/fresh-store';
-import { pickWords, spellingGraph, wordKey, type SolidRule, type SpellingItem, type SpellingNode } from '../../learn/spelling';
+import { triesSolid } from '../../learn/solid-rule';
+import { pickWords, spellingGraph, wordKey, type SpellingItem, type SpellingNode } from '../../learn/spelling';
 import { DRILL_FORM_IDS, drillForms, gameItems, type DrillFormId } from './drill-forms';
 import type { SpellingKept, SpellingKeep } from './spelling-store';
 
@@ -99,10 +100,8 @@ export interface SpellingFlowDeps {
   forms?: readonly DrillFormId[];
 }
 
-/** Is the node solid by its rule: `right` of its last `of` tries right? Fewer tries than `of` are held to the same `right`. */
-export function triesSolid(tries: readonly boolean[], rule: SolidRule): boolean {
-  return tries.slice(-rule.of).filter(Boolean).length >= rule.right;
-}
+/** Is the node solid by its rule (`right` of its last `of` tries)? One function for both subjects: src/learn/solid-rule.ts. */
+export { triesSolid };
 
 const sum = (text: string): number => [...text].reduce((total, ch) => total + ch.charCodeAt(0), 0);
 

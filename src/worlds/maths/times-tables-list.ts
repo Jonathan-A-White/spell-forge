@@ -1,6 +1,7 @@
 // src/worlds/maths/times-tables-list.ts — What the Times tables screen reads off the levels, as pure code (no React): the screen's name, the chips' words, where each
 // table stands under a chip, which tables a chip lists, and what a table that is not open waits for. TimesTables.tsx draws it.
 
+import { rightsInWindow } from '../../learn/solid-rule';
 import { EXTENTS, standingOf, type Extent, type Levels, type Standing } from 'learn-kit/table';
 import {
   ALL_TABLES,
@@ -27,7 +28,7 @@ export const timesTablesRule = (): SolidRule => (mathsGraph.byId.get(TIMES_TABLE
 
 /** How far a table has got, in words and from the rule: 'Solid at 4 of 5 right in Math: 2 so far' (the rights among its last `of` tries, as triesSolid counts them). */
 export function needLine(tries: readonly boolean[], rule: SolidRule = timesTablesRule()): string {
-  const rights = tries.slice(-rule.of).filter(Boolean).length;
+  const rights = rightsInWindow(tries, rule);
   return `Solid at ${rule.right} of ${rule.of} right in Math: ${rights} so far`;
 }
 

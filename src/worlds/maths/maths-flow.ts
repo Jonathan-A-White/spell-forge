@@ -11,6 +11,7 @@ import { createForms, answerPlacement, applyPlacement, placementItem, planDrill,
 import { MemoryFreshStore, markAsked, recordAnswer, type FreshStore, type Verdict } from 'learn-kit/fresh';
 import { below, review, setLevel, teach, type Graph, type GraphStore } from 'learn-kit/graph';
 import { missedLast } from '../../learn/fresh-store';
+import { triesSolid } from '../../learn/solid-rule';
 import {
   TIMES_TABLES,
   allTablesSolid,
@@ -25,7 +26,6 @@ import {
   type MathsItem,
   type MathsNode,
   type RowMark,
-  type SolidRule,
 } from '../../learn/maths';
 import type { MathsKept, MathsKeep } from './maths-store';
 import { withMarks } from './table-path-store';
@@ -155,10 +155,8 @@ export async function redoPlacement(keep: MathsKeep): Promise<void> {
   await keep.save({ ...kept, placement: null });
 }
 
-/** Is the node solid by its rule: `right` of its last `of` tries counted? Fewer tries than `of` are held to the same `right`. */
-export function triesSolid(tries: readonly boolean[], rule: SolidRule): boolean {
-  return tries.slice(-rule.of).filter(Boolean).length >= rule.right;
-}
+/** Is the node solid by its rule (`right` of its last `of` tries)? One function for both subjects: src/learn/solid-rule.ts. */
+export { triesSolid };
 
 interface Queued {
   role: 'frontier' | 'due';

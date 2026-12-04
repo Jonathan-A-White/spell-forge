@@ -2,6 +2,7 @@
 // thresholds in PATH_RULES, the one rule that moves a row's mark, the pieces a round passes and holds, the next step of a table and the steps left to solid. Data and pure code:
 // no screen, no storage, no words beyond a step's kind and rows. Nothing here is kept; MathsKept holds the marks and pieces (a later story), this reads them.
 
+import { triesSolid } from '../solid-rule.ts';
 import type { SolidRule } from './items.ts';
 
 /** A row's last mark; a row never answered has none. Look again is `missed`, nearly is right with help, know it is `known`. */
@@ -223,8 +224,7 @@ export function markCounts(state: TablePathState, options: PathOptions = {}): Ma
 export function rightsToSolid(tries: readonly boolean[], rule: SolidRule): number {
   for (let k = 0; k < rule.right; k += 1) {
     const window = rule.of - k;
-    const tail = window > 0 ? tries.slice(-window) : [];
-    if (tail.filter(Boolean).length >= rule.right - k) return k;
+    if (window > 0 && triesSolid(tries, { right: rule.right - k, of: window })) return k;
   }
   return rule.right;
 }
