@@ -20,6 +20,7 @@ and the two share no code, so each can change on its own.
 - [The Times tables screen (mw-g2cslw4.4)](#the-times-tables-screen-mw-g2cslw44)
 - [Drill and Fill on a table (mw-g2cslw4.5)](#drill-and-fill-on-a-table-mw-g2cslw45)
 - [The times tables' path (mw-g2cslw4.40)](#the-times-tables-path-mw-g2cslw440)
+- [A fact's record (mw-g2cslw4.65)](#a-facts-record-mw-g2cslw465)
 - [A Math round aimed at one table (mw-g2cslw4.42)](#a-math-round-aimed-at-one-table-mw-g2cslw442)
 - [What the maths loop handles today](#what-the-maths-loop-handles-today)
 - [The SAT Math domains](#the-sat-math-domains)
@@ -56,6 +57,7 @@ and the two share no code, so each can change on its own.
 - `times-tables.ts`: the times tables one at a time (see "The times tables" below): the school order, the facts of an open table, when the next table opens and when the node is solid.
 - `times-table-grid.ts`: the times tables as `learn-kit/table` tables (see "The times table grid" below): `timesTable(n)`, `tableLevels(kept)` and `factOf(problem)`.
 - `times-table-path.ts`: the path of a times table to solid as pure code (see "The times tables' path" below): the bites, the ladder, the thresholds, the marks, the next step and the steps left to solid.
+- `times-facts.ts`: a fact's record and the fast rule as pure code (see "A fact's record" below): `factKey`, `ALL_FACTS`, `factsOfTable`, `FAST_RULES`, `fastTime`, `noteFact`, `factLevel`, `tableFast` and the counts.
 - `index.ts`: the barrel; import from `src/learn/maths`.
 
 ## The grade bands
@@ -207,6 +209,15 @@ An open table has three buttons on the list, **Learn**, **Drill** and **Fill**, 
 - `nextOnLadder(held)` and `nextStep(state)`: the step of the table (none, Math, or Learn, Fill or Drill on a piece's rows, or Drill on the rows to mend). A solid table's unmarked rows count as known (`markCounts` and `nextStep` both read it so).
 - `rightsToSolid(tries, rule)`: the fewest right answers in a row that make the table solid; 0 exactly when `right` of the last `of` are right, a counted right lowers it by one, a miss never lowers it. Both numbers come from the rule given.
 - `markCounts(state)`: rows known, nearly, look again, new, and held, for the words.
+
+## A fact's record (mw-g2cslw4.65)
+
+`times-facts.ts` is Part 2's per-fact record (design: `docs/times-tables-path.md`, How well he knows each fact) as pure code: no screen, no storage, and the clock a parameter of every function that needs one. The path's marks (a row of one table) are untouched; a record is about the fact, wherever it was asked.
+
+- `factKey(a, b)` names a fact smaller factor first (`4x7` for 4 × 7 and 7 × 4); `ALL_FACTS` is the 91 keys and `factsOfTable(n)` a table's 13 (a fact of two tables is in both).
+- `FAST_RULES` (`think`, `tap`, `inARow`, `allow`) is the one place the fast rule's numbers are written, and `FACT_KEEP` the sizes of a record (`last` five, `ms` three). `fastTime(a, b, rules)` is `think` plus a `tap` for each digit of the product and one for Check: 4000, 4500 and 5000 ms.
+- `noteFact(known, answer, now, rules)` is the only thing that changes a record, over learn-kit/graph's `nextReview` and `isDue`. The answer says how it was given: `recalled` (Math, or a first Drill answer), `timed` (Time me, with `ms`), `helped` (a right writes nothing, a miss is a miss) or `chosen` (Fill, Learn, the playground: nothing). A right moves the review on only when the fact is due or has no record; a miss always counts, empties `ms` and removes `fast`. It returns a new record, or the one it was given when nothing is written (undefined for none).
+- `factLevel` reads `new`, `look-again`, `know-it` or `fast` from a record; `tableFast` (12 of 13) and `tableFastCount` read a table; `levelCounts` and `dueCount` give the numbers for the words and for a grown-up's line. None is stored.
 
 ## A Math round aimed at one table (mw-g2cslw4.42)
 
