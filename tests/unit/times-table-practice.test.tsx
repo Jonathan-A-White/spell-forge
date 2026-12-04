@@ -12,6 +12,7 @@ import { TableFill } from '../../src/worlds/maths/times-table-fill';
 import { recordTableMiss } from '../../src/worlds/maths/maths-flow';
 import { MARK_ROW } from '../../src/worlds/maths/table-mark-looks';
 import { memoryKeep, type MathsKept } from '../../src/worlds/maths/maths-store';
+import { installDialog } from '../support/dialog';
 
 const kept = (extra: Partial<MathsKept> = {}): MathsKept => ({ placement: null, tries: {}, tables: [4], ...extra });
 
@@ -538,4 +539,122 @@ describe('A wrong answer marks its row missed for the round, and the missed rows
     expect(screen.getByTestId('score')).toHaveTextContent('1 right, 0 missed');
     expect(screen.getByText('All done!')).toBeInTheDocument();
   }, 60000);
+});
+
+// "Visualize it" in Drill and in Fill (docs/times-tables-playground.md, Story 4, mw-g2cslw4.56): the same button as Math's, on the banner of a missed row and the note of a
+// wrong placement, opening the row's fact. Opening or closing it leaves the round as it was, and neither screen draws a product of its own for it.
+describe('Visualize it in Drill and in Fill (mw-g2cslw4.56)', () => {
+  const VISUALIZE = { name: 'Visualize it' };
+  const inOrder = () => 0.999;
+  let restoreDialog: () => void;
+  beforeEach(() => {
+    restoreDialog = installDialog();
+  });
+  afterEach(() => {
+    cleanup(); // unmount a playground left open while the dialog's methods are still there
+    restoreDialog();
+  });
+
+  /** Every row's state and text, the open form, the note and the score: what the round is, read off the page. */
+  const drillRound = (): string =>
+    JSON.stringify({
+      rows: screen.getAllByRole('listitem').map((item) => [item.getAttribute('data-testid'), item.getAttribute('data-state'), item.textContent]),
+      open: screen.queryByTestId('answer-zone') !== null,
+      note: screen.queryByTestId('drill-note')?.textContent,
+      score: screen.queryByTestId('score')?.textContent ?? null,
+    });
+  const fillRound = (): string =>
+    JSON.stringify({
+      rows: within(screen.getByRole('list', { name: 'Fill the 4 times table' })).getAllByRole('listitem').map((item) => [item.getAttribute('data-testid'), item.getAttribute('data-state'), item.textContent]),
+      tiles: within(screen.getByRole('list', { name: 'Tiles' })).getAllByRole('button').map((b) => b.textContent),
+      note: screen.queryByTestId('fill-note')?.textContent,
+    });
+
+  it('Drill: after a miss on 4 × 7 the button shows with the nudge and opens "4 × 7 = 28"', async () => {
+    render(createElement(TableDrill, { table: 4, keep: memoryKeep(kept()) }));
+    await answer('4 × 7', '1');
+    expect(screen.getByTestId('drill-note')).toHaveTextContent(drillItem(4, 7).hint);
+    await click(screen.getByRole('button', VISUALIZE));
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+    expect(screen.getByTestId('playground-fact')).toHaveTextContent('4 × 7 = 28');
+  });
+
+  it('Drill: "Not sure" shows it too', async () => {
+    render(createElement(TableDrill, { table: 4, keep: memoryKeep(kept()) }));
+    await click(within(screen.getByTestId('row-4 × 7')).getByRole('button'));
+    await click(screen.getByRole('button', { name: 'Not sure' }));
+    await click(screen.getByRole('button', VISUALIZE));
+    expect(screen.getByTestId('playground-fact')).toHaveTextContent('4 × 7 = 28');
+  });
+
+  it('Drill: after Done every row, the open row and the score are what they were, and no row shows a product it did not show', async () => {
+    render(createElement(TableDrill, { table: 4, keep: memoryKeep(kept()) }));
+    await answer('4 × 3', '12');
+    await answer('4 × 7', '1');
+    const before = drillRound();
+    expect(screen.getByTestId('row-4 × 7')).not.toHaveTextContent('28');
+    await click(screen.getByRole('button', VISUALIZE));
+    await click(screen.getByRole('button', { name: 'Done' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(drillRound()).toBe(before);
+    for (const item of screen.getAllByRole('listitem')) {
+      if (item.getAttribute('data-state') !== 'right') expect(item).not.toHaveTextContent(/= \d/);
+    }
+    expect(screen.getByRole('button', VISUALIZE)).toBeInTheDocument();
+  });
+
+  it('Drill: after a right answer there is no button', async () => {
+    render(createElement(TableDrill, { table: 4, keep: memoryKeep(kept()) }));
+    await answer('4 × 7', '28');
+    expect(screen.getByTestId('drill-note')).toHaveTextContent('Right!');
+    expect(screen.queryByRole('button', VISUALIZE)).toBeNull();
+  });
+
+  it('Drill: the button goes when the next row is opened', async () => {
+    render(createElement(TableDrill, { table: 4, keep: memoryKeep(kept()) }));
+    await answer('4 × 7', '1');
+    await click(within(screen.getByTestId('row-4 × 8')).getByRole('button'));
+    expect(screen.queryByRole('button', VISUALIZE)).toBeNull();
+  });
+
+  it('Drill: opening it and closing it writes nothing to the keep', async () => {
+    const keep = memoryKeep(kept());
+    render(createElement(TableDrill, { table: 4, keep }));
+    await answer('4 × 7', '1');
+    const before = await keep.load();
+    await click(screen.getByRole('button', VISUALIZE));
+    await click(screen.getByRole('button', { name: 'Done' }));
+    expect(await keep.load()).toEqual(before);
+  });
+
+  it('Fill: a wrong placement on 4 × 7 shows the button, it opens 4 × 7, and after Done the tiles and rows are what they were', async () => {
+    render(createElement(TableFill, { table: 4, keep: memoryKeep(kept()), random: inOrder }));
+    expect(screen.queryByRole('button', VISUALIZE)).toBeNull();
+    await click(within(screen.getByRole('list', { name: 'Tiles' })).getAllByRole('button', { name: '8' })[0]);
+    await click(within(screen.getByTestId('row-4 × 7')).getByRole('button'));
+    const before = fillRound();
+    await click(screen.getByRole('button', VISUALIZE));
+    expect(screen.getByTestId('playground-fact')).toHaveTextContent('4 × 7 = 28');
+    await click(screen.getByRole('button', { name: 'Done' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(fillRound()).toBe(before);
+  });
+
+  it('Fill: a right placement has no button', async () => {
+    render(createElement(TableFill, { table: 4, keep: memoryKeep(kept()), random: inOrder }));
+    await click(within(screen.getByRole('list', { name: 'Tiles' })).getAllByRole('button', { name: '28' })[0]);
+    await click(within(screen.getByTestId('row-4 × 7')).getByRole('button'));
+    expect(screen.queryByRole('button', VISUALIZE)).toBeNull();
+  });
+
+  it('Fill: opening it and closing it writes nothing to the keep', async () => {
+    const keep = memoryKeep(kept());
+    render(createElement(TableFill, { table: 4, keep, random: inOrder }));
+    await click(within(screen.getByRole('list', { name: 'Tiles' })).getAllByRole('button', { name: '8' })[0]);
+    await click(within(screen.getByTestId('row-4 × 7')).getByRole('button'));
+    const before = await keep.load();
+    await click(screen.getByRole('button', VISUALIZE));
+    await click(screen.getByRole('button', { name: 'Done' }));
+    expect(await keep.load()).toEqual(before);
+  });
 });

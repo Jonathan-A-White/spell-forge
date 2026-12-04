@@ -23,6 +23,7 @@ import { MarkIcon } from './table-marks';
 import { missRow, missedPlaces, rightRow, roundScore, settled, startRound } from './table-round';
 import { RoundEnd } from './table-round-end';
 import { TableDrill } from './times-table-drill';
+import { VisualizeIt, factFrom } from './playground';
 
 export interface TableFillProps {
   table: number;
@@ -238,11 +239,20 @@ export function TableFill({ table, keep, random = Math.random, onDone, onDrillin
     setClosedRow(null);
   };
 
+  // "Visualize it" opens the fact of the row just missed (4 × 7 is 4 rows of 7); the picture draws the product, so the note does not
+  const look = slipped && wrong ? factFrom(`${cells.find((c) => c.place === wrong.row)?.label} = ?`) : null;
   // The note sits in the tray while there is one (where he is looking), else above the rows
   const note = slipped ? (
-    <p role="status" data-testid="fill-note" className="text-sf-text text-lg">
-      <MarkIcon mark="wrong" /> Not that one. {wrong ? `${cells.find((c) => c.place === wrong.row)?.label} is missed, so it is closed.` : ''} The tile goes back, so try another row.
-    </p>
+    <>
+      <p role="status" data-testid="fill-note" className="text-sf-text text-lg">
+        <MarkIcon mark="wrong" /> Not that one. {wrong ? `${cells.find((c) => c.place === wrong.row)?.label} is missed, so it is closed.` : ''} The tile goes back, so try another row.
+      </p>
+      {look && (
+        <div className="flex">
+          <VisualizeIt fact={look} className={`${BUTTON} grow`} />
+        </div>
+      )}
+    </>
   ) : (
     closedRow !== null && (
       <p role="status" data-testid="fill-note" className="text-sf-text text-lg">

@@ -114,6 +114,23 @@ Feature: The Times tables screen
     Then the hint "Skip count by either number" is shown
     And the row "4 × 7" is not marked right and shows no product
 
+  # "Visualize it" in Drill (mw-g2cslw4.56): a missed row's banner has the button; the picture opens on the row's fact and closing it leaves the round as it was.
+
+  Scenario: AC2 (mw-g2cslw4.56): A missed row in Drill, Visualize it, Done, and the round goes on
+    Given a child whose grown-up has opened the tables "1, 2, 3 and 4"
+    When the Times tables screen opens
+    And Drill is tapped on x4
+    And the row "4 × 7" is tapped
+    And the answer "30" is built from the tiles
+    And Check is tapped
+    Then the button "Visualize it" is shown
+    When the button "Visualize it" is tapped
+    Then the playground shows "4 × 7 = 28"
+    When Done is tapped in the playground
+    Then the playground is gone and the row "4 × 7" is still missed and shows no product
+    When the row "4 × 8" is answered with "32"
+    Then the row "4 × 8" is marked right and shows the product 32
+
   Scenario: AC2: Drill counts the right and the missed, and Drill the ones I missed asks only the missed rows
     Given a child whose grown-up has opened the tables "1, 2, 3 and 4"
     When the Times tables screen opens
