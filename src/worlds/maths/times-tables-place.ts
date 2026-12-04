@@ -5,13 +5,13 @@
 
 import { ALL_TABLES } from '../../learn/maths';
 
-/** What the screen shows: the list of tables, or Learn, Drill or Fill on one table. */
-export type TimesTablesMode = 'list' | 'learn' | 'drill' | 'fill';
+/** What the screen shows: the list of tables, or Learn, Drill, Fill or Time me on one table. */
+export type TimesTablesMode = 'list' | 'learn' | 'drill' | 'fill' | 'time';
 
 /** The modes that are about one table. */
-export const TABLE_MODES: readonly TimesTablesMode[] = ['learn', 'drill', 'fill'];
+export const TABLE_MODES: readonly TimesTablesMode[] = ['learn', 'drill', 'fill', 'time'];
 
-/** Where the screen opens. `table` names the table of Learn, Drill or Fill; a place with no table (or a table that is not ×0 to ×12) opens the list. */
+/** Where the screen opens. `table` names the table of Learn, Drill, Fill or Time me; a place with no table (or a table that is not ×0 to ×12) opens the list. */
 export interface TimesTablesPlace {
   mode: TimesTablesMode;
   table?: number;
@@ -33,7 +33,7 @@ const isRowOf = (ring: string | undefined, table: number): boolean => ring !== u
 const litRows = (lit: readonly number[] | undefined): number[] => ALL_TABLES.filter((a) => lit?.includes(a));
 
 /**
- * A place made safe to open at: Learn, Drill or Fill only with a whole table from ×0 to ×12, else the list; a ring only in Drill and only on a row of the table;
+ * A place made safe to open at: Learn, Drill, Fill or Time me only with a whole table from ×0 to ×12, else the list; a ring only in Drill and only on a row of the table;
  * lit rows only in Learn and only rows of the table (a row that is not one is dropped, and with none left the place carries no `lit`).
  */
 export function tidyPlace(place: TimesTablesPlace): TimesTablesPlace {
