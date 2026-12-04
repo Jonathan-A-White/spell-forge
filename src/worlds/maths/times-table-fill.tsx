@@ -79,7 +79,6 @@ export function TableFill({ table, keep, random = Math.random, onDone }: TableFi
   /** Set when a press ended as a drag, so the click that follows it is not also taken as a tap. */
   const dragged = useRef(false);
   const rowsRef = useRef<HTMLUListElement>(null);
-  const trayRef = useRef<HTMLDivElement>(null);
   /** The row just filled rightly, while the next open one is still to be scrolled to. */
   const filledAt = useRef<string | null>(null);
 
@@ -174,8 +173,7 @@ export function TableFill({ table, keep, random = Math.random, onDone }: TableFi
     const open = Array.from(list.querySelectorAll<HTMLElement>('li[data-state="empty"]'));
     const next = open.find((item) => cells.findIndex((c) => c.place === item.dataset.place) > cells.findIndex((c) => c.place === filled)) ?? open[0];
     if (!next) return;
-    // the rows keep the tray's height clear below them, so the row lands above the tray, not under it
-    next.style.scrollMarginBottom = `${trayRef.current?.offsetHeight ?? 0}px`;
+    // the rows scroll in a box of their own that ends where the tray begins, so the row lands above the tray
     next.scrollIntoView?.({ block: 'nearest' });
   }, [fill, cells]);
 
@@ -210,65 +208,64 @@ export function TableFill({ table, keep, random = Math.random, onDone }: TableFi
   );
 
   return (
-    <div className="flex flex-col gap-3">
-      <p className="text-sf-muted text-sm">Tap a product, then the row it belongs in, or drag it there.</p>
+    <div className="flex flex-col flex-1 min-h-0 gap-3">
+      {/* The rows scroll in a box of their own and the tray is the row below it, so the tray holds the same place from the top of the scroll to its end (mw-g2cslw4.62) */}
+      <div data-testid="fill-rows" className="flex flex-col flex-1 min-h-[10rem] gap-3 overflow-y-auto overscroll-contain">
+        <p className="text-sf-muted text-sm">Tap a product, then the row it belongs in, or drag it there.</p>
 
-      {score.done && note}
+        {score.done && note}
 
-      {score.done && (
-        <div className="flex flex-col gap-2 p-3 rounded-xl bg-sf-surface border border-sf-border">
-          <p role="status" data-testid="fill-done" className="text-sf-heading text-xl font-bold">
-            Every row is filled.
-          </p>
-          <div className="flex flex-wrap gap-2">
-            <button type="button" onClick={restart} style={TAP} className={`${BUTTON} bg-sf-primary text-sf-primary-text`}>
-              Start again
-            </button>
-            {onDone && (
-              <button type="button" onClick={onDone} style={TAP} className={`${BUTTON} bg-sf-surface border border-sf-border text-sf-text`}>
-                Done
+        {score.done && (
+          <div className="flex flex-col gap-2 p-3 rounded-xl bg-sf-surface border border-sf-border">
+            <p role="status" data-testid="fill-done" className="text-sf-heading text-xl font-bold">
+              Every row is filled.
+            </p>
+            <div className="flex flex-wrap gap-2">
+              <button type="button" onClick={restart} style={TAP} className={`${BUTTON} bg-sf-primary text-sf-primary-text`}>
+                Start again
               </button>
-            )}
+              {onDone && (
+                <button type="button" onClick={onDone} style={TAP} className={`${BUTTON} bg-sf-surface border border-sf-border text-sf-text`}>
+                  Done
+                </button>
+              )}
+            </div>
           </div>
-        </div>
-      )}
+        )}
 
-      <ul ref={rowsRef} aria-label={`Fill the ${table} times table`} className="flex flex-col gap-2">
-        {cells.map(({ place: at, label, form }) => {
-          const state = fillOf(fill, at) === 'filled' ? 'filled' : 'empty';
-          const mark = state === 'filled' ? (rights.has(at) ? 'right' : undefined) : wrong?.row === at ? 'wrong' : undefined;
-          const lit = row === at || (drag?.moving && drag.over === at);
-          return (
-            <li key={at} data-testid={`row-${label}`} data-state={state} data-place={at} data-over={drag?.moving && drag.over === at ? 'true' : undefined} {...markAttr(mark)}>
-              <button
-                key={mark === 'wrong' ? `wrong-${wrong?.n}` : 'row'}
-                type="button"
-                disabled={state === 'filled'}
-                aria-pressed={row === at}
-                onClick={() => tapRow(at)}
-                style={TAP}
-                className={`w-full flex items-center justify-between gap-3 px-4 rounded-xl border text-sf-text active:scale-[0.99] transition-transform ${
-                  lit ? 'bg-sf-surface border-sf-primary border-2' : mark ? MARK_ROW[mark] : 'bg-sf-surface border-sf-border'
-                } ${mark && !lit && (mark === 'wrong' || fresh === at) ? MARK_MOTION[mark] : ''}`}
-              >
-                <span className="text-lg font-bold">{label}</span>
-                <span className={`text-lg ${mark === 'right' ? 'font-bold' : ''}`}>
-                  {mark === 'right' && <MarkIcon mark="right" label="Right: " />}
-                  {mark === 'wrong' && <MarkIcon mark="wrong" label="Not that one: " />}
-                  {state === 'filled' ? ` = ${form}` : ' = ?'}
-                </span>
-              </button>
-            </li>
-          );
-        })}
-      </ul>
+        <ul ref={rowsRef} aria-label={`Fill the ${table} times table`} className="flex flex-col gap-2">
+          {cells.map(({ place: at, label, form }) => {
+            const state = fillOf(fill, at) === 'filled' ? 'filled' : 'empty';
+            const mark = state === 'filled' ? (rights.has(at) ? 'right' : undefined) : wrong?.row === at ? 'wrong' : undefined;
+            const lit = row === at || (drag?.moving && drag.over === at);
+            return (
+              <li key={at} data-testid={`row-${label}`} data-state={state} data-place={at} data-over={drag?.moving && drag.over === at ? 'true' : undefined} {...markAttr(mark)}>
+                <button
+                  key={mark === 'wrong' ? `wrong-${wrong?.n}` : 'row'}
+                  type="button"
+                  disabled={state === 'filled'}
+                  aria-pressed={row === at}
+                  onClick={() => tapRow(at)}
+                  style={TAP}
+                  className={`w-full flex items-center justify-between gap-3 px-4 rounded-xl border text-sf-text active:scale-[0.99] transition-transform ${
+                    lit ? 'bg-sf-surface border-sf-primary border-2' : mark ? MARK_ROW[mark] : 'bg-sf-surface border-sf-border'
+                  } ${mark && !lit && (mark === 'wrong' || fresh === at) ? MARK_MOTION[mark] : ''}`}
+                >
+                  <span className="text-lg font-bold">{label}</span>
+                  <span className={`text-lg ${mark === 'right' ? 'font-bold' : ''}`}>
+                    {mark === 'right' && <MarkIcon mark="right" label="Right: " />}
+                    {mark === 'wrong' && <MarkIcon mark="wrong" label="Not that one: " />}
+                    {state === 'filled' ? ` = ${form}` : ' = ?'}
+                  </span>
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      </div>
 
       {!score.done && (
-        <div
-          ref={trayRef}
-          data-testid="fill-tray"
-          className="sticky bottom-0 z-10 flex flex-col gap-2 py-2 bg-sf-surface border-t border-sf-border"
-        >
+        <div data-testid="fill-tray" className="shrink-0 flex flex-col gap-2 py-2 bg-sf-surface border-t border-sf-border">
           {note}
           <ul aria-label="Tiles" className="flex flex-wrap gap-2">
             {fill.tiles.map((t) => (

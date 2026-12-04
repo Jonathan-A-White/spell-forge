@@ -68,11 +68,13 @@ export function TimesTables({ profileId, keep: givenKeep, speak, onBack }: Times
     setAt(null);
     setReads((n) => n + 1);
   };
+  const filling = levels !== null && at?.mode === 'fill';
   const back = () => (at === null ? onBack?.() : leave());
 
   return (
-    <div className="min-h-screen bg-sf-bg p-4">
-      <div className="max-w-lg mx-auto">
+    <div className={`min-h-screen bg-sf-bg p-4 ${filling ? 'h-full flex flex-col' : ''}`}>
+      {/* Fill takes the screen's height: its rows scroll in a box of their own above the tray (mw-g2cslw4.62) */}
+      <div className={`max-w-lg mx-auto ${filling ? 'w-full flex-1 min-h-0 flex flex-col' : ''}`}>
         <div className="flex items-center gap-2 mb-4">
           <button onClick={back} style={TAP} className="px-3 -ml-3 rounded-lg text-sf-muted hover:text-sf-secondary" aria-label="Go back">
             &larr;
