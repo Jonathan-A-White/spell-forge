@@ -56,3 +56,18 @@ export {
   rightsToSolid,
 } from './times-table-path.ts';
 export type { Allowance, MarkCounts, PathOptions, Piece, RowMark, RowMarks, Step, TablePathState } from './times-table-path.ts';
+export {
+  ALL_FACTS,
+  FACT_KEEP,
+  FAST_RULES,
+  dueCount,
+  factKey,
+  factLevel,
+  factsOfTable,
+  fastTime,
+  levelCounts,
+  noteFact,
+  tableFast,
+  tableFastCount,
+} from './times-facts.ts';
+export type { FactAnswer, FactHow, FactKnown, FactLevel, FactRecords, FactRules } from './times-facts.ts';
