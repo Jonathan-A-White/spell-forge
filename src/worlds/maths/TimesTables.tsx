@@ -130,9 +130,11 @@ function TableList({ levels, tries, extent, onExtent, onLearn, onDrill, onFill }
       </div>
 
       {noneOpen && <p className="text-sf-muted text-sm">No table is open yet. A grown-up can open one in Grown-ups.</p>}
-      {shown.length === 0 && <p role="status" className="text-sf-text">
+      {shown.length === 0 && (
+        <p role="status" className="text-sf-text">
           No table is solid yet. {howSolid()}
-        </p>}
+        </p>
+      )}
 
       <ul aria-label="Times tables" className="flex flex-col gap-2">
         {shown.map((table) => {
