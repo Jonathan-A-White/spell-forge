@@ -24,6 +24,7 @@ import { TimesTables } from '../../src/worlds/maths/TimesTables';
 import { memoryKeep, storageKeep, type MathsKept } from '../../src/worlds/maths/maths-store';
 import { factOf } from '../../src/learn/maths';
 import { leaveTheDoor } from '../../tests/support/leave-the-door';
+import { installDialog } from '../../tests/support/dialog';
 
 const feature = await loadFeature('features/times-tables.feature');
 
@@ -32,10 +33,13 @@ const RULE = (mathsGraph.byId.get(TIMES_TABLES) as MathsNode).solid;
 let kept: MathsKept;
 let spoken: string[];
 let onBack: ReturnType<typeof vi.fn>;
+let restoreDialog: (() => void) | undefined;
 
 // Each step is a test of its own, so the phone is reset once per scenario (BeforeEachScenario), not before every step.
 const freshPhone = async (): Promise<void> => {
   cleanup();
+  restoreDialog?.();
+  restoreDialog = installDialog(); // jsdom has no modal <dialog>: "Visualize it" opens one
   setLicenceStatus(undefined);
   localStorage.clear();
   window.history.replaceState(null, '', '/');
@@ -49,6 +53,7 @@ const freshPhone = async (): Promise<void> => {
 
 afterAll(() => {
   cleanup();
+  restoreDialog?.();
   setLicenceStatus(undefined);
   db.close();
 });
@@ -449,6 +454,38 @@ describeFeature(feature, ({ Scenario, BeforeEachScenario }) => {
     And('the row {string} is not marked right and shows no product', (_ctx, label: string) => {
       expect(practiceRow(label)).not.toHaveAttribute('data-state', 'right');
       expect(practiceRow(label).textContent).not.toMatch(/=\s*\d/);
+    });
+  });
+
+  Scenario('AC2 (mw-g2cslw4.56): A missed row in Drill, Visualize it, Done, and the round goes on', ({ Given, When, And, Then }) => {
+    Given('a child whose grown-up has opened the tables {string}', opened);
+    When('the Times tables screen opens', screenOpens);
+    And('Drill is tapped on x4', async () => practiceTapped('Drill', 4));
+    And('the row {string} is tapped', practiceRowTapped);
+    And('the answer {string} is built from the tiles', answerBuilt);
+    And('Check is tapped', checkTapped);
+    Then('the button {string} is shown', buttonShown);
+    When('the button {string} is tapped', buttonTapped);
+    Then('the playground shows {string}', (_ctx, fact: string) => {
+      expect(screen.getByTestId('playground-fact')).toHaveTextContent(fact);
+    });
+    When('Done is tapped in the playground', async () => {
+      await within(screen.getByRole('dialog')).findByRole('button', { name: 'Done' });
+      await act(async () => void fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Done' })));
+    });
+    Then('the playground is gone and the row {string} is still missed and shows no product', (_ctx, label: string) => {
+      expect(screen.queryByRole('dialog')).toBeNull();
+      expect(practiceRow(label)).toHaveAttribute('data-state', 'missed');
+      expect(practiceRow(label).textContent).not.toMatch(/=\s*\d/);
+    });
+    When('the row {string} is answered with {string}', async (_ctx, label: string, given: string) => {
+      await practiceRowTapped(undefined, label);
+      answerBuilt(undefined, given);
+      await checkTapped();
+    });
+    Then('the row {string} is marked right and shows the product {number}', (_ctx, label: string, product: number) => {
+      expect(practiceRow(label)).toHaveAttribute('data-state', 'right');
+      expect(practiceRow(label)).toHaveTextContent(String(product));
     });
   });
 
