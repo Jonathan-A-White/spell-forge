@@ -3,9 +3,11 @@
 import { createElement, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import '../../../src/index.css';
+
+/* eslint-disable react-refresh/only-export-components -- a test page, not an app module */
 import { UnscrambleDragDrop } from '../../../src/features/practice/unscramble-drag-drop';
 
-function Page() {
+function TestPage() {
   const [submitted, setSubmitted] = useState<string | null>(null);
   return createElement(
     'div',
@@ -21,4 +23,4 @@ function Page() {
   );
 }
 
-createRoot(document.getElementById('root')!).render(createElement(Page));
+createRoot(document.getElementById('root')!).render(createElement(TestPage));
