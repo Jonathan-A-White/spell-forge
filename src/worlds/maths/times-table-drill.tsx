@@ -14,6 +14,7 @@ import { MARK_MOTION, MARK_ROW, markAttr, type Mark } from './table-mark-looks';
 import { MarkIcon } from './table-marks';
 import { RoundEnd } from './table-round-end';
 import { drillItem } from './times-tables-list';
+import { VisualizeIt, factFrom, type Fact } from './playground';
 
 export interface TableDrillProps {
   table: number;
@@ -32,8 +33,8 @@ export interface TableDrillProps {
 const TAP = { minHeight: 'var(--sf-tap-target-size)' } as const;
 const BUTTON = 'px-5 sf-control font-bold active:scale-[0.97] transition-transform disabled:opacity-50';
 
-/** What the status line says: the answer just given, or why a tapped row does not open. */
-type Note = { text: string; mark?: Mark };
+/** What the status line says: the answer just given, or why a tapped row does not open. `look` is the fact of a missed row: "Visualize it" opens on it (the picture draws the product, so the banner does not). */
+type Note = { text: string; mark?: Mark; look?: Fact };
 
 export function TableDrill({ table, keep, language = 'en', ringed, only, onDone }: TableDrillProps) {
   const grid = useMemo(() => timesTable(table), [table]);
@@ -86,8 +87,10 @@ export function TableDrill({ table, keep, language = 'en', ringed, only, onDone 
     setDrill(next);
     setValue('');
     setFresh({ place, n: (fresh?.n ?? 0) + 1 });
+    const look = right ? null : factFrom(item.problem);
     setNote({
       mark: right ? 'right' : 'wrong',
+      ...(look ? { look } : {}),
       text: right
         ? `Right! ${grid.rows[other].label} = ${item.answer}. Well done.`
         : `Not quite: ${grid.rows[other].label} is missed. A nudge: ${item.hint} It comes back when you drill the ones you missed.`,
@@ -142,9 +145,16 @@ export function TableDrill({ table, keep, language = 'en', ringed, only, onDone 
       )}
 
       {note && (
-        <p role="status" data-testid="drill-note" className="text-sf-text text-lg">
-          {note.mark && <MarkIcon mark={note.mark} />} {note.text}
-        </p>
+        <>
+          <p role="status" data-testid="drill-note" className="text-sf-text text-lg">
+            {note.mark && <MarkIcon mark={note.mark} />} {note.text}
+          </p>
+          {note.look && (
+            <div className="flex">
+              <VisualizeIt fact={note.look} className={`${BUTTON} grow`} />
+            </div>
+          )}
+        </>
       )}
 
       {score.done && (
