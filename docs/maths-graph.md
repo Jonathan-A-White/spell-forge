@@ -154,7 +154,7 @@ open the node asks as it always did (2 to 10, mixed), and so does the placement 
 - Open by default: a grown-up placement at Times tables (`placeAt`) opens ×1 alone; tables a grown-up chose before are left. Without that, none is open.
 - The next table opens in the school order ×1, ×2, ×5, ×10, ×3, ×4, ×6, ×7, ×8, ×9, ×11, ×12 (the first not open) when the newest open table is
   solid by the node's rule (`right` of `of`) over its own tries (`tableTries`, counted tries only, a table's own facts).
-- Grown-ups > Math: Times tables (`src/worlds/grown-ups/times-tables-row.tsx`) ticks each table ×0 to ×12 to open or close it; none ticked is the old mix.
+- Grown-ups > Math: Times tables (`src/worlds/grown-ups/times-tables-row.tsx`) ticks each table ×0 to ×12 to open or close it; none ticked is the old mix. With a table ticked it also draws three controls, each written through the keep's own writer (`setFocus`, `setSetPool`, `setTiming`) and each leaving the ticks as they were: the switch "Only times tables in Math" (with the day it was turned on), "Sets of 10 draw on" (four choices with a line each; Any carries a warning), and the switch "Time me"; with none ticked they are not drawn.
 - The node is solid only when all of ×1 to ×12 are open and solid (×0 is not needed): while tables are open, its own last tries decide nothing, and
   learn-kit's `review` is not put the answer until then (it would make the node solid from its own schedule). Things that need `times-tables`
   (`divide-equal-groups` and the rest) open only then.
