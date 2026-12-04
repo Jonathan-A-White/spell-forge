@@ -22,6 +22,7 @@ and the two share no code, so each can change on its own.
 - [The times tables' path (mw-g2cslw4.40)](#the-times-tables-path-mw-g2cslw440)
 - [A fact's record (mw-g2cslw4.65)](#a-facts-record-mw-g2cslw465)
 - [The facts are kept (mw-g2cslw4.66)](#the-facts-are-kept-mw-g2cslw466)
+- [The set of 10 (mw-g2cslw4.67)](#the-set-of-10-mw-g2cslw467)
 - [A Math round aimed at one table (mw-g2cslw4.42)](#a-math-round-aimed-at-one-table-mw-g2cslw442)
 - ["Make ×4 solid": the aimed round on the Math screen (mw-g2cslw4.43)](#make-4-solid-the-aimed-round-on-the-math-screen-mw-g2cslw443)
 - [What the maths loop handles today](#what-the-maths-loop-handles-today)
@@ -60,6 +61,7 @@ and the two share no code, so each can change on its own.
 - `times-table-grid.ts`: the times tables as `learn-kit/table` tables (see "The times table grid" below): `timesTable(n)`, `tableLevels(kept)` and `factOf(problem)`.
 - `times-table-path.ts`: the path of a times table to solid as pure code (see "The times tables' path" below): the bites, the ladder, the thresholds, the marks, the next step and the steps left to solid.
 - `times-facts.ts`: a fact's record and the fast rule as pure code (see "A fact's record" below): `factKey`, `ALL_FACTS`, `factsOfTable`, `FAST_RULES`, `fastTime`, `noteFact`, `factLevel`, `tableFast` and the counts.
+- `times-sets.ts`: the set of 10 as pure code (see "The set of 10" below): `SetPool`, `SET_POOLS`, `SET_RULES`, `poolOf`, `factItem` and `pickSet`.
 - `index.ts`: the barrel; import from `src/learn/maths`.
 
 ## The grade bands
@@ -226,6 +228,16 @@ An open table has three buttons on the list, **Learn**, **Drill** and **Fill**, 
 `fact-store.ts` keeps what he has shown of each times fact in one value of its own, `sf-maths-facts:<profile id>` (`FactsKept`: `facts` by key, and `times` by table, which Time me fills later). A `FactStore` is `load` and `save`: `memoryFactStore` for a test and for a flow given none, `storageFactStore(profileId)` over localStorage (an empty Storage, a value that is not JSON, or one of the wrong shape reads as no facts and no times; a full Storage loses the record, never the session). `noteAnswers(store, answers, now)` is the one writer of a record: it loads, puts each answer through `noteFact`, saves, and saves nothing when no answer wrote anything; writes to one store wait their turn, so two at once both land. It never touches `sf-maths-keep:`.
 
 `createMathsFlow` takes `facts` and, at each graded answer (`noteTimesFact`, beside `markTableRow` in `answerDrill`), writes the fact `factOf` reads off the problem, whether or not the question carries a table: a first asking with no hint is `recalled` (a right or a miss), a hinted right or a right on the second asking is `helped` (a right writes nothing), and a problem that is not a times fact writes nothing. The flow holds no copy of the facts: it loads the keep once and saves that copy whole, so a fact held there would be wiped, and each write is `noteAnswers`' own load, change and save. `MathsWorld` gives the flow `storageFactStore` for the child.
+
+## The set of 10 (mw-g2cslw4.67)
+
+`times-sets.ts` is the picker of Part 2's sets (design: `docs/times-tables-path.md`, How the 10 are picked) as pure code: no screen, no storage, no clock and no chance of its own. The day, the tables' levels, the facts' records and the seed are all parameters, so the same ones give the same set.
+
+- `SetPool` is `Extent | 'frontier'` and `SET_POOLS` its four values in order: `solid`, `solid+frontier`, `frontier`, `any`. `SET_RULES` (`size` 10, `harder` 3, `aSitting` 3) is the one place the numbers of a set are written; `pickSet` takes other rules (`SetRules`) and reads no number of its own.
+- `poolOf(fact, levels)` is a fact's level from its two tables' levels (`tableLevels`' `x4`, `x7`): solid when either table is solid, frontier when one is open and neither is solid, `notYet` otherwise.
+- `factItem(fact, table, swapped)` is the fact as a question, `4 × 7 = ?` or `7 × 4 = ?`, asked of one table (`table` on the item, which decides whose try it is) with that table's own hint; `factOf` reads it back.
+- `pickSet({ pool, levels, facts, now, seed, rules })` gives the questions (`SetPick`: the fact, its table, its level, the way round and the item). Solid only and Frontier only draw only their own facts; Solid and frontier takes `harder` from the frontier and the rest from solid, and the side with more fills a side with too few; Any is every fact, ordered as solid facts are. Solid facts: the due first (longest overdue first), then no record, then a record that is not fast, then fast, the longest unasked first. Frontier facts: answered right last, then missed last, then never met. The seed settles ties, the order of the set and the way round of each question. A fact is in a set once; a pool with fewer facts than the set wants gives what it has, and one with none gives an empty set.
+- A fact is asked of a table of its two whose level is the fact's own, the later in the school order when both are (×0 is first); under Any a fact of two closed tables carries the later and is `notYet`, so its answer must count for nothing (the flow's guard, a later story).
 
 ## A Math round aimed at one table (mw-g2cslw4.42)
 
