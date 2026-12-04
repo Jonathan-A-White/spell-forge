@@ -40,3 +40,23 @@ describe('playwright.config.ts names no spec file (mw-g2cslw4.34)', () => {
     for (const name of phoneSpecs()) expect(top).not.toContain(name);
   });
 });
+
+describe('the guides describe how a phone spec joins now (mw-g2cslw4.86)', () => {
+  const guides = (): string[] => {
+    const docs = readdirSync(join(root, 'docs'))
+      .filter((name) => name.endsWith('.md'))
+      .map((name) => join('docs', name));
+    return ['CLAUDE.md', ...docs];
+  };
+
+  it('no guide names the old hand list PHONE_SPECS or NOT_PHONE_SPEC', () => {
+    const found = guides().filter((file) => /PHONE_SPECS|NOT_PHONE_SPEC/.test(readFileSync(join(root, file), 'utf-8')));
+    expect(found).toEqual([]);
+  });
+
+  it('CLAUDE.md names a phone spec by the folder it is in now, tests/e2e/phone/', () => {
+    const text = readFileSync(join(root, 'CLAUDE.md'), 'utf-8');
+    const moved = phoneSpecs().filter((name) => text.includes(`tests/e2e/${name}`));
+    expect(moved).toEqual([]);
+  });
+});
