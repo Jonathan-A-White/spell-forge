@@ -27,7 +27,7 @@ The sweep of mw-79en7t.1 (2026-10-22): every rule of Lampas's `CLAUDE.md` (the t
 | Every jsdom wait is `ASYNC_WAIT_MS`, never shorter | Taken (`tests/setup.ts` from `pwa-kit/test-preset`; already there) |
 | A step that checks the bus waits for it (`expectPublished`) | Later, story 14, when steps first assert on the event bus |
 | Shared fakes in `tests/support/` (a fake registration, a fake Postern) | Taken in part: `tests/support/share-worker.ts`, `bsv-kit/testing`'s `fakePostern`, `tests/fixtures/grist/`; a fake registration is later, story 24 |
-| A layout claim is a Playwright spec at 390x844 ending in `shot()`; service workers blocked except the share spec | Taken (`tests/e2e/phone-width.spec.ts`, `tests/e2e/shot.ts`, `serviceWorkers: 'block'`); the built-worker share spec is later, story 24 (the install and share checks on the deployed build) |
+| A layout claim is a Playwright spec at 390x844 ending in `shot()`; service workers blocked except the share spec | Taken (`tests/e2e/phone-width.phone.spec.ts`, `tests/e2e/shot.ts`, `serviceWorkers: 'block'`); the built-worker share spec is later, story 24 (the install and share checks on the deployed build) |
 | A test that needs a real build runs vite in a child process | Taken (docs/testing.md) |
 | Playwright pinned to 1.63.0 | Taken (already pinned) |
 | Layout notes in `docs/layout/<area>.md`, CLAUDE.md under 16,000 bytes, held by a test | The size and the index: taken (`scripts/check-claude-md.mjs`, `tests/unit/claude-md.test.ts`). `docs/layout/` per area: later, story 14 (the shell and worlds give the areas) |

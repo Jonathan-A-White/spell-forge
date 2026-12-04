@@ -1,9 +1,9 @@
-// tests/e2e/times-tables.spec.ts: the Times tables screen at a phone's 390x844, in a real browser, on the built app (the config's preview, the phone project).
+// tests/e2e/times-tables.phone.spec.ts: the Times tables screen at a phone's 390x844, in a real browser, on the built app (the config's preview, the phone project).
 // A new child opens Math from Home, taps Times tables (the button above Math's own screen) and sees the list x0 to x12: x1 solid, x2 and x3 learning (what a
 // grown-up's tick and a child's tries put on the phone, written to localStorage the way the Maths keep writes them), the rest locked with their reason. The
 // chips change the list, Learn on x3 shows its 13 rows with their products, and each screen sits inside the window with nothing to scroll sideways and a shot kept.
 //
-// Run: npx playwright test tests/e2e/times-tables.spec.ts --project=phone (it builds the app and serves it on this worktree's own port).
+// Run: npx playwright test tests/e2e/times-tables.phone.spec.ts --project=phone (it builds the app and serves it on this worktree's own port).
 import { expect, test, type Page } from '@playwright/test';
 import { shot } from './shot';
 import { leaveTheDoor } from './door';

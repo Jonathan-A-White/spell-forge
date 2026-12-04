@@ -1,4 +1,4 @@
-// tests/e2e/phone-width.spec.ts: jsdom has no layout, so a layout claim is proven in a real browser at a phone's width. A new phone, opened for the
+// tests/e2e/phone-width.phone.spec.ts: jsdom has no layout, so a layout claim is proven in a real browser at a phone's width. A new phone, opened for the
 // first time on the built app (`vite preview` of dist/), shows its first screen inside 390x844 with nothing to scroll sideways.
 // Run: npx playwright test --project=phone (it builds the app and serves it on this worktree's own port, tests/support/preview-port.ts).
 import { expect, test } from '@playwright/test';

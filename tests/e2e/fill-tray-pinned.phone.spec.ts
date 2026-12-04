@@ -1,9 +1,9 @@
-// tests/e2e/fill-tray-pinned.spec.ts: Fill on a times table (mw-g2cslw4.22) at a phone's 390x844, in a real browser, on the built app (the config's preview, the phone
+// tests/e2e/fill-tray-pinned.phone.spec.ts: Fill on a times table (mw-g2cslw4.22) at a phone's 390x844, in a real browser, on the built app (the config's preview, the phone
 // project). The tray of product tiles and Show me stays pinned at the bottom of the scroll box while the 13 rows scroll, so a tile and its open row are always both in
 // view: after scrolling down to 0 × 12 a tile is inside the window, a tile then 0 × 12 are tapped with no scroll between, no open row hides under the tray at the end of
 // the list, and the Ask button (in the Shell, below the scroll box) does not overlap the tray. x0's products are all 0, so any tile fits any row.
 //
-// Run: npx playwright test tests/e2e/fill-tray-pinned.spec.ts --project=phone (npm run test:phone -- tests/e2e/fill-tray-pinned.spec.ts; it builds the app and serves it on this worktree's own port).
+// Run: npx playwright test tests/e2e/fill-tray-pinned.phone.spec.ts --project=phone (npm run test:phone -- tests/e2e/fill-tray-pinned.phone.spec.ts; it builds the app and serves it on this worktree's own port).
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { shot } from './shot';
 import { leaveTheDoor } from './door';
