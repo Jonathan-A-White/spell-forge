@@ -22,6 +22,7 @@ and the two share no code, so each can change on its own.
 - [The times tables' path (mw-g2cslw4.40)](#the-times-tables-path-mw-g2cslw440)
 - [A fact's record (mw-g2cslw4.65)](#a-facts-record-mw-g2cslw465)
 - [A Math round aimed at one table (mw-g2cslw4.42)](#a-math-round-aimed-at-one-table-mw-g2cslw442)
+- ["Make ×4 solid": the aimed round on the Math screen (mw-g2cslw4.43)](#make-4-solid-the-aimed-round-on-the-math-screen-mw-g2cslw443)
 - [What the maths loop handles today](#what-the-maths-loop-handles-today)
 - [The SAT Math domains](#the-sat-math-domains)
 - [The competition tier](#the-competition-tier)
@@ -227,6 +228,12 @@ An open table has three buttons on the list, **Learn**, **Drill** and **Fill**, 
 - **Every asking can count.** When fewer than `of` of the table's 26 problems (`timesFact(table, 0..25)`) are off the seen ledger, the table's own problems are taken off the ledger before the round; other tables' stay (a problem two tables share, such as 3 × 4, goes with it).
 - **The answer** gains `table`, `tableSolid` (`solid` stays the node's), `toGo` and `opened` (the first table newly open after this answer). Only an aimed flow sets them.
 - **`round()`** gives `{ table, right, of, toGo, asked }`, read from the node's rule, so the screen writes no number of its own; null with no aim. It is optional on the `MathsFlow` type only so a test's stand-in flow need not have it.
+
+## "Make ×4 solid": the aimed round on the Math screen (mw-g2cslw4.43)
+
+The screen side of the aimed round. The Times tables list shows a quiet "Make ×4 solid" button (`TimesTables`' `onMakeSolid`; the shell screen passes it, a bare `TimesTables` draws none) on every open table that is not solid. A tap holds an aim (`solid-round.ts`: `holdAim`, `peekAim`, `clearAim`, after `times-tables-place.ts`, one slot, never kept over a reload) and opens Math through `openSolidRound`; `MathsHome` in `src/shell/screens/maths.tsx` is drawn anew each time Math opens, peeks the aim once and clears it, so a Math opened by hand is the Math it always was (and has the Times tables button; an aimed one has none in its heading).
+
+`MathsWorld`'s `aim` prop makes its own flow with that aim (a given `flow` carries its own). With an aim: the heading is "Make ×4 solid"; under it the steps to solid (`solid-round-view.tsx`: `right` marks, `right` less `toGo` filled, a tick in a green disc against an empty ring, one image with one label); and until the first answer the promise, "5 questions. 4 right makes ×4 solid.", shown and said once. Every number is read from `flow.round()`, so a rule of 3 of 4 changes them. A counted right says "Right. One step closer." (the last one "Right. That is the last step."). The round ends where `question()` is null: at solid the panel says "×4 is solid! You earned that. ×6 is open now." with "Go to the ×6 table" (Learn on that table), short it says "3 right. 2 more will do it." with "Practice the x4 table" as before (the row of the last miss, else of the last fact asked; Story 10 turns it into the missed rows). A table that is not open says so. The end is said once. The words are `solid-round.ts`'s, and both new files are in `american-math.test.tsx`'s `SHOWN` list.
 
 ## What the maths loop handles today
 
