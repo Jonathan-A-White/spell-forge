@@ -98,24 +98,45 @@ describe('UnscrambleDragDrop', () => {
     expect(screen.getByText('Tap a letter to place it in the next empty slot. Tap a placed letter to remove it.')).toBeDefined();
   });
 
-  it('supports HTML5 drag and drop to a slot', () => {
+  it('no tile uses HTML5 draggable, which a touch screen never starts', () => {
+    renderComponent({ scrambledLetters: 'ab', wordLength: 2 });
+    expect(document.querySelectorAll('[draggable="true"]')).toHaveLength(0);
+  });
+
+  it('drags a tile by pointer onto a slot, and a drop on no slot places nothing', () => {
+    renderComponent({ scrambledLetters: 'ab', wordLength: 2 });
+    const slots = [screen.getByLabelText('Empty slot 1'), screen.getByLabelText('Empty slot 2')];
+    // jsdom has no layout: slot 1 is the box 0-50 and slot 2 the box 60-110, both at y 0-50
+    slots.forEach((slot, i) =>
+      vi.spyOn(slot, 'getBoundingClientRect').mockReturnValue({
+        left: i * 60, right: i * 60 + 50, top: 0, bottom: 50, width: 50, height: 50, x: i * 60, y: 0, toJSON: () => ({}),
+      }),
+    );
+    const letterB = screen.getByLabelText('Letter b');
+
+    fireEvent.pointerDown(letterB, { pointerId: 1, clientX: 80, clientY: 300 });
+    fireEvent.pointerMove(letterB, { pointerId: 1, clientX: 200, clientY: 200 });
+    expect(screen.getByTestId('unscramble-ghost').textContent).toBe('b');
+    fireEvent.pointerUp(letterB, { pointerId: 1, clientX: 200, clientY: 200 });
+    expect(screen.queryByTestId('unscramble-ghost')).toBeNull();
+    expect(screen.getByLabelText('Empty slot 1')).toBeDefined();
+    expect(screen.getByLabelText('Empty slot 2')).toBeDefined();
+
+    fireEvent.pointerDown(letterB, { pointerId: 1, clientX: 80, clientY: 300 });
+    fireEvent.pointerMove(letterB, { pointerId: 1, clientX: 80, clientY: 25 });
+    expect(slots[1].getAttribute('data-over')).toBe('true');
+    fireEvent.pointerUp(letterB, { pointerId: 1, clientX: 80, clientY: 25 });
+    expect(screen.getByLabelText('Slot 2: b, tap to remove')).toBeDefined();
+    expect(screen.getByLabelText('Empty slot 1')).toBeDefined();
+  });
+
+  it('a press that barely moves is a tap: its click places the tile in the first empty slot', () => {
     renderComponent({ scrambledLetters: 'ab', wordLength: 2 });
     const letterA = screen.getByLabelText('Letter a');
-    const slot1 = screen.getByLabelText('Empty slot 1');
-
-    // Simulate drag start
-    fireEvent.dragStart(letterA, {
-      dataTransfer: { setData: vi.fn(), effectAllowed: '' },
-    });
-
-    // Simulate drop on slot
-    fireEvent.dragOver(slot1, {
-      dataTransfer: { dropEffect: '' },
-    });
-    fireEvent.drop(slot1, {
-      dataTransfer: { getData: () => 'tile-0' },
-    });
-
+    fireEvent.pointerDown(letterA, { pointerId: 1, clientX: 10, clientY: 10 });
+    fireEvent.pointerMove(letterA, { pointerId: 1, clientX: 12, clientY: 11 });
+    fireEvent.pointerUp(letterA, { pointerId: 1, clientX: 12, clientY: 11 });
+    fireEvent.click(letterA);
     expect(screen.getByLabelText('Slot 1: a, tap to remove')).toBeDefined();
   });
 });

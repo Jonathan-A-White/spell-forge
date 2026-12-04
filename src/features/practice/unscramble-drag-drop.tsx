@@ -1,4 +1,4 @@
-// src/features/practice/unscramble-drag-drop.tsx — Drag-and-drop unscramble component
+// src/features/practice/unscramble-drag-drop.tsx — Drag-and-drop unscramble component (a tile is dragged by pointer events, so a finger can drag it; a tap places it too)
 
 import { useState, useCallback, useMemo, useRef, useEffect } from 'react';
 import { hapticTap, hapticError } from '../../core/haptics';
@@ -20,6 +20,20 @@ interface LetterTile {
   placedAt: number | null;
 }
 
+/** A tile being pressed or dragged: where the press began, where the pointer is, and the slot under it once the tile is moving. */
+interface Drag {
+  tileId: string;
+  startX: number;
+  startY: number;
+  x: number;
+  y: number;
+  moving: boolean;
+  over: number | null;
+}
+
+/** How far a press must move before it is a drag and not a tap. */
+const DRAG_FROM_PX = 8;
+
 export function UnscrambleDragDrop({
   scrambledLetters,
   wordLength,
@@ -37,9 +51,9 @@ export function UnscrambleDragDrop({
     })),
   );
 
-  const [draggedTileId, setDraggedTileId] = useState<string | null>(null);
-  const [touchDragTile, setTouchDragTile] = useState<string | null>(null);
-  const [touchPos, setTouchPos] = useState<{ x: number; y: number } | null>(null);
+  const [drag, setDrag] = useState<Drag | null>(null);
+  const dragRef = useRef<Drag | null>(null);
+  const draggedRecently = useRef(false);
   const slotRefs = useRef<(HTMLDivElement | null)[]>([]);
 
   // Build answer from placed tiles
@@ -108,108 +122,77 @@ export function UnscrambleDragDrop({
     [disabled, findFirstEmptySlot, placeTile],
   );
 
-  // HTML5 Drag and Drop handlers
-  const handleDragStart = useCallback(
-    (e: React.DragEvent, tileId: string) => {
-      if (disabled) return;
-      e.dataTransfer.setData('text/plain', tileId);
-      e.dataTransfer.effectAllowed = 'move';
-      setDraggedTileId(tileId);
-    },
-    [disabled],
-  );
-
-  const handleDragEnd = useCallback(() => {
-    setDraggedTileId(null);
-  }, []);
-
-  const handleDragOver = useCallback((e: React.DragEvent) => {
-    e.preventDefault();
-    e.dataTransfer.dropEffect = 'move';
-  }, []);
-
-  const handleSlotDrop = useCallback(
-    (e: React.DragEvent, slotIndex: number) => {
-      e.preventDefault();
-      const tileId = e.dataTransfer.getData('text/plain');
-      if (tileId) {
-        placeTile(tileId, slotIndex);
-      }
-      setDraggedTileId(null);
-    },
-    [placeTile],
-  );
-
-  // Drop on bank area: remove tile from slot
-  const handleBankDrop = useCallback(
-    (e: React.DragEvent) => {
-      e.preventDefault();
-      const tileId = e.dataTransfer.getData('text/plain');
-      if (tileId) {
-        removeTile(tileId);
-      }
-      setDraggedTileId(null);
-    },
-    [removeTile],
-  );
-
-  // Touch drag handlers for mobile
-  const handleTouchStart = useCallback(
-    (e: React.TouchEvent, tileId: string) => {
-      if (disabled) return;
-      const touch = e.touches[0];
-      setTouchDragTile(tileId);
-      setTouchPos({ x: touch.clientX, y: touch.clientY });
-    },
-    [disabled],
-  );
-
-  const handleTouchMove = useCallback(
-    (e: React.TouchEvent) => {
-      if (!touchDragTile) return;
-      e.preventDefault();
-      const touch = e.touches[0];
-      setTouchPos({ x: touch.clientX, y: touch.clientY });
-    },
-    [touchDragTile],
-  );
-
-  const handleTouchEnd = useCallback(() => {
-    if (!touchDragTile || !touchPos) {
-      setTouchDragTile(null);
-      setTouchPos(null);
-      return;
-    }
-
-    // Find which slot the touch ended over
-    let placed = false;
+  // Dragging a bank tile: pointer events, which a finger sends as a mouse does (HTML5 `draggable` never starts on a touch screen).
+  // A press that moves less than DRAG_FROM_PX is a tap, and its click places the tile in the next empty slot as before.
+  const slotAt = useCallback((x: number, y: number): number | null => {
     for (let i = 0; i < slotRefs.current.length; i++) {
       const slot = slotRefs.current[i];
       if (!slot) continue;
       const rect = slot.getBoundingClientRect();
-      if (
-        touchPos.x >= rect.left &&
-        touchPos.x <= rect.right &&
-        touchPos.y >= rect.top &&
-        touchPos.y <= rect.bottom
-      ) {
-        placeTile(touchDragTile, i);
-        placed = true;
-        break;
-      }
+      if (x >= rect.left && x <= rect.right && y >= rect.top && y <= rect.bottom) return i;
     }
+    return null;
+  }, []);
 
-    if (!placed) {
-      // If dropped outside slots, remove from slot if it was placed
-      const tile = tiles.find((t) => t.id === touchDragTile);
-      if (tile?.placedAt !== null) {
-        removeTile(touchDragTile);
+  const setDragState = useCallback((next: Drag | null) => {
+    dragRef.current = next;
+    setDrag(next);
+  }, []);
+
+  const handlePointerDown = useCallback(
+    (e: React.PointerEvent<HTMLButtonElement>, tileId: string) => {
+      if (disabled || e.button > 0) return;
+      draggedRecently.current = false; // a new press: a click of the last drag, if none came, is not coming
+      try {
+        e.currentTarget.setPointerCapture?.(e.pointerId);
+      } catch {
+        // a pointer that is already gone: the drag simply does not follow it
       }
-    }
+      setDragState({ tileId, startX: e.clientX, startY: e.clientY, x: e.clientX, y: e.clientY, moving: false, over: null });
+    },
+    [disabled, setDragState],
+  );
 
-    setTouchDragTile(null);
-    setTouchPos(null);
-  }, [touchDragTile, touchPos, placeTile, removeTile, tiles]);
+  const handlePointerMove = useCallback(
+    (e: React.PointerEvent<HTMLButtonElement>) => {
+      const d = dragRef.current;
+      if (!d) return;
+      const moving = d.moving || Math.hypot(e.clientX - d.startX, e.clientY - d.startY) >= DRAG_FROM_PX;
+      if (!moving) return;
+      setDragState({ ...d, x: e.clientX, y: e.clientY, moving, over: slotAt(e.clientX, e.clientY) });
+    },
+    [setDragState, slotAt],
+  );
+
+  const handlePointerUp = useCallback(
+    (e: React.PointerEvent<HTMLButtonElement>) => {
+      const d = dragRef.current;
+      if (!d) return;
+      setDragState(null);
+      if (!d.moving) return; // a tap: its click places the tile
+      draggedRecently.current = true;
+      window.setTimeout(() => (draggedRecently.current = false), 100); // the click, if one follows, comes at once
+      const at = slotAt(e.clientX, e.clientY);
+      if (at !== null) placeTile(d.tileId, at);
+    },
+    [placeTile, setDragState, slotAt],
+  );
+
+  const handlePointerCancel = useCallback(() => {
+    if (dragRef.current?.moving) draggedRecently.current = true;
+    setDragState(null);
+  }, [setDragState]);
+
+  const handleTileClick = useCallback(
+    (tileId: string) => {
+      if (draggedRecently.current) {
+        draggedRecently.current = false;
+        return;
+      }
+      handleBankTap(tileId);
+    },
+    [handleBankTap],
+  );
 
   const handleSubmit = useCallback(() => {
     if (allPlaced) {
@@ -266,19 +249,21 @@ export function UnscrambleDragDrop({
       <div className="flex gap-2 justify-center flex-wrap">
         {Array.from({ length: wordLength }, (_, i) => {
           const placed = getTileAtSlot(i);
-          const isDropTarget = draggedTileId !== null;
+          const isDropTarget = drag?.moving === true;
+          const isOver = drag?.moving === true && drag.over === i;
 
           return (
             <div
               key={i}
               ref={(el) => { slotRefs.current[i] = el; }}
-              onDragOver={handleDragOver}
-              onDrop={(e) => handleSlotDrop(e, i)}
+              data-over={isOver ? 'true' : 'false'}
               onClick={() => placed && !disabled && removeTile(placed.id)}
               className={`flex items-center justify-center rounded-lg border-2 transition-all cursor-pointer select-none ${
                 placed
                   ? 'border-sf-primary bg-sf-primary/10'
-                  : isDropTarget
+                  : isOver
+                    ? 'border-sf-primary border-solid bg-sf-primary/20'
+                    : isDropTarget
                     ? 'border-sf-primary border-dashed bg-sf-primary/5 animate-sf-pulse'
                     : 'border-dashed border-sf-border-strong bg-sf-surface'
               } ${disabled ? 'opacity-60' : ''}`}
@@ -304,23 +289,19 @@ export function UnscrambleDragDrop({
       {/* Letter bank */}
       <div
         className="flex flex-wrap gap-2.5 justify-center w-full min-h-[60px] p-3 rounded-xl"
-        onDragOver={handleDragOver}
-        onDrop={handleBankDrop}
       >
         {tiles.map((tile) => {
           if (tile.placedAt !== null) return null;
-          const isDragging = draggedTileId === tile.id || touchDragTile === tile.id;
+          const isDragging = drag?.moving === true && drag.tileId === tile.id;
 
           return (
             <button
               key={tile.id}
-              draggable={!disabled}
-              onDragStart={(e) => handleDragStart(e, tile.id)}
-              onDragEnd={handleDragEnd}
-              onTouchStart={(e) => handleTouchStart(e, tile.id)}
-              onTouchMove={(e) => handleTouchMove(e)}
-              onTouchEnd={handleTouchEnd}
-              onClick={() => handleBankTap(tile.id)}
+              onPointerDown={(e) => handlePointerDown(e, tile.id)}
+              onPointerMove={handlePointerMove}
+              onPointerUp={handlePointerUp}
+              onPointerCancel={handlePointerCancel}
+              onClick={() => handleTileClick(tile.id)}
               disabled={disabled}
               className={`rounded-xl font-bold uppercase transition-all shadow-md select-none
                 bg-sf-surface hover:bg-sf-surface-hover text-sf-heading
@@ -344,12 +325,13 @@ export function UnscrambleDragDrop({
         })}
       </div>
 
-      {/* Touch drag ghost */}
-      {touchDragTile && touchPos && (() => {
-        const tile = tiles.find((t) => t.id === touchDragTile);
+      {/* The letter that follows the pointer while it is dragged */}
+      {drag?.moving && (() => {
+        const tile = tiles.find((t) => t.id === drag.tileId);
         if (!tile) return null;
         return (
           <div
+            data-testid="unscramble-ghost"
             className="fixed pointer-events-none z-50 rounded-xl font-bold uppercase
               bg-sf-primary text-sf-primary-text border-2 border-sf-primary
               flex items-center justify-center shadow-lg"
@@ -357,8 +339,8 @@ export function UnscrambleDragDrop({
               width: bankSizeStr,
               height: bankSizeStr,
               fontSize: bankFontSize,
-              left: touchPos.x - bankTileSize / 2,
-              top: touchPos.y - bankTileSize / 2,
+              left: drag.x - bankTileSize / 2,
+              top: drag.y - bankTileSize / 2,
             }}
           >
             {tile.letter}
