@@ -9,8 +9,8 @@ import { DEFAULT_EXTENT, type Extent, type Levels } from 'learn-kit/table';
 import { sayWord } from '../../audio/speech';
 import { useReportScreen } from '../../shell/report-screen';
 import { tableLevels, tableNeed, timesTable } from '../../learn/maths';
-import { storageKeep, type MathsKeep } from './maths-store';
-import { CHIPS, CHIP_LABEL, TIMES_TABLES_SCREEN_NAME, opensWhen, say, standings, tablesShown } from './times-tables-list';
+import { storageKeep, type MathsKeep, type MathsKept } from './maths-store';
+import { CHIPS, CHIP_LABEL, TIMES_TABLES_SCREEN_NAME, howSolid, needLine, opensWhen, say, standings, tablesShown } from './times-tables-list';
 import { clearPlace, peekPlace, type TimesTablesMode } from './times-tables-place';
 import { TableDrill } from './times-table-drill';
 import { TableFill } from './times-table-fill';
@@ -31,6 +31,8 @@ const BUTTON = 'px-4 sf-control font-bold active:scale-[0.97] transition-transfo
 export function TimesTables({ profileId, keep: givenKeep, speak, onBack }: TimesTablesProps) {
   const keep = useMemo(() => givenKeep ?? storageKeep(profileId ?? 'learner'), [givenKeep, profileId]);
   const [levels, setLevels] = useState<Levels | null>(null);
+  // the tries of each table, which the need line counts (the levels alone do not hold them)
+  const [tries, setTries] = useState<NonNullable<MathsKept['tableTries']>>({});
   const [extent, setExtent] = useState<Extent>(DEFAULT_EXTENT);
   // A place held for this screen (a tutor's "go" to one table) opens it on Learn, Drill or Fill; a screen opened by hand shows the list.
   const [at, setAt] = useState<{ mode: Exclude<TimesTablesMode, 'list'>; table: number; ring?: string } | null>(() => {
@@ -44,7 +46,9 @@ export function TimesTables({ profileId, keep: givenKeep, speak, onBack }: Times
   useEffect(() => {
     let alive = true;
     void keep.load().then((kept) => {
-      if (alive) setLevels(tableLevels(kept));
+      if (!alive) return;
+      setLevels(tableLevels(kept));
+      setTries(kept.tableTries ?? {});
     });
     return () => {
       alive = false;
@@ -79,7 +83,12 @@ export function TimesTables({ profileId, keep: givenKeep, speak, onBack }: Times
         {levels === null && <p className="text-sf-muted">One moment...</p>}
 
         {levels !== null && at === null && (
-          <TableList levels={levels} extent={extent} onExtent={setExtent} onLearn={open('learn')} onDrill={open('drill')} onFill={open('fill')} />
+          <TableList levels={levels} tries={tries} extent={extent} onExtent={setExtent} onLearn={open('learn')} onDrill={open('drill')} onFill={open('fill')} />
+        )}
+        {levels !== null && at !== null && (
+          <p className="text-sf-muted text-sm mb-3" data-testid="table-need">
+            {levels.get(tableNeed(at.table)) === 'solid' ? 'Solid' : needLine(tries[String(at.table)] ?? [])}
+          </p>
         )}
         {levels !== null && at?.mode === 'learn' && <Learn table={at.table} speak={speak} />}
         {levels !== null && at?.mode === 'drill' && <TableDrill table={at.table} keep={keep} ringed={at.ring} onDone={leave} />}
@@ -91,6 +100,7 @@ export function TimesTables({ profileId, keep: givenKeep, speak, onBack }: Times
 
 interface TableListProps {
   levels: Levels;
+  tries: NonNullable<MathsKept['tableTries']>;
   extent: Extent;
   onExtent: (extent: Extent) => void;
   onLearn: (table: number) => void;
@@ -98,7 +108,7 @@ interface TableListProps {
   onFill: (table: number) => void;
 }
 
-function TableList({ levels, extent, onExtent, onLearn, onDrill, onFill }: TableListProps) {
+function TableList({ levels, tries, extent, onExtent, onLearn, onDrill, onFill }: TableListProps) {
   const standing = standings(levels, extent);
   const shown = tablesShown(standing, extent);
   const noneOpen = [...standing.keys()].every((table) => levels.get(tableNeed(table)) === 'notYet');
@@ -120,7 +130,9 @@ function TableList({ levels, extent, onExtent, onLearn, onDrill, onFill }: Table
       </div>
 
       {noneOpen && <p className="text-sf-muted text-sm">No table is open yet. A grown-up can open one in Grown-ups.</p>}
-      {shown.length === 0 && <p role="status" className="text-sf-text">No table is solid yet.</p>}
+      {shown.length === 0 && <p role="status" className="text-sf-text">
+          No table is solid yet. {howSolid()}
+        </p>}
 
       <ul aria-label="Times tables" className="flex flex-col gap-2">
         {shown.map((table) => {
@@ -135,7 +147,10 @@ function TableList({ levels, extent, onExtent, onLearn, onDrill, onFill }: Table
               <div className="flex flex-col">
                 <span className="text-sf-heading font-bold text-lg">×{table}</span>
                 {open ? (
-                  <span className="text-sf-text text-sm">{solid ? 'Solid' : 'Learning'}</span>
+                  <>
+                    <span className="text-sf-text text-sm">{solid ? 'Solid' : 'Learning'}</span>
+                    {!solid && <span className="text-sf-muted text-sm">{needLine(tries[String(table)] ?? [])}</span>}
+                  </>
                 ) : (
                   <span className="text-sf-muted text-sm">
                     {standing.get(table) === 'notYet' ? 'Not yet' : 'Locked'}

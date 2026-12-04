@@ -49,7 +49,7 @@ async function keepTheTables(page: Page): Promise<void> {
         all.onsuccess = () => resolve((all.result[0] as { id: string }).id);
       };
     });
-    const keep = { placement: null, tries: {}, tables: [1, 2, 3], tableTries: { '1': Array.from({ length: 12 }, () => true) } };
+    const keep = { placement: null, tries: {}, tables: [1, 2, 3], tableTries: { '1': Array.from({ length: 12 }, () => true), '2': [true, true] } };
     localStorage.setItem(`sf-maths-keep:${profileId}`, JSON.stringify(keep));
   });
 }
@@ -84,6 +84,8 @@ test('the Times tables screen: the list, its chips, a lock with its reason and L
   await expect(list.getByRole('listitem')).toHaveCount(13);
   await expect(page.getByTestId('table-1')).toContainText('Solid');
   await expect(page.getByTestId('table-2')).toContainText('Learning');
+  // the line under Learning: the rule in words and the 2 rights so far (the rule is the node's, 4 of 5 today)
+  await expect(page.getByTestId('table-2')).toContainText('Solid at 4 of 5 right in Math: 2 so far');
   await expect(page.getByTestId('table-3')).toContainText('Learning');
   await expect(page.getByTestId('table-4')).toContainText('Locked');
   await expect(page.getByTestId('table-4')).toContainText('Opens when x3 is solid');

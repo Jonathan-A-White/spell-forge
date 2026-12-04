@@ -2,13 +2,39 @@
 // table stands under a chip, which tables a chip lists, and what a table that is not open waits for. TimesTables.tsx draws it.
 
 import { EXTENTS, standingOf, type Extent, type Levels, type Standing } from 'learn-kit/table';
-import { ALL_TABLES, FACTS_PER_TABLE, SCHOOL_ORDER, tableNeed, timesFact, timesTable, type MathsItem } from '../../learn/maths';
+import {
+  ALL_TABLES,
+  FACTS_PER_TABLE,
+  SCHOOL_ORDER,
+  TIMES_TABLES,
+  mathsGraph,
+  tableNeed,
+  timesFact,
+  timesTable,
+  type MathsItem,
+  type MathsNode,
+  type SolidRule,
+} from '../../learn/maths';
 
 export const TIMES_TABLES_SCREEN_NAME = 'Times tables';
 
 /** The chips, in order, and the words on each. */
 export const CHIPS: readonly Extent[] = EXTENTS;
 export const CHIP_LABEL: Readonly<Record<Extent, string>> = { any: 'Any', 'solid+frontier': 'Solid and frontier', solid: 'Solid only' };
+
+/** The rule a table goes solid by: the times-tables node's own (tableLevels and the flow read the same), so the words below never carry a number of their own. */
+export const timesTablesRule = (): SolidRule => (mathsGraph.byId.get(TIMES_TABLES) as MathsNode).solid;
+
+/** How far a table has got, in words and from the rule: 'Solid at 4 of 5 right in Math: 2 so far' (the rights among its last `of` tries, as triesSolid counts them). */
+export function needLine(tries: readonly boolean[], rule: SolidRule = timesTablesRule()): string {
+  const rights = tries.slice(-rule.of).filter(Boolean).length;
+  return `Solid at ${rule.right} of ${rule.of} right in Math: ${rights} so far`;
+}
+
+/** How a table goes solid, in a sentence, for a list with no solid table to show. */
+export function howSolid(rule: SolidRule = timesTablesRule()): string {
+  return `A table goes solid when ${rule.right} of its last ${rule.of} answers in Math are right.`;
+}
 
 /** What a table waits for when a grown-up alone can open it: ×0 and ×1 have no table before them in the school order. */
 export const GROWN_UP_OPENS = 'A grown-up can open it';
