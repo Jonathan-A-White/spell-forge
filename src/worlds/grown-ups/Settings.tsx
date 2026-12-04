@@ -64,9 +64,11 @@ function RowButton(props: {
   leadClass?: string;
   selected?: boolean;
   pressed?: boolean;
+  /** The face the row's words are drawn in, when the row previews its own option (a preset's font stack); else the screen's. */
+  fontFamily?: string;
   onClick: () => void;
 }) {
-  const { title, description, lead, leadClass = '', selected = false, pressed, onClick } = props;
+  const { title, description, lead, leadClass = '', selected = false, pressed, fontFamily, onClick } = props;
   return (
     <button
       onClick={onClick}
@@ -78,7 +80,7 @@ function RowButton(props: {
       <div className={`w-10 h-10 rounded-lg flex items-center justify-center ${leadClass} ${selected ? 'bg-sf-primary text-sf-primary-text' : 'bg-sf-track text-sf-muted'}`}>
         {lead}
       </div>
-      <div className="text-left flex-1">
+      <div className="text-left flex-1" style={fontFamily ? { fontFamily } : undefined}>
         <p className={`font-bold text-sm ${selected ? 'text-sf-heading' : 'text-sf-text'}`}>{title}</p>
         <p className="text-xs text-sf-muted">{description}</p>
       </div>
@@ -176,7 +178,7 @@ export function Settings(props: SettingsProps) {
         ));
       case 'accessibilityPreset':
         return PRESETS.map((p) => (
-          <RowButton key={p.name} title={p.name} description={p.description} lead={presetEmoji(p.name)} leadClass="text-lg" selected={isPresetActive(p, settings)} onClick={() => save(key, p.name)} />
+          <RowButton key={p.name} title={p.name} description={p.description} lead={presetEmoji(p.name)} leadClass="text-lg" fontFamily={p.settings.fontFamily} selected={isPresetActive(p, settings)} onClick={() => save(key, p.name)} />
         ));
       case 'gradeGoal':
         return GRADE_GOAL_OPTIONS.map((o) => (

@@ -47,6 +47,7 @@
   },
   "dependencies": {
     "@bsv/sdk": "^2.2.0",
+    "@fontsource/opendyslexic": "^5.3.0",
     "@fontsource/patrick-hand": "^5.2.8",
     "bsv-kit": "github:Jonathan-A-White/bsv-kit#4dbd874edc1f5d6c151b0980ccaa9fcc60799d6a",
     "dexie": "^4.3.0",
