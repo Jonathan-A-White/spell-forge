@@ -20,6 +20,20 @@ interface LetterTile {
   placedAt: number | null;
 }
 
+/** How far a pointer moves before a press on a tile is a drag and not a tap. */
+const DRAG_FROM_PX = 8;
+
+/** A press on a bank tile: where it began, where the pointer is now, whether it has become a drag, and the slot under it. */
+interface Drag {
+  tileId: string;
+  startX: number;
+  startY: number;
+  x: number;
+  y: number;
+  moving: boolean;
+  over: number | null;
+}
+
 export function UnscrambleDragDrop({
   scrambledLetters,
   wordLength,
@@ -37,9 +51,10 @@ export function UnscrambleDragDrop({
     })),
   );
 
-  const [draggedTileId, setDraggedTileId] = useState<string | null>(null);
-  const [touchDragTile, setTouchDragTile] = useState<string | null>(null);
-  const [touchPos, setTouchPos] = useState<{ x: number; y: number } | null>(null);
+  const [drag, setDrag] = useState<Drag | null>(null);
+  const dragRef = useRef<Drag | null>(null);
+  /** A drag just ended: the click that may follow its pointer-up is not a tap. */
+  const justDragged = useRef(false);
   const slotRefs = useRef<(HTMLDivElement | null)[]>([]);
 
   // Build answer from placed tiles
@@ -108,108 +123,77 @@ export function UnscrambleDragDrop({
     [disabled, findFirstEmptySlot, placeTile],
   );
 
-  // HTML5 Drag and Drop handlers
-  const handleDragStart = useCallback(
-    (e: React.DragEvent, tileId: string) => {
-      if (disabled) return;
-      e.dataTransfer.setData('text/plain', tileId);
-      e.dataTransfer.effectAllowed = 'move';
-      setDraggedTileId(tileId);
-    },
-    [disabled],
-  );
-
-  const handleDragEnd = useCallback(() => {
-    setDraggedTileId(null);
-  }, []);
-
-  const handleDragOver = useCallback((e: React.DragEvent) => {
-    e.preventDefault();
-    e.dataTransfer.dropEffect = 'move';
-  }, []);
-
-  const handleSlotDrop = useCallback(
-    (e: React.DragEvent, slotIndex: number) => {
-      e.preventDefault();
-      const tileId = e.dataTransfer.getData('text/plain');
-      if (tileId) {
-        placeTile(tileId, slotIndex);
-      }
-      setDraggedTileId(null);
-    },
-    [placeTile],
-  );
-
-  // Drop on bank area: remove tile from slot
-  const handleBankDrop = useCallback(
-    (e: React.DragEvent) => {
-      e.preventDefault();
-      const tileId = e.dataTransfer.getData('text/plain');
-      if (tileId) {
-        removeTile(tileId);
-      }
-      setDraggedTileId(null);
-    },
-    [removeTile],
-  );
-
-  // Touch drag handlers for mobile
-  const handleTouchStart = useCallback(
-    (e: React.TouchEvent, tileId: string) => {
-      if (disabled) return;
-      const touch = e.touches[0];
-      setTouchDragTile(tileId);
-      setTouchPos({ x: touch.clientX, y: touch.clientY });
-    },
-    [disabled],
-  );
-
-  const handleTouchMove = useCallback(
-    (e: React.TouchEvent) => {
-      if (!touchDragTile) return;
-      e.preventDefault();
-      const touch = e.touches[0];
-      setTouchPos({ x: touch.clientX, y: touch.clientY });
-    },
-    [touchDragTile],
-  );
-
-  const handleTouchEnd = useCallback(() => {
-    if (!touchDragTile || !touchPos) {
-      setTouchDragTile(null);
-      setTouchPos(null);
-      return;
-    }
-
-    // Find which slot the touch ended over
-    let placed = false;
+  // Drag a bank tile onto a slot with pointer events (mouse, pen and finger alike; touch-action none on the tile keeps a finger from
+  // scrolling the page). HTML5 draggable does not fire on a touch screen, so it is not used (mw-g2cslw4.63).
+  const slotAt = useCallback((x: number, y: number): number | null => {
     for (let i = 0; i < slotRefs.current.length; i++) {
       const slot = slotRefs.current[i];
       if (!slot) continue;
       const rect = slot.getBoundingClientRect();
-      if (
-        touchPos.x >= rect.left &&
-        touchPos.x <= rect.right &&
-        touchPos.y >= rect.top &&
-        touchPos.y <= rect.bottom
-      ) {
-        placeTile(touchDragTile, i);
-        placed = true;
-        break;
-      }
+      if (x >= rect.left && x <= rect.right && y >= rect.top && y <= rect.bottom) return i;
     }
+    return null;
+  }, []);
 
-    if (!placed) {
-      // If dropped outside slots, remove from slot if it was placed
-      const tile = tiles.find((t) => t.id === touchDragTile);
-      if (tile?.placedAt !== null) {
-        removeTile(touchDragTile);
+  const setDragState = useCallback((next: Drag | null) => {
+    dragRef.current = next;
+    setDrag(next);
+  }, []);
+
+  const handlePointerDown = useCallback(
+    (e: React.PointerEvent<HTMLButtonElement>, tileId: string) => {
+      if (disabled || e.button > 0) return;
+      justDragged.current = false;
+      try {
+        e.currentTarget.setPointerCapture?.(e.pointerId);
+      } catch {
+        // a pointer that is already gone: the drag simply does not follow it
       }
-    }
+      setDragState({ tileId, startX: e.clientX, startY: e.clientY, x: e.clientX, y: e.clientY, moving: false, over: null });
+    },
+    [disabled, setDragState],
+  );
 
-    setTouchDragTile(null);
-    setTouchPos(null);
-  }, [touchDragTile, touchPos, placeTile, removeTile, tiles]);
+  const handlePointerMove = useCallback(
+    (e: React.PointerEvent<HTMLButtonElement>) => {
+      const d = dragRef.current;
+      if (d === null) return;
+      const moving = d.moving || Math.hypot(e.clientX - d.startX, e.clientY - d.startY) >= DRAG_FROM_PX;
+      if (!moving) return;
+      setDragState({ ...d, x: e.clientX, y: e.clientY, moving, over: slotAt(e.clientX, e.clientY) });
+    },
+    [setDragState, slotAt],
+  );
+
+  const handlePointerUp = useCallback(
+    (e: React.PointerEvent<HTMLButtonElement>) => {
+      const d = dragRef.current;
+      if (d === null) return;
+      setDragState(null);
+      if (!d.moving) return; // a tap: its click places the letter as before
+      justDragged.current = true;
+      window.setTimeout(() => (justDragged.current = false), 100); // the click, if one follows, comes at once
+      const at = slotAt(e.clientX, e.clientY);
+      if (at !== null) placeTile(d.tileId, at);
+    },
+    [placeTile, setDragState, slotAt],
+  );
+
+  const handlePointerCancel = useCallback(() => {
+    if (dragRef.current?.moving) justDragged.current = true;
+    setDragState(null);
+  }, [setDragState]);
+
+  const handleTileClick = useCallback(
+    (tileId: string) => {
+      if (justDragged.current) {
+        justDragged.current = false;
+        return;
+      }
+      handleBankTap(tileId);
+    },
+    [handleBankTap],
+  );
 
   const handleSubmit = useCallback(() => {
     if (allPlaced) {
@@ -266,20 +250,21 @@ export function UnscrambleDragDrop({
       <div className="flex gap-2 justify-center flex-wrap">
         {Array.from({ length: wordLength }, (_, i) => {
           const placed = getTileAtSlot(i);
-          const isDropTarget = draggedTileId !== null;
+          const isDropTarget = drag?.moving === true;
+          const isOver = drag?.over === i;
 
           return (
             <div
               key={i}
               ref={(el) => { slotRefs.current[i] = el; }}
-              onDragOver={handleDragOver}
-              onDrop={(e) => handleSlotDrop(e, i)}
+              data-slot={i}
+              data-over={isOver ? 'true' : undefined}
               onClick={() => placed && !disabled && removeTile(placed.id)}
               className={`flex items-center justify-center rounded-lg border-2 transition-all cursor-pointer select-none ${
                 placed
                   ? 'border-sf-primary bg-sf-primary/10'
                   : isDropTarget
-                    ? 'border-sf-primary border-dashed bg-sf-primary/5 animate-sf-pulse'
+                    ? `border-sf-primary border-dashed animate-sf-pulse ${isOver ? 'bg-sf-primary/20' : 'bg-sf-primary/5'}`
                     : 'border-dashed border-sf-border-strong bg-sf-surface'
               } ${disabled ? 'opacity-60' : ''}`}
               style={{ width: sizeStr, height: sizeStr, minWidth: sizeStr }}
@@ -302,25 +287,20 @@ export function UnscrambleDragDrop({
       </p>
 
       {/* Letter bank */}
-      <div
-        className="flex flex-wrap gap-2.5 justify-center w-full min-h-[60px] p-3 rounded-xl"
-        onDragOver={handleDragOver}
-        onDrop={handleBankDrop}
-      >
+      <div className="flex flex-wrap gap-2.5 justify-center w-full min-h-[60px] p-3 rounded-xl">
         {tiles.map((tile) => {
           if (tile.placedAt !== null) return null;
-          const isDragging = draggedTileId === tile.id || touchDragTile === tile.id;
+          const isDragging = drag?.moving === true && drag.tileId === tile.id;
 
           return (
             <button
               key={tile.id}
-              draggable={!disabled}
-              onDragStart={(e) => handleDragStart(e, tile.id)}
-              onDragEnd={handleDragEnd}
-              onTouchStart={(e) => handleTouchStart(e, tile.id)}
-              onTouchMove={(e) => handleTouchMove(e)}
-              onTouchEnd={handleTouchEnd}
-              onClick={() => handleBankTap(tile.id)}
+              onPointerDown={(e) => handlePointerDown(e, tile.id)}
+              onPointerMove={handlePointerMove}
+              onPointerUp={handlePointerUp}
+              onPointerCancel={handlePointerCancel}
+              onClick={() => handleTileClick(tile.id)}
+              data-dragging={isDragging ? 'true' : undefined}
               disabled={disabled}
               className={`rounded-xl font-bold uppercase transition-all shadow-md select-none
                 bg-sf-surface hover:bg-sf-surface-hover text-sf-heading
@@ -344,9 +324,9 @@ export function UnscrambleDragDrop({
         })}
       </div>
 
-      {/* Touch drag ghost */}
-      {touchDragTile && touchPos && (() => {
-        const tile = tiles.find((t) => t.id === touchDragTile);
+      {/* The tile under the pointer while it is dragged */}
+      {drag?.moving && (() => {
+        const tile = tiles.find((t) => t.id === drag.tileId);
         if (!tile) return null;
         return (
           <div
@@ -357,8 +337,8 @@ export function UnscrambleDragDrop({
               width: bankSizeStr,
               height: bankSizeStr,
               fontSize: bankFontSize,
-              left: touchPos.x - bankTileSize / 2,
-              top: touchPos.y - bankTileSize / 2,
+              left: drag.x - bankTileSize / 2,
+              top: drag.y - bankTileSize / 2,
             }}
           >
             {tile.letter}

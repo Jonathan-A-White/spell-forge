@@ -98,24 +98,37 @@ describe('UnscrambleDragDrop', () => {
     expect(screen.getByText('Tap a letter to place it in the next empty slot. Tap a placed letter to remove it.')).toBeDefined();
   });
 
-  it('supports HTML5 drag and drop to a slot', () => {
+  it('drags a letter onto a slot with pointer events (mw-g2cslw4.63)', () => {
     renderComponent({ scrambledLetters: 'ab', wordLength: 2 });
     const letterA = screen.getByLabelText('Letter a');
-    const slot1 = screen.getByLabelText('Empty slot 1');
+    const slot2 = screen.getByLabelText('Empty slot 2');
+    expect(letterA.getAttribute('draggable')).toBeNull();
+    // jsdom has no layout: slot 2 sits at x 100..150, y 0..50
+    slot2.getBoundingClientRect = () => ({ left: 100, right: 150, top: 0, bottom: 50, x: 100, y: 0, width: 50, height: 50, toJSON: () => ({}) });
 
-    // Simulate drag start
-    fireEvent.dragStart(letterA, {
-      dataTransfer: { setData: vi.fn(), effectAllowed: '' },
-    });
+    fireEvent.pointerDown(letterA, { clientX: 10, clientY: 200, pointerId: 1 });
+    fireEvent.pointerMove(letterA, { clientX: 60, clientY: 100, pointerId: 1 });
+    fireEvent.pointerMove(letterA, { clientX: 120, clientY: 20, pointerId: 1 });
+    fireEvent.pointerUp(letterA, { clientX: 120, clientY: 20, pointerId: 1 });
+    fireEvent.click(letterA); // the click a browser may send after the release is not a tap
 
-    // Simulate drop on slot
-    fireEvent.dragOver(slot1, {
-      dataTransfer: { dropEffect: '' },
-    });
-    fireEvent.drop(slot1, {
-      dataTransfer: { getData: () => 'tile-0' },
-    });
+    expect(screen.getByLabelText('Slot 2: a, tap to remove')).toBeDefined();
+    expect(screen.getByLabelText('Empty slot 1')).toBeDefined();
+  });
 
+  it('a letter dropped on no slot stays in the bank, and a press without a move is a tap', () => {
+    renderComponent({ scrambledLetters: 'ab', wordLength: 2 });
+    const letterA = screen.getByLabelText('Letter a');
+    fireEvent.pointerDown(letterA, { clientX: 10, clientY: 200, pointerId: 1 });
+    fireEvent.pointerMove(letterA, { clientX: 300, clientY: 300, pointerId: 1 });
+    fireEvent.pointerUp(letterA, { clientX: 300, clientY: 300, pointerId: 1 });
+    fireEvent.click(letterA);
+    expect(screen.getByLabelText('Letter a')).toBeDefined();
+    expect(screen.getByLabelText('Empty slot 1')).toBeDefined();
+
+    fireEvent.pointerDown(letterA, { clientX: 10, clientY: 200, pointerId: 1 });
+    fireEvent.pointerUp(letterA, { clientX: 10, clientY: 200, pointerId: 1 });
+    fireEvent.click(letterA);
     expect(screen.getByLabelText('Slot 1: a, tap to remove')).toBeDefined();
   });
 });
