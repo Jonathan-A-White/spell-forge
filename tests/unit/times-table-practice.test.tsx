@@ -182,3 +182,80 @@ describe('Fill counts a slip once a run, and never a right', () => {
     expect((await keep.load()).tableTries).toEqual({ '4': [false] });
   });
 });
+
+describe('Fill takes a tile dragged by touch onto a row (mw-g2cslw4.23)', () => {
+  const inOrder = () => 0.999;
+  const tile = (form: string): HTMLElement => within(screen.getByRole('list', { name: 'Tiles' })).getAllByRole('button', { name: form })[0];
+  /** jsdom has no layout: the point under the finger is whatever the test says it is. */
+  const under = (element: Element | null): void => {
+    Object.assign(document, { elementsFromPoint: () => (element ? [element] : []) });
+  };
+  const drag = async (form: string, over: Element | null): Promise<void> => {
+    const t = tile(form);
+    await act(async () => void fireEvent.pointerDown(t, { pointerId: 1, clientX: 10, clientY: 700, button: 0 }));
+    under(over);
+    await act(async () => void fireEvent.pointerMove(t, { pointerId: 1, clientX: 60, clientY: 300 }));
+    await act(async () => void fireEvent.pointerUp(t, { pointerId: 1, clientX: 60, clientY: 300 }));
+  };
+
+  afterEach(() => {
+    Object.assign(document, { elementsFromPoint: undefined });
+  });
+
+  it('fills the row under the finger when the tile is right, and writes nothing', async () => {
+    const keep = memoryKeep(kept());
+    render(createElement(TableFill, { table: 4, keep, random: inOrder }));
+    const row = screen.getByTestId('row-4 × 6');
+    await drag('24', row.querySelector('button'));
+    expect(row).toHaveAttribute('data-state', 'filled');
+    expect(await keep.load()).toEqual(kept());
+  });
+
+  it('counts one miss, as a tap does, when the tile is wrong, and the tile goes back', async () => {
+    const keep = memoryKeep(kept());
+    render(createElement(TableFill, { table: 4, keep, random: inOrder }));
+    const row = screen.getByTestId('row-4 × 6');
+    await drag('28', row);
+    await drag('8', row);
+    expect(row).toHaveAttribute('data-state', 'empty');
+    expect(screen.getByTestId('fill-note')).toBeInTheDocument();
+    expect(within(screen.getByRole('list', { name: 'Tiles' })).getAllByRole('button')).toHaveLength(13);
+    expect((await keep.load()).tableTries).toEqual({ '4': [false] });
+  });
+
+  it('highlights the row under the finger while dragging', async () => {
+    render(createElement(TableFill, { table: 4, keep: memoryKeep(kept()), random: inOrder }));
+    const row = screen.getByTestId('row-4 × 6');
+    const t = tile('24');
+    await act(async () => void fireEvent.pointerDown(t, { pointerId: 1, clientX: 10, clientY: 700, button: 0 }));
+    under(row);
+    await act(async () => void fireEvent.pointerMove(t, { pointerId: 1, clientX: 60, clientY: 300 }));
+    expect(row).toHaveAttribute('data-over', 'true');
+    under(null);
+    await act(async () => void fireEvent.pointerMove(t, { pointerId: 1, clientX: 60, clientY: 100 }));
+    expect(row).not.toHaveAttribute('data-over', 'true');
+  });
+
+  it('puts the tile back when it is dropped on no row, and counts nothing', async () => {
+    const keep = memoryKeep(kept());
+    render(createElement(TableFill, { table: 4, keep, random: inOrder }));
+    await drag('24', null);
+    expect(screen.getByTestId('row-4 × 6')).toHaveAttribute('data-state', 'empty');
+    expect(within(screen.getByRole('list', { name: 'Tiles' })).getAllByRole('button')).toHaveLength(13);
+    expect(screen.queryByTestId('fill-note')).toBeNull();
+    expect((await keep.load()).tableTries).toBeUndefined();
+  });
+
+  it('keeps tap then tap working after a drag', async () => {
+    render(createElement(TableFill, { table: 4, keep: memoryKeep(kept()), random: inOrder }));
+    await drag('24', null);
+    const t = tile('24');
+    await act(async () => {
+      fireEvent.pointerDown(t, { pointerId: 2, clientX: 10, clientY: 700, button: 0 });
+      fireEvent.pointerUp(t, { pointerId: 2, clientX: 10, clientY: 700 });
+      fireEvent.click(t);
+    });
+    await click(within(screen.getByTestId('row-4 × 6')).getByRole('button'));
+    expect(screen.getByTestId('row-4 × 6')).toHaveAttribute('data-state', 'filled');
+  });
+});
