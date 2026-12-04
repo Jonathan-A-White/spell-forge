@@ -1,5 +1,19 @@
 [
   {
+    "version": "0.2.42",
+    "date": "2026-12-04",
+    "story": "mw-g2cslw4.87",
+    "kind": "fixed",
+    "text": "On a small screen or with big text, the Read it button no longer jumps and Stop for now stays in reach."
+  },
+  {
+    "version": "0.2.42",
+    "date": "2026-12-04",
+    "story": "mw-g2cslw4.25",
+    "kind": "new",
+    "text": "In the times tables, a wrong answer closes its row for the round, and a \"Drill the ones I missed\" button then drills just those rows again and again until every one is right."
+  },
+  {
     "version": "0.2.41",
     "date": "2026-12-04",
     "story": "mw-g2cslw4.46",
