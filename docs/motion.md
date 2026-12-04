@@ -108,5 +108,5 @@ and sets no transition delay on any element, because `index.css` shortens a dura
 
 `index.css` gives every control `touch-action: manipulation` (no 300 ms tap delay, no double-tap zoom), a transparent
 `-webkit-tap-highlight-color` and `user-select: none` (buttons, summaries and roles that act like them; text fields stay selectable).
-`tests/e2e/phone-width.spec.ts` reads the computed styles on a button. A decorative layer that sits over a control (a hover wash) is
+`tests/e2e/phone/phone-width.spec.ts` reads the computed styles on a button. A decorative layer that sits over a control (a hover wash) is
 `pointer-events-none`, so it can never take a tap.
