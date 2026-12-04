@@ -192,7 +192,8 @@ describe('TutorScreen: a typed problem', () => {
 
     // while waiting
     expect(await screen.findByRole('status')).toBeInTheDocument();
-    expect(screen.getByText(/\d+ seconds?/)).toBeInTheDocument();
+    // the count follows the status once the live snapshot holds the turn (see the test below it)
+    expect(await screen.findByText(/\d+ seconds?/)).toBeInTheDocument();
     expect(screen.queryByText(/reading the problem/i)).not.toBeInTheDocument();
     expect(screen.queryByText(PROBLEM)).not.toBeInTheDocument();
 
@@ -211,6 +212,43 @@ describe('TutorScreen: a typed problem', () => {
     const turns = await tutorRepo.listTurns(sessions[0].id);
     expect(turns).toHaveLength(1);
     expect(turns[0]).toMatchObject({ mode: 'problem-in', status: 'answered' });
+  });
+
+  // mw-g2cslw4.103: the waiting picture shows first with no count (the send is out, Dexie's live query has not yet handed the
+  // turn over) and the seconds follow; under load a test that reads the count the moment it sees the status finds none.
+  it('shows the seconds once the live snapshot catches up, not at the first sight of the status', async () => {
+    const factory = fakeFactory();
+    let release: () => void = () => undefined;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const sendNow = factory.sendGrist;
+    factory.sendGrist = vi.fn(async (params: SendGristParams) => {
+      const sent = await sendNow(params);
+      await gate;
+      return sent;
+    });
+    const listTurns = tutorRepo.listTurns.bind(tutorRepo);
+    const slow = vi.spyOn(tutorRepo, 'listTurns').mockImplementation(async (sessionId) => {
+      await gate;
+      return listTurns(sessionId);
+    });
+    try {
+      await renderScreen(factory);
+      await typeAndSend(PROBLEM);
+      await waitFor(() => expect(factory.sends).toHaveLength(1));
+
+      // the status is up, but the turn is not on the screen yet: no seconds
+      const status = await screen.findByRole('status');
+      expect(status).toBeInTheDocument();
+      expect(screen.queryByText(/\d+ seconds?/)).not.toBeInTheDocument();
+
+      release();
+      expect(await screen.findByText(/\d+ seconds?/)).toBeInTheDocument();
+    } finally {
+      release();
+      slow.mockRestore();
+    }
   });
 
   it('counts the seconds while it waits', async () => {
