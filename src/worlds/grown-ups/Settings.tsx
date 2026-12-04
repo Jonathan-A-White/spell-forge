@@ -2,7 +2,7 @@
 // (src/features/settings/settings-registry.ts, on pwa-kit/settings), then each section with the rows that apply. A setting is read from
 // the screen's props and saved by calling the screen's handlers, through the registry; nothing here has a value of its own.
 
-import { useRef, useState, type ReactNode } from 'react';
+import { useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { SettingsSearch, visibleRows, type SettingsStorage } from 'pwa-kit/settings';
 import type { AccessibilitySettings, LearningStrategy } from '../../contracts/types';
 import { PRESETS, getPreset, type NamedPreset } from '../../accessibility/presets';
@@ -64,13 +64,14 @@ function RowButton(props: {
   leadClass?: string;
   selected?: boolean;
   pressed?: boolean;
-  /** The face the row's words are drawn in, when the row previews its own option (a preset's font stack); else the screen's. */
-  fontFamily?: string;
+  /** The whole look the row's words are drawn in, when the row previews its own option (a preset's face, weight, spacing, size, line height); else the screen's. */
+  look?: AccessibilitySettings;
   /** The colour scheme the row is drawn in, when the row previews its own option (Light, Dark, Enhanced); else the screen's. */
   scheme?: string;
   onClick: () => void;
 }) {
-  const { title, description, lead, leadClass = '', selected = false, pressed, fontFamily, scheme, onClick } = props;
+  const { title, description, lead, leadClass = '', selected = false, pressed, look, scheme, onClick } = props;
+  const own = look ? presetLook(look) : undefined;
   return (
     <button
       onClick={onClick}
@@ -83,9 +84,9 @@ function RowButton(props: {
       <div className={`w-10 h-10 rounded-lg flex items-center justify-center ${leadClass} ${selected ? 'bg-sf-primary text-sf-primary-text' : 'bg-sf-track text-sf-muted'}`}>
         {lead}
       </div>
-      <div className="text-left flex-1" style={fontFamily ? { fontFamily } : undefined}>
-        <p className={`font-bold text-sm ${selected ? 'text-sf-heading' : 'text-sf-text'}`}>{title}</p>
-        <p className="text-xs text-sf-muted">{description}</p>
+      <div className="text-left flex-1" style={own?.box}>
+        <p className={`${own ? '' : 'font-bold text-sm'} ${selected ? 'text-sf-heading' : 'text-sf-text'}`} style={own?.title}>{title}</p>
+        <p className={`${own ? '' : 'text-xs'} text-sf-muted`} style={own?.description}>{description}</p>
       </div>
       {selected && (
         <div className="text-sf-primary">
@@ -94,6 +95,25 @@ function RowButton(props: {
       )}
     </button>
   );
+}
+
+const PRESET_WEIGHTS: Record<AccessibilitySettings['fontWeight'], number> = { normal: 400, bold: 700, 'extra-bold': 800 };
+
+/**
+ * A preset card's own look, set on the card itself so it does not follow the preset chosen at the root (mw-79en7t.92): the preset's face, weight,
+ * letter-spacing, line height and size (the title at 0.65 and the description at 0.55 of the preset's size, as the screen's own rows are
+ * smaller than its body text), with word-spacing named so no ancestor can move it.
+ */
+function presetLook(p: AccessibilitySettings): { box: CSSProperties; title: CSSProperties; description: CSSProperties } {
+  const box: CSSProperties = {
+    fontFamily: p.fontFamily,
+    fontWeight: PRESET_WEIGHTS[p.fontWeight],
+    wordSpacing: 'normal',
+    lineHeight: p.lineHeight,
+  };
+  // letter-spacing is in em and inherits as a length, so each line names it at its own size
+  const letterSpacing = `${p.letterSpacing}em`;
+  return { box, title: { fontSize: `${p.fontSize * 0.65}px`, letterSpacing }, description: { fontSize: `${p.fontSize * 0.55}px`, letterSpacing } };
 }
 
 function isPresetActive(preset: NamedPreset, current: AccessibilitySettings): boolean {
@@ -181,7 +201,7 @@ export function Settings(props: SettingsProps) {
         ));
       case 'accessibilityPreset':
         return PRESETS.map((p) => (
-          <RowButton key={p.name} title={p.name} description={p.description} lead={presetEmoji(p.name)} leadClass="text-lg" fontFamily={p.settings.fontFamily} selected={isPresetActive(p, settings)} onClick={() => save(key, p.name)} />
+          <RowButton key={p.name} title={p.name} description={p.description} lead={presetEmoji(p.name)} leadClass="text-lg" look={p.settings} selected={isPresetActive(p, settings)} onClick={() => save(key, p.name)} />
         ));
       case 'gradeGoal':
         return GRADE_GOAL_OPTIONS.map((o) => (

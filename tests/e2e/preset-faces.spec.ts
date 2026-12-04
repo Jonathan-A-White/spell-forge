@@ -52,6 +52,56 @@ test.describe('serviceWorkers blocked', () => {
     await shot(page, 'settings-preset-faces');
   });
 
+  // mw-79en7t.92: a card shows its preset's WHOLE look (face, weight, letter- and word-spacing, size, line height), not only its face, and keeps it
+  // whatever preset is chosen.
+  test('each preset card keeps its own whole look, title and description, whichever preset is chosen', async ({ page }) => {
+    await openSettings(page);
+    const weights: Record<string, number> = { normal: 400, bold: 700, 'extra-bold': 800 };
+    type Look = { family: string; weight: string; letterSpacing: number; wordSpacing: string; size: number; lineHeight: number | 'normal' };
+    const looks = (names: string[]): Promise<Record<string, { title: Look; description: Look }>> =>
+      page.evaluate((list) => {
+        const read = (el: Element | undefined): Look => {
+          if (!el) throw new Error('card text not found');
+          const c = getComputedStyle(el);
+          const lh = c.lineHeight;
+          return {
+            family: c.fontFamily, weight: c.fontWeight, letterSpacing: c.letterSpacing === 'normal' ? 0 : parseFloat(c.letterSpacing),
+            wordSpacing: c.wordSpacing, size: parseFloat(c.fontSize), lineHeight: lh === 'normal' ? 'normal' : parseFloat(lh),
+          };
+        };
+        const out: Record<string, { title: Look; description: Look }> = {};
+        for (const name of list) {
+          const title = [...document.querySelectorAll('button p')].find((p) => p.textContent === name);
+          const ps = title?.parentElement?.querySelectorAll('p');
+          out[name] = { title: read(ps?.[0]), description: read(ps?.[1]) };
+        }
+        return out;
+      }, names);
+    const names = PRESETS.map((p) => p.name);
+    let first: Record<string, { title: Look; description: Look }> | undefined;
+
+    for (const chosen of ['Default', 'High Visibility', 'Dyslexia Friendly', 'Minimal']) {
+      await page.getByRole('button', { name: new RegExp(chosen) }).click();
+      const seen = await looks(names);
+      first ??= seen;
+      for (const p of PRESETS) {
+        const label = `${p.name} card with ${chosen} chosen`;
+        const s = p.settings;
+        for (const part of ['title', 'description'] as const) {
+          const got = seen[p.name][part];
+          expect(normal(got.family), `${label}, ${part} face`).toBe(normal(s.fontFamily));
+          expect(got.weight, `${label}, ${part} weight`).toBe(String(weights[s.fontWeight]));
+          expect(got.letterSpacing, `${label}, ${part} letter-spacing`).toBeCloseTo(s.letterSpacing * got.size, 1);
+          expect(got.wordSpacing === 'normal' || parseFloat(got.wordSpacing) === 0, `${label}, ${part} word-spacing ${got.wordSpacing}`).toBe(true);
+          expect(got.size, `${label}, ${part} size`).toBeCloseTo(s.fontSize * (part === 'title' ? 0.65 : 0.55), 1);
+          expect(got.lineHeight, `${label}, ${part} line height`).toBeCloseTo(s.lineHeight * got.size, 1);
+          expect(got, `${label}, ${part} the same as with Default chosen`).toEqual(first[p.name][part]);
+        }
+      }
+    }
+    await shot(page, 'settings-preset-looks');
+  });
+
   test('with Dyslexia Friendly chosen, document.fonts reports OpenDyslexic loaded', async ({ page }) => {
     await openSettings(page);
     await page.getByRole('button', { name: /Dyslexia Friendly/ }).click();
