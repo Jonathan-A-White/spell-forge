@@ -1,5 +1,19 @@
 [
   {
+    "version": "0.2.48",
+    "date": "2026-12-04",
+    "story": "mw-g2cslw4.94",
+    "kind": "fixed",
+    "text": "On the times-tables playground, the little name of where you started (\"2 × 4\") is no longer hidden behind the dots, and the round handle at the bottom corner is no longer cut off at 12 × 12."
+  },
+  {
+    "version": "0.2.48",
+    "date": "2026-12-04",
+    "story": "mw-g2cslw4.58",
+    "kind": "new",
+    "text": "The Times tables screen has a Playground button, so a child can play with the dots picture without having to get an answer wrong first."
+  },
+  {
     "version": "0.2.47",
     "date": "2026-12-04",
     "story": "mw-g2cslw4.56",
