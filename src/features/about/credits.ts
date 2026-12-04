@@ -220,9 +220,10 @@ export const CREDITS: readonly Credit[] = [
     kind: 'font',
     name: 'OpenDyslexic',
     url: 'https://opendyslexic.org',
-    use: 'The font the dyslexia-friendly preset asks for, used only if it is installed on the device.',
+    packages: ['@fontsource/opendyslexic'],
+    use: 'The font the dyslexia-friendly preset is drawn in, and is set in once it is chosen. It reaches us through Fontsource.',
     licence: { name: 'SIL Open Font License 1.1', url: 'https://openfontlicense.org/open-font-license-official-text/' },
-    changes: 'None; Kestrel does not ship the font, it only names it.',
+    changes: 'None; used as published, the Latin letters in regular and bold.',
   },
   {
     kind: 'idea',

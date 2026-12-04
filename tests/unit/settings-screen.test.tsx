@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { Settings } from '../../src/worlds/grown-ups/Settings';
 import { DEFAULT_SETTINGS } from '../../src/accessibility/defaults';
+import { PRESETS, presetToSettings } from '../../src/accessibility/presets';
 
 const base = {
   profile: { name: 'Rowan', themeId: 'dragon-forge', gradeGoal: 90 },
@@ -63,5 +64,15 @@ describe('the settings home', () => {
     render(<Settings {...base} />);
     fireEvent.click(screen.getByRole('button', { name: /Dyslexia Friendly/ }));
     expect(base.onPresetApply).toHaveBeenCalledWith(expect.objectContaining({ name: 'Dyslexia Friendly' }));
+  });
+
+  it('draws each preset row in its own face, whichever preset is chosen (mw-79en7t.90)', () => {
+    const dyslexic = PRESETS.find((p) => p.name === 'Dyslexia Friendly')!;
+    render(<Settings {...base} settings={presetToSettings(dyslexic, DEFAULT_SETTINGS)} />);
+    for (const preset of PRESETS) {
+      const title = screen.getByText(preset.name, { selector: 'p' });
+      expect(title.parentElement!.style.fontFamily, preset.name).toBe(preset.settings.fontFamily);
+    }
+    expect(PRESETS.find((p) => p.name === 'Dyslexia Friendly')!.settings.fontFamily).toContain('OpenDyslexic');
   });
 });
