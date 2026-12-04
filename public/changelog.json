@@ -1,5 +1,12 @@
 [
   {
+    "version": "0.2.36",
+    "date": "2026-12-04",
+    "story": "mw-79en7t.92",
+    "kind": "fixed",
+    "text": "In Settings, each accessibility preset card now keeps its own look when you choose a different preset, so you can see what each will look like before you choose it."
+  },
+  {
     "version": "0.2.35",
     "date": "2026-12-04",
     "story": "mw-g2cslw4.24",
