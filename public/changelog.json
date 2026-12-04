@@ -1,5 +1,19 @@
 [
   {
+    "version": "0.2.35",
+    "date": "2026-12-04",
+    "story": "mw-g2cslw4.24",
+    "kind": "new",
+    "text": "Times-table practice now marks a right answer with a green tick and a wrong one with a red cross, so you can see it at a glance."
+  },
+  {
+    "version": "0.2.35",
+    "date": "2026-12-04",
+    "story": "mw-79en7t.91",
+    "kind": "fixed",
+    "text": "In Settings, the Light, Dark and Enhanced cards now each show their own color, whichever one is chosen."
+  },
+  {
     "version": "0.2.34",
     "date": "2026-12-04",
     "story": "mw-g2cslw4.21",
