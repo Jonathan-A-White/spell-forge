@@ -2,17 +2,9 @@
 // sf-maths-facts:<profileId>, read and written whole. It is written by load, change, save at each answer and held by nobody: the flow keeps its own copy of the keep and
 // saves it whole, and facts held that way would be wiped by a stale copy, so the flow holds none of these. `noteAnswers` is the one writer of a record (each answer goes
 // through `noteFact`); no screen changes a record by hand.
-import { noteFact, type FactAnswer, type FactKnown } from '../../learn/maths';
+import { TIMED_RULES, betterRun, noteFact, type FactAnswer, type FactKnown, type TimedRun } from '../../learn/maths';
 
-/** One round of Time me that ran to its end. */
-export interface TimedRun {
-  right: number;
-  of: number;
-  /** The sum of his answer times, in ms. */
-  ms: number;
-  /** When it ended (ms since the epoch). */
-  at: number;
-}
+export type { TimedRun };
 
 /** A table's rounds of Time me: the best by betterRun, and the last five, oldest first. */
 export interface TableTimes {
@@ -83,6 +75,13 @@ export function storageFactStore(profileId: string, storage: Storage = localStor
 // load, change, save is not atomic: two writers on one store at once would each load the same value. Each store's writes wait their turn.
 const turns = new WeakMap<FactStore, Promise<unknown>>();
 
+/** Runs one load, change, save of a store when its earlier ones are done. */
+function inTurn(store: FactStore, run: () => Promise<void>): Promise<void> {
+  const next = (turns.get(store) ?? Promise.resolve()).then(run, run);
+  turns.set(store, next.catch(() => undefined));
+  return next;
+}
+
 /**
  * Some answers at `now`, each put through `noteFact` in order, into the store: loads, changes, saves. An answer that writes nothing leaves its record as it was, and when
  * none of them wrote anything nothing is saved. Records the answers did not name, and the times, are carried through untouched.
@@ -101,7 +100,22 @@ export function noteAnswers(store: FactStore, answers: readonly FactAnswer[], no
     }
     if (changed) await store.save(kept);
   };
-  const next = (turns.get(store) ?? Promise.resolve()).then(run, run);
-  turns.set(store, next.catch(() => undefined));
-  return next;
+  return inTurn(store, run);
+}
+
+/**
+ * A round of Time me that ran to its end, into the table's times: it is kept as the last of the last five rounds (oldest first), and as the best when `betterRun`
+ * says it beats the best so far (an equal round does not: the earlier stands). Loads, changes, saves. The facts are carried through untouched, and a table never
+ * timed has no entry until now.
+ */
+export function noteRun(store: FactStore, table: number, run: TimedRun): Promise<void> {
+  return inTurn(store, async () => {
+    const kept = await store.load();
+    const key = String(table);
+    const before = kept.times[key];
+    const best = before?.best && betterRun(run, before.best) ? run : (before?.best ?? run);
+    const runs = [...(Array.isArray(before?.runs) ? before.runs : []), run].slice(-TIMED_RULES.keep);
+    kept.times[key] = { best, runs };
+    await store.save(kept);
+  });
 }

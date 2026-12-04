@@ -22,6 +22,7 @@ and the two share no code, so each can change on its own.
 - [The times tables' path (mw-g2cslw4.40)](#the-times-tables-path-mw-g2cslw440)
 - [A fact's record (mw-g2cslw4.65)](#a-facts-record-mw-g2cslw465)
 - [The facts are kept (mw-g2cslw4.66)](#the-facts-are-kept-mw-g2cslw466)
+- [The round of Time me (mw-g2cslw4.71)](#the-round-of-time-me-mw-g2cslw471)
 - [The set of 10 (mw-g2cslw4.67)](#the-set-of-10-mw-g2cslw467)
 - [A Math round aimed at one table (mw-g2cslw4.42)](#a-math-round-aimed-at-one-table-mw-g2cslw442)
 - [A Math round of a set, and the three settings (mw-g2cslw4.68)](#a-math-round-of-a-set-and-the-three-settings-mw-g2cslw468)
@@ -63,6 +64,7 @@ and the two share no code, so each can change on its own.
 - `times-table-path.ts`: the path of a times table to solid as pure code (see "The times tables' path" below): the bites, the ladder, the thresholds, the marks, the next step and the steps left to solid.
 - `times-facts.ts`: a fact's record and the fast rule as pure code (see "A fact's record" below): `factKey`, `ALL_FACTS`, `factsOfTable`, `FAST_RULES`, `fastTime`, `noteFact`, `factLevel`, `tableFast` and the counts.
 - `times-sets.ts`: the set of 10 as pure code (see "The set of 10" below): `SetPool`, `SET_POOLS`, `SET_RULES`, `poolOf`, `factItem` and `pickSet`.
+- `timed-round.ts`: the round of Time me and which round is the best as pure code (see "The round of Time me" below): `TIMED_RULES`, `startTimed`, `shown`, `answered`, `paused`, `roundState`, `currentAsk`, `resultOf` and `betterRun`.
 - `index.ts`: the barrel; import from `src/learn/maths`.
 
 ## The grade bands
@@ -226,9 +228,20 @@ An open table has three buttons on the list, **Learn**, **Drill** and **Fill**, 
 
 ## The facts are kept (mw-g2cslw4.66)
 
-`fact-store.ts` keeps what he has shown of each times fact in one value of its own, `sf-maths-facts:<profile id>` (`FactsKept`: `facts` by key, and `times` by table, which Time me fills later). A `FactStore` is `load` and `save`: `memoryFactStore` for a test and for a flow given none, `storageFactStore(profileId)` over localStorage (an empty Storage, a value that is not JSON, or one of the wrong shape reads as no facts and no times; a full Storage loses the record, never the session). `noteAnswers(store, answers, now)` is the one writer of a record: it loads, puts each answer through `noteFact`, saves, and saves nothing when no answer wrote anything; writes to one store wait their turn, so two at once both land. It never touches `sf-maths-keep:`.
+`fact-store.ts` keeps what he has shown of each times fact in one value of its own, `sf-maths-facts:<profile id>` (`FactsKept`: `facts` by key, and `times` by table, which `noteRun` fills). A `FactStore` is `load` and `save`: `memoryFactStore` for a test and for a flow given none, `storageFactStore(profileId)` over localStorage (an empty Storage, a value that is not JSON, or one of the wrong shape reads as no facts and no times; a full Storage loses the record, never the session). `noteAnswers(store, answers, now)` is the one writer of a record: it loads, puts each answer through `noteFact`, saves, and saves nothing when no answer wrote anything; writes to one store wait their turn, so two at once both land. `noteRun(store, table, run)` puts a finished round of Time me into the table's `times`: the best by `betterRun` (an equal round does not replace it) and the last five rounds, oldest first (`TIMED_RULES.keep`); it takes its turn in the same queue as `noteAnswers` and carries the facts through untouched. A table never timed has no entry. It never touches `sf-maths-keep:`.
 
 `createMathsFlow` takes `facts` and, at each graded answer (`noteTimesFact`, beside `markTableRow` in `answerDrill`), writes the fact `factOf` reads off the problem, whether or not the question carries a table: a first asking with no hint is `recalled` (a right or a miss), a hinted right or a right on the second asking is `helped` (a right writes nothing), and a problem that is not a times fact writes nothing. The flow holds no copy of the facts: it loads the keep once and saves that copy whole, so a fact held there would be wiped, and each write is `noteAnswers`' own load, change and save. `MathsWorld` gives the flow `storageFactStore` for the child.
+
+## The round of Time me (mw-g2cslw4.71)
+
+`timed-round.ts` is Part 2's timed round (design: `docs/times-tables-path.md`, Time me) as pure code: no screen, no storage and no timer, and the clock a parameter of every function that needs one. A `TimedRound` is a value; each function gives a new one.
+
+- `TIMED_RULES` (`awayAt` 3, `cap` 20000, `keep` 5) is the one place the round's numbers are written; `startTimed(table, seed, rules)` takes other rules and keeps them on the round.
+- `startTimed` asks the table's 13 facts once each, in an order the seed decides that is never the table's own order (up or down), each either way round (`swapped`; `factItem(fact, table, swapped)` draws the question). The same seed gives the same round.
+- Each answer reads the clock twice: `shown(round, now)` when its question is drawn and `answered(round, right, now)` when he checks. Its time is the difference, at most `cap` and never below nothing; no time runs between an answer and the next question being shown. Not sure is `right = false`. A miss is not asked again in the round.
+- `paused(round)` (the page was hidden) throws the open question's time away; the same question is asked again when it is next shown.
+- `roundState` is `asking`, `done` or `away`: the third miss (`awayAt`) puts the clock away, even on the last question, and every later call changes nothing. `resultOf(round, now)` is a `TimedRun` (`right`, `of`, `ms`, `at`) for a `done` round and null otherwise: a round put away has no result.
+- `betterRun(run, best)` is true when `run` is the better round: more right beats faster; among all-right rounds less time wins; below all right, and for equal times, `best` stands (the earlier). With no best, any round is better. `TimedRun` is defined here and re-exported by `fact-store.ts`.
 
 ## The set of 10 (mw-g2cslw4.67)
 
