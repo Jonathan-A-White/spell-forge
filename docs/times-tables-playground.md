@@ -353,7 +353,7 @@ Traps the build stories will meet, found while reading:
 - jsdom 28.1.0 has no `showModal` (`grep -rl showModal node_modules/jsdom/lib` finds no file). A test needs a small stand-in on `HTMLDialogElement.prototype` (set and clear `open`, fire `close`), kept in `tests/support/`.
 - The Shell's tap guard matches the attribute `role="dialog"`, not the element, so the `<dialog>` carries the attribute.
 - jsdom has no layout: the board's place on the screen is given to a test by a stubbed `getBoundingClientRect`, and every claim about fitting the window is Playwright's.
-- A new Playwright spec is not run by the phone project until it is in `PHONE_SPECS` and out of `NOT_PHONE_SPEC` (`playwright.config.ts`).
+- A new phone spec is a file in `tests/e2e/phone/`: the phone project runs that folder, and `playwright.config.ts` names no spec.
 - Playwright's mouse makes pointer events of the mouse kind. A real touch drag is sent through Chromium's own protocol (`Input.dispatchTouchEvent` on a CDP session, with `hasTouch` on), which is what proves `touch-action: none`.
 - `tests/unit/motion.test.ts` fails on a raw duration under `src/`; `tests/unit/scene-fallback.test.tsx` fails on a `requestAnimationFrame` outside the scene clock; `tests/unit/no-bare-interval.test.ts` on a `setInterval`.
 - Math's first question is random and a tall one scrolls inside the Shell's box (mw-g2cslw4.15): the spec measures the dialog, not the box under it.

@@ -930,7 +930,7 @@ Part 2 adds to the table:
 
 ## Build stories
 
-Thirteen stories, each sized for one Sonnet session at high effort. Stories 1 to 3 touch no file that mw-g2cslw4.20 to .26 name or have changed (the docs aside, which union-merge) and can start now. The rest wait on the stories whose files they share, as the Land Rush overlap guard would hold them anyway. A new Playwright spec has to be added to `PHONE_SPECS` in `playwright.config.ts`, a file .20 and .22 both had to change, so every story here but the last puts its shots in `tests/e2e/times-tables.spec.ts`, which is already there. Stories 4 and 9 are the heaviest: if one runs long, the part to hand back as a story of its own is the list's button and its scenario (Story 4) or the help card in the middle of a round (Story 9). Every story that shows a child new words adds its file to the `SHOWN` list of `tests/unit/american-math.test.tsx`, and every story updates the section of `docs/maths-graph.md` it makes untrue.
+Thirteen stories, each sized for one Sonnet session at high effort. Stories 1 to 3 touch no file that mw-g2cslw4.20 to .26 name or have changed (the docs aside, which union-merge) and can start now. The rest wait on the stories whose files they share, as the Land Rush overlap guard would hold them anyway. A new phone spec used to have to be added to a hand list in `playwright.config.ts`, a file .20 and .22 both had to change, so every story here but the last puts its shots in `tests/e2e/times-tables.spec.ts`, which is already there (since mw-g2cslw4.34 a phone spec joins by being a file in `tests/e2e/phone/`, and that spec is `tests/e2e/phone/times-tables.spec.ts`). Stories 4 and 9 are the heaviest: if one runs long, the part to hand back as a story of its own is the list's button and its scenario (Story 4) or the help card in the middle of a round (Story 9). Every story that shows a child new words adds its file to the `SHOWN` list of `tests/unit/american-math.test.tsx`, and every story updates the section of `docs/maths-graph.md` it makes untrue.
 
 | # | Story | Needs | Size |
 |---|---|---|---|
@@ -1052,7 +1052,7 @@ One Playwright spec that walks a table from new to solid on the built app at 390
 
 - Files: `tests/e2e/times-tables-path.spec.ts`, `playwright.config.ts`, `docs/testing.md`, `docs/maths-graph.md`
 - AC 1: `npm run test:phone -- times-tables-path` passes and saves at least eight shots, one for each step named above.
-- AC 2: `npx vitest run tests/unit/e2e-setup.test.ts tests/unit/claude-md.test.ts` passes. (AC 1 finds no test to run unless the spec is in `PHONE_SPECS` and out of `NOT_PHONE_SPEC` in `playwright.config.ts`.)
+- AC 2: `npx vitest run tests/unit/e2e-setup.test.ts tests/unit/claude-md.test.ts` passes. (AC 1 finds no test to run unless the spec is a file in `tests/e2e/phone/`.)
 - Size: S. Order: after Story 10.
 
 ### Story 12: Later: twins, from the facts he knows
@@ -1226,7 +1226,7 @@ One Playwright spec on the built app at 390 × 844, a shot at each step: Math wi
 
 - Files: `tests/e2e/times-tables-fast.spec.ts`, `playwright.config.ts`, `docs/testing.md`, `docs/maths-graph.md`
 - AC 1: `npm run test:phone -- times-tables-fast` passes and saves at least ten shots, one for each step named above, and the second round's end holds the words "faster than your best".
-- AC 2: `npx vitest run tests/unit/e2e-setup.test.ts tests/unit/claude-md.test.ts` passes. (AC 1 finds no test to run unless the spec is in `PHONE_SPECS` and out of `NOT_PHONE_SPEC` in `playwright.config.ts`; if mw-g2cslw4.34 has landed, the spec joins by its name and that file is not touched.)
+- AC 2: `npx vitest run tests/unit/e2e-setup.test.ts tests/unit/claude-md.test.ts` passes. (AC 1 finds no test to run unless the spec is a file in `tests/e2e/phone/`; `playwright.config.ts` is not touched.)
 - Size: S. Order: after Stories 18, 22 and 23.
 
 ### Story 27: Later: his own pace, read from ×1
