@@ -19,7 +19,8 @@ import { MATHS_NODES, PROBLEM_KIND_NODES, mathsNode, wrongAnswerFor } from '../.
 import { MathsWorld } from '../../src/worlds/maths/MathsWorld';
 import { Homework } from '../../src/worlds/maths/homework';
 import { canDo, type MathsFormId } from '../../src/worlds/maths/drill-forms';
-import { createMathsFlow, memoryKeep, type MathsFlow } from '../../src/worlds/maths/maths-flow';
+import { createMathsFlow, memoryKeep, type MathsFlow, type MathsQuestion } from '../../src/worlds/maths/maths-flow';
+import { installDialog } from '../../tests/support/dialog';
 import { leaveTheDoor } from '../../tests/support/leave-the-door';
 
 const feature = await loadFeature('features/maths-world.feature');
@@ -43,7 +44,10 @@ const freshPhone = async (): Promise<void> => {
   vi.useFakeTimers({ toFake: ['Date'], now: NOW });
 };
 
+let restoreDialog: (() => void) | undefined;
+
 afterAll(() => {
+  restoreDialog?.();
   cleanup();
   vi.useRealTimers();
   setLicenceStatus(undefined);
@@ -121,6 +125,22 @@ const nextTapped = async (): Promise<void> => {
   await act(async () => void fireEvent.click(await screen.findByRole('button', { name: 'Next' })));
   await waitFor(() => expect(screen.queryByRole('button', { name: 'Next' })).toBeNull());
 };
+
+/** A flow that asks one times fact again and again and says right to its product only (the way times-tables.steps.ts asks one). */
+function askingTimesFact(problem: string, answer: string): MathsFlow {
+  const question: MathsQuestion = {
+    key: `fake:${problem}`,
+    stage: 'frontier',
+    nodeId: 'times-tables',
+    nodeName: 'Times tables',
+    form: 'type',
+    item: { problem, answer, hint: 'Skip count by either number.', table: 4 },
+  };
+  return {
+    question: async () => question,
+    answer: async (given) => ({ right: given.trim() === answer, counted: given.trim() === answer, nodeId: 'times-tables', stage: 'frontier', solid: false, placementOver: false }),
+  };
+}
 
 describeFeature(feature, ({ Scenario, BeforeEachScenario }) => {
   BeforeEachScenario(freshPhone);
@@ -279,6 +299,44 @@ describeFeature(feature, ({ Scenario, BeforeEachScenario }) => {
       const q = (await flow.question())!;
       expect(met).not.toContain(q.item.problem);
       await answerOnScreen(q.item.answer);
+    });
+  });
+
+  Scenario('AC2 (mw-g2cslw4.55): A child who answers 2 × 4 wrongly taps Visualize it, sees 2 rows of 4, and comes back to his question', ({ Given, When, And, Then }) => {
+    Given('a Maths world asking {string}', async (_ctx, problem: string) => {
+      restoreDialog ??= installDialog(); // jsdom has no modal <dialog>
+      const [, a, b] = /^(\d+) × (\d+) = \?$/.exec(problem)!;
+      flow = askingTimesFact(problem, String(Number(a) * Number(b)));
+      await act(async () => void render(createElement(MathsWorld, { flow, forms: ['type'] })));
+      await screen.findByText(problem);
+    });
+    When('the child answers it with {string}', async (_ctx, given: string) => {
+      fireEvent.change(await screen.findByLabelText('Your answer'), { target: { value: given } });
+      await act(async () => void fireEvent.click(screen.getByRole('button', { name: 'Check' })));
+      await screen.findByRole('status');
+    });
+    And('the child taps {string}', async (_ctx, name: string) => {
+      await act(async () => void fireEvent.click(await screen.findByRole('button', { name })));
+    });
+    Then('the picture is named {string}', async (_ctx, label: string) => {
+      expect(await screen.findByRole('img', { name: label })).toBeInTheDocument();
+    });
+    And('the fact reads {string}', (_ctx, fact: string) => {
+      expect(screen.getByTestId('playground-fact')).toHaveTextContent(fact);
+    });
+    When('the child closes the picture with {string}', async (_ctx, name: string) => {
+      await act(async () => void fireEvent.click(await screen.findByRole('button', { name })));
+    });
+    Then('the picture is gone and Maths still says {string}', async (_ctx, line: string) => {
+      expect(screen.queryByRole('dialog')).toBeNull();
+      expect(screen.getByRole('status')).toHaveTextContent(line);
+    });
+    When('the child goes on to the next question with {string}', async (_ctx, name: string) => {
+      await act(async () => void fireEvent.click(await screen.findByRole('button', { name })));
+    });
+    Then('{string} is asked again', async (_ctx, problem: string) => {
+      expect(await screen.findByText(problem)).toBeInTheDocument();
+      expect(screen.getByLabelText('Your answer')).toHaveValue('');
     });
   });
 });
