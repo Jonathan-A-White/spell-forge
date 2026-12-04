@@ -1,7 +1,7 @@
 // tests/unit/times-tables-place.test.tsx: the held place of the Times tables screen (it is taken once, and only a whole table opens Learn), what a table that
 // is not open waits for, and a screen opened at a held place (a tutor's "go" to one table) shows Learn on it, not the list.
 import { beforeEach, describe, expect, it } from 'vitest';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { createElement } from 'react';
 import type { Levels } from 'learn-kit/table';
 import { LIST_PLACE, clearPlace, holdPlace, peekPlace, takePlace, tidyPlace } from '../../src/worlds/maths/times-tables-place';
@@ -9,6 +9,7 @@ import { TimesTables } from '../../src/worlds/maths/TimesTables';
 import { howSolid, needLine, opensWhen, timesTablesRule } from '../../src/worlds/maths/times-tables-list';
 import { memoryKeep } from '../../src/worlds/maths/maths-store';
 import { rightsToSolid } from '../../src/learn/maths';
+import { currentScreen } from '../../src/shell/report-screen';
 
 beforeEach(() => {
   cleanup();
@@ -89,6 +90,23 @@ describe('TimesTables at a held place', () => {
   it('opens the list when nothing is held', async () => {
     render(createElement(TimesTables, { keep: memoryKeep() }));
     expect(await screen.findByRole('list', { name: 'Times tables' })).toBeInTheDocument();
+  });
+});
+
+describe('what the tutor is told of the screen', () => {
+  const click = async (element: HTMLElement): Promise<void> => {
+    await act(async () => void fireEvent.click(element));
+  };
+
+  it('says Filling on Fill, and Drilling once Fill opens the Drill of the missed rows', async () => {
+    render(createElement(TimesTables, { keep: memoryKeep({ placement: null, tries: {}, tables: [4] }) }));
+    await click(await screen.findByRole('button', { name: 'Fill the ×4 table' }));
+    expect(currentScreen()?.facts).toEqual(['Filling the 4 times table']);
+    // Show me fills every row for him: all are missed, so the round is done and the missed rows are drilled
+    await click(screen.getByRole('button', { name: 'Show me' }));
+    await click(await screen.findByRole('button', { name: /^Drill the ones I missed/ }));
+    expect(screen.getByTestId('fill-missed-drill')).toBeInTheDocument();
+    expect(currentScreen()?.facts).toEqual(['Drilling the 4 times table']);
   });
 });
 

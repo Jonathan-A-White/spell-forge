@@ -56,7 +56,12 @@ export function TimesTables({ profileId, keep: givenKeep, speak, onBack }: Times
   });
   // Practice can take a solid table back to learning (a miss is a try), so the list reads the keep again when it comes back.
   const [reads, setReads] = useState(0);
-  const open = (mode: Exclude<TimesTablesMode, 'list'>) => (table: number) => setAt({ mode, table });
+  // Fill opens the Drill of its missed rows inside itself, and tells this screen so the tutor is told Drilling, not Filling.
+  const [missedDrill, setMissedDrill] = useState(false);
+  const open = (mode: Exclude<TimesTablesMode, 'list'>) => (table: number) => {
+    setMissedDrill(false);
+    setAt({ mode, table });
+  };
 
   useEffect(() => {
     let alive = true;
@@ -78,9 +83,11 @@ export function TimesTables({ profileId, keep: givenKeep, speak, onBack }: Times
 
   // what the tutor is told never holds a product
   const doing = { learn: 'Studying', drill: 'Drilling', fill: 'Filling' } as const;
-  useReportScreen(TIMES_TABLES_SCREEN_NAME, at === null ? ['Choosing a times table'] : [`${doing[at.mode]} the ${at.table} times table`]);
+  const mode = at?.mode === 'fill' && missedDrill ? 'drill' : at?.mode;
+  useReportScreen(TIMES_TABLES_SCREEN_NAME, at === null || mode === undefined ? ['Choosing a times table'] : [`${doing[mode]} the ${at.table} times table`]);
 
   const leave = () => {
+    setMissedDrill(false);
     setAt(null);
     setReads((n) => n + 1);
   };
@@ -119,7 +126,7 @@ export function TimesTables({ profileId, keep: givenKeep, speak, onBack }: Times
         )}
         {levels !== null && at?.mode === 'learn' && <Learn table={at.table} speak={speak} />}
         {levels !== null && at?.mode === 'drill' && <TableDrill table={at.table} keep={keep} ringed={at.ring} onDone={leave} />}
-        {levels !== null && at?.mode === 'fill' && <TableFill table={at.table} keep={keep} onDone={leave} />}
+        {levels !== null && at?.mode === 'fill' && <TableFill table={at.table} keep={keep} onDone={leave} onDrilling={setMissedDrill} />}
       </div>
     </div>
   );
