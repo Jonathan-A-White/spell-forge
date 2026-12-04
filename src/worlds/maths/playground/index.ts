@@ -1,8 +1,10 @@
 // src/worlds/maths/playground — The times-table playground (docs/times-tables-playground.md): the array board's rules (array-board.ts), its words
-// (playground-words.ts) and its picture and drag (ArrayBoard.tsx). Nothing in the app shows it yet.
+// (playground-words.ts), its picture and drag (ArrayBoard.tsx) and the dialog that holds them (Playground.tsx). Nothing in the app opens it yet.
 
 export { ArrayBoard } from './ArrayBoard.tsx';
 export type { ArrayBoardProps } from './ArrayBoard.tsx';
+export { Playground } from './Playground.tsx';
+export type { PlaygroundProps } from './Playground.tsx';
 export {
   GIVE_PX,
   LAYOUT,

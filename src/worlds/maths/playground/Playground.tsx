@@ -1,0 +1,237 @@
+// src/worlds/maths/playground/Playground.tsx — The times-table playground (docs/times-tables-playground.md, "The playground"): a modal <dialog> holding
+// the fact, the words, the array board, the steppers, Turn it, Hear it and Done. The host mounts it to open it and unmounts it when onClose is called.
+// It writes nothing, asks no network and reports no screen: it is a picture he moves, not a place the tutor is told about.
+// The arrival on opening is CSS alone: transition delays by row, in a <style> that is there only while the arrival lasts; under less motion
+// (the phone's setting or the app's own) the screen starts at rest and carries no delay at all.
+
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
+import { sayWord } from '../../../audio/speech.ts';
+import { DURATION, reducedMotion } from '../../../look/motion.ts';
+import { say } from '../times-tables-list.ts';
+import { ArrayBoard } from './ArrayBoard.tsx';
+import { MAX_SIDE, boardPitch, productOf, sameFact, turn, type Fact } from './array-board.ts';
+import { factName, factSentence, pictureWords } from './playground-words.ts';
+
+export interface PlaygroundProps {
+  /** The fact the picture opens on (a × b is a rows of b). It is the outline the board keeps once he makes another. */
+  fact: Fact;
+  /** Called once when he asks to leave (Done, Go back, Escape or the phone's Back); the host takes the playground away. */
+  onClose: () => void;
+  /** Says a line. The one speech engine's when absent, as TimesTables takes it. */
+  speak?: (text: string) => Promise<void>;
+  /** The words on the primary button at the foot. */
+  doneLabel?: string;
+}
+
+type Arrival = 'before' | 'arriving' | 'done';
+
+const TAP: CSSProperties = { minHeight: 'var(--sf-tap-target-size)', minWidth: 'var(--sf-tap-target-size)' };
+const QUIET = 'px-4 rounded-xl border border-sf-border bg-sf-surface text-sf-text font-medium disabled:opacity-40';
+const SIDES = Array.from({ length: MAX_SIDE }, (_, i) => i + 1);
+
+/** The gap between one row's arrival and the next, so that 12 rows and then the product are in no longer than `second`. */
+const ARRIVAL_STEP = Math.floor((DURATION.second - DURATION.quick) / (MAX_SIDE + 1));
+
+/** True when the phone asks for less motion or the app's own switch (--sf-reduced-motion) is on. */
+function lessMotion(): boolean {
+  if (reducedMotion()) return true;
+  const root = document.documentElement;
+  const own = root.style.getPropertyValue('--sf-reduced-motion') || getComputedStyle(root).getPropertyValue('--sf-reduced-motion');
+  return own.trim() === 'reduce';
+}
+
+/** The arrival's whole CSS: the screen rises, then each row of dots, its band and its count arrive one after the other, then the product. */
+function arrivalCss(): string {
+  const rows = SIDES.map((n) => {
+    const where = ['[data-row="N"]', '[data-band="N"]', '[data-gutter="N"]'].map((part) => `dialog[data-arrival="arriving"] ${part.replace('N', String(n))}`);
+    return `${where.join(', ')} { transition-delay: ${n * ARRIVAL_STEP}ms; }`;
+  });
+  const fade = `[data-arrival] [data-gutter], [data-arrival] [data-product] { transition-property: opacity; transition-duration: ${DURATION.quick}ms; }`;
+  const product = `dialog[data-arrival="arriving"] [data-product] { transition-delay: ${(MAX_SIDE + 1) * ARRIVAL_STEP}ms; }`;
+  const rise = `dialog[data-arrival] { transition-property: opacity, transform; transition-duration: ${DURATION.base}ms; }`;
+  const unseen = 'dialog[data-arrival="before"] { opacity: 0; transform: translateY(1.5rem); }';
+  const hidden =
+    '[data-arrival="before"] [data-peg][data-lit="true"], [data-arrival="before"] [data-band][data-on="true"], [data-arrival="before"] [data-gutter][data-on="true"], [data-arrival="before"] [data-product] { opacity: 0 !important; }';
+  return [rise, fade, unseen, hidden, ...rows, product].join('\n');
+}
+
+export function Playground({ fact: given, onClose, speak, doneLabel = 'Done' }: PlaygroundProps) {
+  const [fact, setFact] = useState<Fact>(given);
+  const [resting, setResting] = useState<Fact>(given);
+  const [turned, setTurned] = useState(false);
+  const [pitch, setPitch] = useState(() => boardPitch(window.innerWidth, window.innerHeight));
+  const [arrival, setArrival] = useState<Arrival>(() => (lessMotion() ? 'done' : 'before'));
+  const dialog = useRef<HTMLDialogElement>(null);
+  const asked = useRef(false);
+  const leaving = useRef(false);
+
+  // the modal opens with the page underneath inert, and is shut again before it is taken out, so the focus goes back to what opened it
+  useLayoutEffect(() => {
+    const el = dialog.current;
+    if (!el) return undefined;
+    asked.current = false;
+    leaving.current = false;
+    if (!el.open) {
+      if (typeof el.showModal === 'function') el.showModal();
+      else el.setAttribute('open', '');
+    }
+    return () => {
+      leaving.current = true;
+      if (el.open) el.close();
+    };
+  }, []);
+
+  // the rows arrive: the screen is drawn unseen, read once so the browser has that style, then let through, each row after the one above, and at
+  // rest after a second at most
+  useEffect(() => {
+    if (arrival === 'done') return undefined;
+    const timer = setTimeout(
+      () => {
+        void dialog.current?.offsetWidth;
+        setArrival(arrival === 'before' ? 'arriving' : 'done');
+      },
+      arrival === 'before' ? 0 : DURATION.second,
+    );
+    return () => clearTimeout(timer);
+  }, [arrival]);
+
+  useEffect(() => {
+    const onResize = () => setPitch(boardPitch(window.innerWidth, window.innerHeight));
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, []);
+
+  const close = () => {
+    if (asked.current || leaving.current) return;
+    asked.current = true;
+    onClose();
+  };
+
+  const sayIt = speak ?? ((text: string) => sayWord(text, 'en'));
+  const hear = () => {
+    void Promise.resolve(sayIt(say(factName(fact), String(productOf(fact))))).catch(() => undefined);
+  };
+
+  /** The picture is another fact by a stepper: it is at rest at once. */
+  const set = (next: Fact) => {
+    setFact(next);
+    setResting(next);
+    setTurned(false);
+  };
+  const stepRows = (by: number) => set({ ...fact, rows: fact.rows + by });
+  const stepCols = (by: number) => set({ ...fact, cols: fact.cols + by });
+
+  const words = pictureWords(fact, { turned });
+  const restingWords = pictureWords(resting, { turned: turned && sameFact(resting, fact) });
+
+  return (
+    <dialog
+      ref={dialog}
+      role="dialog"
+      aria-label={`Playground: ${factName(given)}`}
+      data-playground
+      data-arrival={arrival}
+      className="fixed inset-0 m-0 h-full max-h-none w-full max-w-none overflow-y-auto border-0 bg-sf-bg p-0 text-sf-text"
+      onCancel={(event) => {
+        event.preventDefault();
+        close();
+      }}
+      onClose={close}
+      onPointerDownCapture={() => setArrival('done')}
+    >
+      {arrival !== 'done' && <style>{arrivalCss()}</style>}
+      <div
+        className="mx-auto flex min-h-full max-w-lg flex-col gap-3 px-4"
+        style={{ paddingTop: 'max(env(safe-area-inset-top), 1rem)', paddingBottom: 'max(env(safe-area-inset-bottom), 48px)' }}
+      >
+        <div className="flex items-center gap-2">
+          <button onClick={close} style={TAP} className="-ml-3 rounded-lg px-3 text-sf-muted hover:text-sf-secondary" aria-label="Go back">
+            &larr;
+          </button>
+          <h1 className="flex-1 text-xl font-bold text-sf-heading">Playground</h1>
+          <button onClick={hear} style={TAP} className="rounded-lg px-3 text-sf-secondary" aria-label="Hear it">
+            &#9834;
+          </button>
+        </div>
+
+        <button onClick={hear} data-testid="playground-fact" className="text-center text-5xl font-bold" style={{ background: 'none', border: 0 }}>
+          <span style={{ color: 'var(--sf-color-secondary)' }}>{fact.rows}</span>
+          {' × '}
+          <span style={{ color: 'var(--sf-color-primary)' }}>{fact.cols}</span>
+          {' = '}
+          <span data-product style={{ color: 'var(--sf-color-text-heading)' }}>
+            {productOf(fact)}
+          </span>
+        </button>
+        <p data-testid="playground-words" className="text-center text-lg text-sf-text">
+          {words}
+        </p>
+        <p role="status" className="sr-only">
+          {factSentence(resting)}. {restingWords}
+        </p>
+
+        <div className="flex justify-center" onPointerUp={() => setResting(fact)} onPointerCancel={() => setResting(fact)}>
+          <ArrayBoard
+            fact={fact}
+            start={given}
+            pitch={pitch}
+            onChange={(next) => {
+              setFact(next);
+              setTurned(false);
+            }}
+          />
+        </div>
+
+        <div className="flex flex-wrap justify-center gap-x-6 gap-y-2">
+          <Stepper name="Rows" value={fact.rows} more="One more row" fewer="One row fewer" onMore={() => stepRows(1)} onFewer={() => stepRows(-1)} />
+          <Stepper name="In a row" value={fact.cols} more="One more in each row" fewer="One fewer in each row" onMore={() => stepCols(1)} onFewer={() => stepCols(-1)} />
+        </div>
+
+        <div className="flex flex-wrap justify-center gap-2">
+          <button
+            style={TAP}
+            className={QUIET}
+            onClick={() => {
+              setFact(turn(fact));
+              setResting(turn(fact));
+              setTurned(true);
+            }}
+          >
+            Turn it
+          </button>
+        </div>
+
+        <button onClick={close} style={{ minHeight: 'max(52px, var(--sf-tap-target-size))' }} className="mt-auto rounded-xl bg-sf-primary px-4 font-bold text-sf-primary-text">
+          {doneLabel}
+        </button>
+      </div>
+    </dialog>
+  );
+}
+
+interface StepperProps {
+  name: string;
+  value: number;
+  more: string;
+  fewer: string;
+  onMore: () => void;
+  onFewer: () => void;
+}
+
+/** One number with a minus and a plus: everything a drag does, for a child who cannot drag. Stops at 0 and at 12. */
+function Stepper({ name, value, more, fewer, onMore, onFewer }: StepperProps) {
+  return (
+    <div role="group" aria-label={name} className="flex items-center gap-2">
+      <span className="text-sm text-sf-muted">{name}</span>
+      <button style={TAP} className={QUIET} aria-label={fewer} disabled={value <= 0} onClick={onFewer}>
+        &minus;
+      </button>
+      <span data-testid="stepper-value" className="min-w-[2ch] text-center text-lg font-bold text-sf-heading">
+        {value}
+      </span>
+      <button style={TAP} className={QUIET} aria-label={more} disabled={value >= MAX_SIDE} onClick={onMore}>
+        +
+      </button>
+    </div>
+  );
+}

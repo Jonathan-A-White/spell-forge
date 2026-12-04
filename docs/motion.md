@@ -12,6 +12,7 @@ The rules for anything that moves in SpellForge (Kestrel look, story A, mw-79en7
 - [Pause when hidden](#pause-when-hidden)
 - [The door's scene (story B, mw-79en7t.77)](#the-doors-scene-story-b-mw-79en7t77)
 - [The children's worlds (story D, mw-79en7t.79)](#the-childrens-worlds-story-d-mw-79en7t79)
+- [The times-table playground (mw-g2cslw4.54)](#the-times-table-playground-mw-g2cslw454)
 - [Native feel (topic 08)](#native-feel-topic-08)
 
 <!-- /toc -->
@@ -85,6 +86,23 @@ turn) rises over `base`, `ease-sf-out`: a short rise and a fade, the one motion 
 (`[data-sf-age='young'|'teen']`): the bubbles' corners and size, and voice-kit's hold bar (`--bk-composer-bar-height`, `-radius`).
 `tests/e2e/look.spec.ts` part 2 takes the eight shots (the four worlds at 7 and 13), reads these computed styles, checks every element's
 rect against the 390 px window, and runs once with reduced motion to find no transition or animation longer than `reduced` (1 ms).
+
+## The times-table playground (mw-g2cslw4.54)
+
+The playground (`src/worlds/maths/playground/`, docs/times-tables-playground.md) is a modal `<dialog>` with a board of 144 pegs drawn once.
+What moves, all by transition and all on named durations; no loop, no `requestAnimationFrame`:
+
+- Opening, which answers his tap: the dialog rises (`base`, opacity and a short slide), then each row of dots, its band and its count in the
+  gutter arrive one after the other (`quick` each, a delay of `floor((second - quick) / 13)` ms for each row), then the product in the fact.
+  13 steps in all, so 12 rows and the product are in no longer than `second`. The delays are in a `<style>` inside the dialog that is there only
+  while the arrival lasts (`Playground.tsx`, `data-arrival`: before, arriving, done); after `second`, or at his first touch, it is taken out, so
+  a drag never waits on a delay.
+- Each snap of the board: dots and bands change fill and opacity (`quick`), the grip moves (`instant`); nothing is made or removed.
+- Turn it and the steppers: the picture changes the same way, at once.
+
+Less motion: under the phone's setting or the app's own `--sf-reduced-motion`, the playground starts at rest (`done`), makes no `<style>`
+and sets no transition delay on any element, because `index.css` shortens a duration but never a delay.
+`tests/unit/playground.test.tsx` holds it.
 
 ## Native feel (topic 08)
 
