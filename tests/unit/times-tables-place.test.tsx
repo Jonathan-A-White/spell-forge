@@ -577,28 +577,37 @@ describe('"Time me" on the list (mw-g2cslw4.72)', () => {
   it('is a quiet button on a solid table and on no table that is learning or locked', async () => {
     render(createElement(TimesTables, { keep: keepOf(), facts: memoryFactStore() }));
     await screen.findByTestId('table-1');
-    expect(within(screen.getByTestId('table-1')).getByRole('button', { name: 'Time me' })).toBeInTheDocument();
-    expect(within(screen.getByTestId('table-2')).queryByRole('button', { name: 'Time me' })).toBeNull();
-    expect(within(screen.getByTestId('table-4')).queryByRole('button', { name: 'Time me' })).toBeNull();
-    expect(screen.getAllByRole('button', { name: 'Time me' })).toHaveLength(1);
+    expect(within(screen.getByTestId('table-1')).getByRole('button', { name: /^Time me/ })).toBeInTheDocument();
+    expect(within(screen.getByTestId('table-2')).queryByRole('button', { name: /^Time me/ })).toBeNull();
+    expect(within(screen.getByTestId('table-4')).queryByRole('button', { name: /^Time me/ })).toBeNull();
+    expect(screen.getAllByRole('button', { name: /^Time me/ })).toHaveLength(1);
+  });
+
+  it('names its table in its accessible name, so a screen reader hears one button from the next (mw-g2cslw4.102)', async () => {
+    render(createElement(TimesTables, { keep: keepOf({ tableTries: { '1': solidTries(), '3': solidTries(), '2': [true] } }), facts: memoryFactStore() }));
+    await screen.findByTestId('table-1');
+    expect(within(screen.getByTestId('table-1')).getByRole('button', { name: 'Time me on the ×1 table' })).toHaveTextContent('Time me');
+    expect(within(screen.getByTestId('table-3')).getByRole('button', { name: 'Time me on the ×3 table' })).toHaveTextContent('Time me');
+    const names = screen.getAllByRole('button', { name: /^Time me/ }).map((b) => b.getAttribute('aria-label'));
+    expect(new Set(names).size).toBe(names.length);
   });
 
   it('is not drawn on a solid table with a row marked look again', async () => {
     render(createElement(TimesTables, { keep: keepOf({ tablePath: { '1': { rows: { '3': 'missed', '4': 'known' } } } }), facts: memoryFactStore() }));
     await screen.findByTestId('table-1');
-    expect(screen.queryByRole('button', { name: 'Time me' })).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Time me/ })).toBeNull();
   });
 
   it('is drawn again when the rows marked look again are mended', async () => {
     render(createElement(TimesTables, { keep: keepOf({ tablePath: { '1': { rows: { '3': 'nearly', '4': 'known' } } } }), facts: memoryFactStore() }));
     await screen.findByTestId('table-1');
-    expect(screen.getByRole('button', { name: 'Time me' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^Time me/ })).toBeInTheDocument();
   });
 
   it('is not drawn at all with Time me switched off, and then no best is shown either', async () => {
     render(createElement(TimesTables, { keep: keepOf({ timing: false }), facts: memoryFactStore(withBest()) }));
     await screen.findByTestId('table-1');
-    expect(screen.queryByRole('button', { name: 'Time me' })).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Time me/ })).toBeNull();
     expect(screen.getByTestId('table-1')).not.toHaveTextContent('best');
   });
 
@@ -620,7 +629,7 @@ describe('"Time me" on the list (mw-g2cslw4.72)', () => {
 
   it('a tap opens the ready card of that table, and tells the tutor, without a product', async () => {
     render(createElement(TimesTables, { keep: keepOf(), facts: memoryFactStore(withBest()) }));
-    const button = await screen.findByRole('button', { name: 'Time me' });
+    const button = await screen.findByRole('button', { name: /^Time me/ });
     await act(async () => void fireEvent.click(button));
     expect(await screen.findByText('13 questions. Right first, then fast.')).toBeInTheDocument();
     expect(screen.getByText('Your best: 13 of 13 in 41 seconds.')).toBeInTheDocument();
@@ -650,7 +659,7 @@ describe('"Time me" on the list (mw-g2cslw4.72)', () => {
 
   it('Done on the ready card leaves for the list', async () => {
     render(createElement(TimesTables, { keep: keepOf(), facts: memoryFactStore() }));
-    const button = await screen.findByRole('button', { name: 'Time me' });
+    const button = await screen.findByRole('button', { name: /^Time me/ });
     await act(async () => void fireEvent.click(button));
     const back = await screen.findByRole('button', { name: 'Go back' });
     await act(async () => void fireEvent.click(back));

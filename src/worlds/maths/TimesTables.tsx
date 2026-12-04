@@ -325,7 +325,7 @@ function TableList({ levels, tries, paths, extent, onExtent, onLearn, onDrill, o
                   </span>
                   {/* Time me: a quiet button on a table that is solid with no row to mend, while a grown-up has it on */}
                   {timeMeOffered(solid, paths[String(table)] ?? {}, timing) && (
-                    <button type="button" onClick={() => onTime(table)} style={TAP} className={`${BUTTON} self-start border border-sf-border bg-sf-surface text-sf-text`}>
+                    <button type="button" onClick={() => onTime(table)} aria-label={`${TIME_ME_LABEL} on the ×${table} table`} style={TAP} className={`${BUTTON} self-start border border-sf-border bg-sf-surface text-sf-text`}>
                       {TIME_ME_LABEL}
                     </button>
                   )}
