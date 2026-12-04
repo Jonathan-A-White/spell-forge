@@ -10,7 +10,7 @@ import { TableDrill } from '../../src/worlds/maths/times-table-drill';
 import { drillItem } from '../../src/worlds/maths/times-tables-list';
 import { TableFill } from '../../src/worlds/maths/times-table-fill';
 import { recordTableMiss } from '../../src/worlds/maths/maths-flow';
-import { MARK_ROW } from '../../src/worlds/maths/table-marks';
+import { MARK_ROW } from '../../src/worlds/maths/table-mark-looks';
 import { memoryKeep, type MathsKept } from '../../src/worlds/maths/maths-store';
 
 const kept = (extra: Partial<MathsKept> = {}): MathsKept => ({ placement: null, tries: {}, tables: [4], ...extra });

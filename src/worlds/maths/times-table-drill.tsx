@@ -9,7 +9,8 @@ import { checkAnswer, timesTable } from '../../learn/maths';
 import { DoForm } from './ask-forms';
 import { recordTableMiss } from './maths-flow';
 import type { MathsKeep } from './maths-store';
-import { MARK_MOTION, MARK_ROW, MarkIcon, markAttr, type Mark } from './table-marks';
+import { MARK_MOTION, MARK_ROW, markAttr, type Mark } from './table-mark-looks';
+import { MarkIcon } from './table-marks';
 import { drillItem } from './times-tables-list';
 
 export interface TableDrillProps {

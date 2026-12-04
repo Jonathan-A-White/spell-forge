@@ -14,7 +14,8 @@ import { cellName, fillOf, fillScore, placeTile, showTheRest, slipWritten, start
 import { timesTable } from '../../learn/maths';
 import { recordTableMiss } from './maths-flow';
 import type { MathsKeep } from './maths-store';
-import { MARK_MOTION, MARK_ROW, MARK_TILE_WRONG, MarkIcon, markAttr } from './table-marks';
+import { MARK_MOTION, MARK_ROW, MARK_TILE_WRONG, markAttr } from './table-mark-looks';
+import { MarkIcon } from './table-marks';
 
 export interface TableFillProps {
   table: number;
