@@ -1,5 +1,5 @@
 // mw-kuy7rx.2: the device-level parent PIN store. Salted PBKDF2 in localStorage; never the digits.
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   PARENT_PIN_STORAGE_KEY,
   checkParentPin,
@@ -11,6 +11,23 @@ import {
 } from '../../src/features/tutor/parent-pin';
 
 beforeEach(() => localStorage.clear());
+
+/** Run `fn` with every 16-byte random salt fixed to the hex "48274827...": the worst chance, a salt that spells the PIN. */
+async function withSaltSpellingThePin<T>(fn: () => Promise<T>): Promise<T> {
+  const real = crypto.getRandomValues.bind(crypto);
+  const spy = vi.spyOn(crypto, 'getRandomValues').mockImplementation(((array: Uint8Array) => {
+    if (array instanceof Uint8Array && array.length === 16) {
+      array.forEach((_, i) => (array[i] = i % 2 === 0 ? 0x48 : 0x27));
+      return array;
+    }
+    return real(array);
+  }) as typeof crypto.getRandomValues);
+  try {
+    return await fn();
+  } finally {
+    spy.mockRestore();
+  }
+}
 
 describe('parent PIN store', () => {
   it('has no PIN until one is set', async () => {
@@ -32,10 +49,16 @@ describe('parent PIN store', () => {
   });
 
   it('stores neither the PIN nor the answer in the clear', async () => {
-    await setParentPin('4827', 'Favourite food?', 'Spaghetti');
+    await withSaltSpellingThePin(() => setParentPin('4827', 'Favourite food?', 'Spaghetti'));
     const raw = localStorage.getItem(PARENT_PIN_STORAGE_KEY) ?? '';
     expect(raw).not.toBe('');
-    expect(raw).not.toContain('4827');
+    // not the raw string: the salts and hashes are random hex and may spell the digits by chance, so read the fields
+    const stored = JSON.parse(raw) as Record<string, unknown>;
+    expect(Object.values(stored)).not.toContain('4827');
+    for (const field of ['pinSalt', 'pinHash', 'answerSalt', 'answerHash']) {
+      expect(stored[field]).toMatch(/^[0-9a-f]{32,}$/); // a salt or a 256-bit hash, never four digits
+    }
+    expect(stored.question).not.toContain('4827');
     expect(raw.toLowerCase()).not.toContain('spaghetti');
     // the question is kept readable: it has to be shown on the pad
     expect(raw).toContain('Favourite food?');
