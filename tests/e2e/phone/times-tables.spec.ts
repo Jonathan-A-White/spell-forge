@@ -274,6 +274,38 @@ test('Make ×4 solid: the aimed round and its solid ending, at 390x844', async (
   expect(pageErrors).toEqual([]);
 });
 
+/** ×1 to ×3 solid, and ×3 timed once before: a best of 60 seconds (13 of 13), where the Maths keep and the facts keep put them. */
+async function keepTheTimedTables(page: Page): Promise<void> {
+  await page.evaluate(async () => {
+    const profileId = await new Promise<string>((resolve, reject) => {
+      const open = indexedDB.open('SpellForgeDB');
+      open.onerror = () => reject(open.error);
+      open.onsuccess = () => {
+        const all = open.result.transaction('profiles').objectStore('profiles').getAll();
+        all.onerror = () => reject(all.error);
+        all.onsuccess = () => resolve((all.result[0] as { id: string }).id);
+      };
+    });
+    const solid = Array.from({ length: 5 }, () => true);
+    const keep = { placement: null, tries: {}, tables: [1, 2, 3], tableTries: { '1': solid, '2': solid, '3': solid } };
+    localStorage.setItem(`sf-maths-keep:${profileId}`, JSON.stringify(keep));
+    const best = { right: 13, of: 13, ms: 60000, at: 1 };
+    localStorage.setItem(`sf-maths-facts:${profileId}`, JSON.stringify({ facts: {}, times: { '3': { best, runs: [best] } } }));
+  });
+}
+
+/** The question, its tiles and Check are all inside the window (nothing to scroll to), and the page is the window's height. */
+async function questionFits(page: Page): Promise<void> {
+  const window = page.viewportSize()!;
+  for (const target of [page.getByText(/^\d+ × \d+ = \?$/), page.getByRole('button', { name: 'Check' }), page.getByRole('button', { name: '1', exact: true }), page.getByRole('button', { name: ':', exact: true })]) {
+    const box = (await target.boundingBox())!;
+    expect(box.y).toBeGreaterThanOrEqual(0);
+    expect(box.y + box.height).toBeLessThanOrEqual(window.height);
+    expect(box.x + box.width).toBeLessThanOrEqual(window.width);
+  }
+  await pageIsTheWindowHeight(page);
+}
+
 test('A set of 10: the start card, ten questions with their place in the heading, and the end card, at 390x844', async ({ page }) => {
   const pageErrors: string[] = [];
   page.on('pageerror', (error) => pageErrors.push(error.message));
@@ -322,6 +354,64 @@ test('A set of 10: the start card, ten questions with their place in the heading
   await page.getByRole('button', { name: '10 more' }).click();
   await expect(page.getByTestId('set-place')).toHaveText('1 of 10');
   await expect(page.getByText('10 questions')).toBeHidden();
+
+  expect(pageErrors).toEqual([]);
+});
+
+test('Time me: the ready card, a question and an end with a best, at 390x844', async ({ page }) => {
+  const pageErrors: string[] = [];
+  page.on('pageerror', (error) => pageErrors.push(error.message));
+  await noTapGuard(page);
+
+  await page.goto('/spell-forge/');
+  await expect(page.getByRole('heading', { name: 'Welcome to Kestrel!' })).toBeVisible();
+  await page.getByPlaceholder('Enter your name').fill('Rowan');
+  await page.getByRole('button', { name: 'Next' }).click();
+  await page.getByRole('button', { name: 'Start Forging!' }).click();
+  await leaveTheDoor(page);
+  await expect(page.getByRole('heading', { name: 'Hey, Rowan!' })).toBeVisible();
+  await keepTheTimedTables(page);
+
+  // --- The list: his best beside Solid, and a quiet Time me on every solid table (with a table open, Math's selector comes first: Times tables, then See the tables) ---
+  await page.getByRole('button', { name: /^Math/ }).click();
+  await page.getByRole('button', { name: 'Times tables' }).click();
+  await page.getByRole('button', { name: 'See the tables' }).click();
+  await expect(page.getByTestId('table-3')).toContainText('best 60 s');
+  await expect(page.getByRole('button', { name: 'Time me' })).toHaveCount(3);
+  await page.getByTestId('table-3').getByRole('button', { name: 'Time me' }).click();
+
+  // --- The ready card: nothing is timed yet ---
+  await expect(page.getByText('13 questions. Right first, then fast.')).toBeVisible();
+  await expect(page.getByText('Your best: 13 of 13 in 60 seconds.')).toBeVisible();
+  await fitsThePhone(page);
+  await pageIsTheWindowHeight(page);
+  await shot(page, 'times-tables-time-me-ready');
+
+  // --- A question: the question, the tiles and Check inside the window, no voice bar, no running number ---
+  await page.getByRole('button', { name: 'Go', exact: true }).click();
+  await expect(page.getByText('1 of 13')).toBeVisible();
+  await expect(page.getByText('Hold to say it')).toHaveCount(0);
+  await fitsThePhone(page);
+  await questionFits(page);
+  await shot(page, 'times-tables-time-me-question');
+
+  // --- Thirteen right answers on the tiles, each question coming by itself ---
+  for (let n = 1; n <= 13; n += 1) {
+    await expect(page.getByText(`${n} of 13`)).toBeVisible();
+    const [a, b] = ((await page.getByText(/^\d+ × \d+ = \?$/).innerText()).match(/\d+/g) ?? []).map(Number);
+    for (const digit of String(a * b)) await page.getByRole('button', { name: digit, exact: true }).click();
+    await page.getByRole('button', { name: 'Check' }).click();
+  }
+
+  // --- The end: the line, the result, his last five with the best, and the buttons ---
+  await expect(page.getByTestId('timed-headline')).toBeVisible();
+  await expect(page.getByTestId('timed-result')).toContainText('13 of 13 ·');
+  await expect(page.getByTestId('timed-last-five')).toContainText('60');
+  await expect(page.getByRole('button', { name: 'Go again' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Done', exact: true })).toBeVisible();
+  await fitsThePhone(page);
+  await pageIsTheWindowHeight(page);
+  await shot(page, 'times-tables-time-me-end');
 
   expect(pageErrors).toEqual([]);
 });

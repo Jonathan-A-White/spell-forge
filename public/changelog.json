@@ -1,5 +1,19 @@
 [
   {
+    "version": "0.2.52",
+    "date": "2026-12-04",
+    "story": "mw-g2cslw4.70",
+    "kind": "new",
+    "text": "Grown-ups can now keep Math to times tables only, choose which tables a set of 10 draws on, and switch the clock off."
+  },
+  {
+    "version": "0.2.52",
+    "date": "2026-12-04",
+    "story": "mw-g2cslw4.72",
+    "kind": "new",
+    "text": "A solid times table now has a \"Time me\" button: thirteen questions against the clock, with your best time kept, once you are right first."
+  },
+  {
     "version": "0.2.50",
     "date": "2026-12-04",
     "story": "mw-g2cslw4.57",

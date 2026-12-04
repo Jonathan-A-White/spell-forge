@@ -23,6 +23,7 @@ and the two share no code, so each can change on its own.
 - [A fact's record (mw-g2cslw4.65)](#a-facts-record-mw-g2cslw465)
 - [The facts are kept (mw-g2cslw4.66)](#the-facts-are-kept-mw-g2cslw466)
 - [The round of Time me (mw-g2cslw4.71)](#the-round-of-time-me-mw-g2cslw471)
+- [Time me, the screen (mw-g2cslw4.72)](#time-me-the-screen-mw-g2cslw472)
 - [The set of 10 (mw-g2cslw4.67)](#the-set-of-10-mw-g2cslw467)
 - [A Math round aimed at one table (mw-g2cslw4.42)](#a-math-round-aimed-at-one-table-mw-g2cslw442)
 - [A Math round of a set, and the three settings (mw-g2cslw4.68)](#a-math-round-of-a-set-and-the-three-settings-mw-g2cslw468)
@@ -154,7 +155,7 @@ open the node asks as it always did (2 to 10, mixed), and so does the placement 
 - Open by default: a grown-up placement at Times tables (`placeAt`) opens ×1 alone; tables a grown-up chose before are left. Without that, none is open.
 - The next table opens in the school order ×1, ×2, ×5, ×10, ×3, ×4, ×6, ×7, ×8, ×9, ×11, ×12 (the first not open) when the newest open table is
   solid by the node's rule (`right` of `of`) over its own tries (`tableTries`, counted tries only, a table's own facts).
-- Grown-ups > Math: Times tables (`src/worlds/grown-ups/times-tables-row.tsx`) ticks each table ×0 to ×12 to open or close it; none ticked is the old mix.
+- Grown-ups > Math: Times tables (`src/worlds/grown-ups/times-tables-row.tsx`) ticks each table ×0 to ×12 to open or close it; none ticked is the old mix. With a table ticked it also draws three controls, each written through the keep's own writer (`setFocus`, `setSetPool`, `setTiming`) and each leaving the ticks as they were: the switch "Only times tables in Math" (with the day it was turned on), "Sets of 10 draw on" (four choices with a line each; Any carries a warning), and the switch "Time me"; with none ticked they are not drawn.
 - The node is solid only when all of ×1 to ×12 are open and solid (×0 is not needed): while tables are open, its own last tries decide nothing, and
   learn-kit's `review` is not put the answer until then (it would make the node solid from its own schedule). Things that need `times-tables`
   (`divide-equal-groups` and the rest) open only then.
@@ -243,6 +244,15 @@ An open table has three buttons on the list, **Learn**, **Drill** and **Fill**, 
 - `paused(round)` (the page was hidden) throws the open question's time away; the same question is asked again when it is next shown.
 - `roundState` is `asking`, `done` or `away`: the third miss (`awayAt`) puts the clock away, even on the last question, and every later call changes nothing. `resultOf(round, now)` is a `TimedRun` (`right`, `of`, `ms`, `at`) for a `done` round and null otherwise: a round put away has no result.
 - `betterRun(run, best)` is true when `run` is the better round: more right beats faster; among all-right rounds less time wins; below all right, and for equal times, `best` stands (the earlier). With no best, any round is better. `TimedRun` is defined here and re-exported by `fact-store.ts`.
+
+## Time me, the screen (mw-g2cslw4.72)
+
+`times-table-timed.tsx` (`TableTimed`) draws Part 2's Time me (design: `docs/times-tables-path.md`, Time me) over `timed-round.ts`. It opens from "Time me", a quiet button on the list's row of a table that `timeMeOffered` allows: solid, no row marked look again (`tablePath` `missed`), and `timingOn` (a grown-up has not switched it off). The place gains the mode `time` (`times-tables-place.ts`; kept only for a table, with no ring and no lit rows), and a held place of it on a table that does not offer it opens the list. The screen tells the tutor "Timing himself on the 4 times table", never a product.
+
+- The ready card (heading "Time me", "13 questions. Right first, then fast.", his best as "Your best: 13 of 13 in 47 seconds." or "Your best: 12 of 13.", and Go) is spoken once; nothing is timed until Go.
+- A question is the table's fact on `DoForm`'s tiles with `voice={false}` (no voice bar), Check and Not sure, no Hint. The clock (the `clock` prop, `performance.now` when absent) is read twice for each answer: in an effect after the question is drawn (`shown`) and at Check (`answered`). No timer runs while he thinks: the one timer is the tick's wait of `DURATION.quick` before the next question; a miss shows "Not yet." and the nudge (never the product) and waits for Next. The page being hidden is a `paused` round and the question is drawn again when he is back.
+- Each answer writes its row's mark through `markRows` (right is `known`, a miss or Not sure `missed`) and its fact through `noteAnswers` (`how: 'timed'`, with its `ms`); a round that ran to its end writes `noteRun`; the third miss ends it with "Let's put the clock away for now. 3 to look at." and writes no run. It writes no try: `tableTries` are as they were.
+- The end reads from `roundWords` and `secondsWords` in `times-tables-list.ts`: the headline ("All 13 right in 52 seconds." and "That is your time to beat."; "41 seconds." and "6 faster than your best."; "12 of 13." and "Get all 13 first. Then go for time."), the result ("13 of 13 · 41 seconds"), his last five as plain numbers with the best bold, then "Drill the ones I missed (3)" (Drill on those rows alone, table first: `rowOf`), "Go again" and "Done". The list shows `bestWords` ("best 41 s", before an all-right round "best 12 of 13") beside Solid while Time me is on.
 
 ## The set of 10 (mw-g2cslw4.67)
 

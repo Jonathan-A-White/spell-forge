@@ -249,3 +249,13 @@ Feature: The Times tables screen
     And no question is asked
     When Done is tapped in the playground
     Then the Times tables list is shown again
+
+  # Time me (mw-g2cslw4.72): a quiet button on a solid table, and the ready card behind it. Nothing is timed until Go.
+
+  Scenario: AC3 (mw-g2cslw4.72): A tap on Time me on a solid table shows the ready card, and Go shows a fact of that table
+    Given a child whose grown-up has opened the tables "1 and 2", with x1 solid
+    When the Times tables screen opens
+    And the button "Time me" is tapped
+    Then the ready card says "13 questions. Right first, then fast."
+    When Go is tapped on the ready card
+    Then the question is a fact of x1

@@ -8,6 +8,8 @@ import { LIST_PLACE, clearPlace, holdPlace, peekPlace, takePlace, tidyPlace } fr
 import { TimesTables } from '../../src/worlds/maths/TimesTables';
 import { howSolid, needLine, opensWhen, timesTablesRule } from '../../src/worlds/maths/times-tables-list';
 import { memoryKeep } from '../../src/worlds/maths/maths-store';
+import { memoryFactStore, type FactsKept } from '../../src/worlds/maths/fact-store';
+import { bestWords } from '../../src/worlds/maths/times-tables-list';
 import { rightsToSolid } from '../../src/learn/maths';
 import { currentScreen } from '../../src/shell/report-screen';
 import { installDialog } from '../support/dialog';
@@ -560,5 +562,119 @@ describe('"Find it in the x4 table" from Math (mw-g2cslw4.57)', () => {
     const lit = list.getAllByRole('listitem').filter((li) => li.getAttribute('data-lit') === 'true');
     expect(lit).toHaveLength(1);
     expect(lit[0]).toHaveTextContent('5 × 2');
+  });
+});
+
+// "Time me" on the list (docs/times-tables-path.md, Part 2, Time me; mw-g2cslw4.72): drawn only on a table that is solid, has no row marked look again, and while a grown-up has not
+// switched Time me off; his best stands beside the word Solid.
+describe('"Time me" on the list (mw-g2cslw4.72)', () => {
+  const solidTries = (): boolean[] => Array.from({ length: timesTablesRule().of }, () => true);
+  const keepOf = (extra: Record<string, unknown> = {}) =>
+    memoryKeep({ placement: null, tries: {}, tables: [1, 2, 3], tableTries: { '1': solidTries(), '2': [true] }, ...extra });
+  const BEST = { right: 13, of: 13, ms: 41000, at: 9 };
+  const withBest = (best = BEST): FactsKept => ({ facts: {}, times: { '1': { best, runs: [best] } } });
+
+  it('is a quiet button on a solid table and on no table that is learning or locked', async () => {
+    render(createElement(TimesTables, { keep: keepOf(), facts: memoryFactStore() }));
+    await screen.findByTestId('table-1');
+    expect(within(screen.getByTestId('table-1')).getByRole('button', { name: 'Time me' })).toBeInTheDocument();
+    expect(within(screen.getByTestId('table-2')).queryByRole('button', { name: 'Time me' })).toBeNull();
+    expect(within(screen.getByTestId('table-4')).queryByRole('button', { name: 'Time me' })).toBeNull();
+    expect(screen.getAllByRole('button', { name: 'Time me' })).toHaveLength(1);
+  });
+
+  it('is not drawn on a solid table with a row marked look again', async () => {
+    render(createElement(TimesTables, { keep: keepOf({ tablePath: { '1': { rows: { '3': 'missed', '4': 'known' } } } }), facts: memoryFactStore() }));
+    await screen.findByTestId('table-1');
+    expect(screen.queryByRole('button', { name: 'Time me' })).toBeNull();
+  });
+
+  it('is drawn again when the rows marked look again are mended', async () => {
+    render(createElement(TimesTables, { keep: keepOf({ tablePath: { '1': { rows: { '3': 'nearly', '4': 'known' } } } }), facts: memoryFactStore() }));
+    await screen.findByTestId('table-1');
+    expect(screen.getByRole('button', { name: 'Time me' })).toBeInTheDocument();
+  });
+
+  it('is not drawn at all with Time me switched off, and then no best is shown either', async () => {
+    render(createElement(TimesTables, { keep: keepOf({ timing: false }), facts: memoryFactStore(withBest()) }));
+    await screen.findByTestId('table-1');
+    expect(screen.queryByRole('button', { name: 'Time me' })).toBeNull();
+    expect(screen.getByTestId('table-1')).not.toHaveTextContent('best');
+  });
+
+  it('shows his best beside Solid: the time, or the count before a round with every answer right', async () => {
+    render(createElement(TimesTables, { keep: keepOf(), facts: memoryFactStore(withBest()) }));
+    const row = await screen.findByTestId('table-1');
+    await act(async () => void (await Promise.resolve()));
+    expect(row).toHaveTextContent('Solid');
+    expect(row).toHaveTextContent('best 41 s');
+    cleanup();
+    render(createElement(TimesTables, { keep: keepOf(), facts: memoryFactStore(withBest({ right: 12, of: 13, ms: 30000, at: 9 })) }));
+    expect(await screen.findByTestId('table-1')).toHaveTextContent('best 12 of 13');
+  });
+
+  it('shows no best on a table never timed', async () => {
+    render(createElement(TimesTables, { keep: keepOf(), facts: memoryFactStore() }));
+    expect(await screen.findByTestId('table-1')).not.toHaveTextContent('best');
+  });
+
+  it('a tap opens the ready card of that table, and tells the tutor, without a product', async () => {
+    render(createElement(TimesTables, { keep: keepOf(), facts: memoryFactStore(withBest()) }));
+    const button = await screen.findByRole('button', { name: 'Time me' });
+    await act(async () => void fireEvent.click(button));
+    expect(await screen.findByText('13 questions. Right first, then fast.')).toBeInTheDocument();
+    expect(screen.getByText('Your best: 13 of 13 in 41 seconds.')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'The 1 times table' })).toBeInTheDocument();
+    expect(currentScreen()?.facts).toEqual(['Timing himself on the 1 times table']);
+  });
+
+  it('opens at a held place of Time me on a table', async () => {
+    holdPlace({ mode: 'time', table: 1 });
+    render(createElement(TimesTables, { keep: keepOf(), facts: memoryFactStore() }));
+    expect(await screen.findByText('13 questions. Right first, then fast.')).toBeInTheDocument();
+  });
+
+  it('opens the list, not the clock, at a held place of Time me on a table that is learning, has a row to mend, or has Time me off', async () => {
+    for (const [table, extra] of [
+      [2, {}],
+      [1, { tablePath: { '1': { rows: { '3': 'missed' } } } }],
+      [1, { timing: false }],
+    ] as const) {
+      cleanup();
+      holdPlace({ mode: 'time', table });
+      render(createElement(TimesTables, { keep: keepOf(extra), facts: memoryFactStore() }));
+      expect(await screen.findByRole('list', { name: 'Times tables' })).toBeInTheDocument();
+      expect(screen.queryByText('13 questions. Right first, then fast.')).toBeNull();
+    }
+  });
+
+  it('Done on the ready card leaves for the list', async () => {
+    render(createElement(TimesTables, { keep: keepOf(), facts: memoryFactStore() }));
+    const button = await screen.findByRole('button', { name: 'Time me' });
+    await act(async () => void fireEvent.click(button));
+    const back = await screen.findByRole('button', { name: 'Go back' });
+    await act(async () => void fireEvent.click(back));
+    expect(await screen.findByRole('list', { name: 'Times tables' })).toBeInTheDocument();
+  });
+
+  it('words a best as the list shows it', () => {
+    expect(bestWords({ right: 13, of: 13, ms: 41000 })).toBe('best 41 s');
+    expect(bestWords({ right: 12, of: 13, ms: 30000 })).toBe('best 12 of 13');
+    expect(bestWords({ right: 13, of: 13, ms: 72000 })).toBe('best 72 s');
+    expect(bestWords({ right: 13, of: 13, ms: 100000 })).toBe('best 1 min 40 s');
+  });
+});
+
+describe('the held place of Time me', () => {
+  it('keeps the mode time only for a table', () => {
+    expect(tidyPlace({ mode: 'time', table: 4 })).toEqual({ mode: 'time', table: 4 });
+    expect(tidyPlace({ mode: 'time', table: 0 })).toEqual({ mode: 'time', table: 0 });
+    expect(tidyPlace({ mode: 'time' })).toBe(LIST_PLACE);
+    expect(tidyPlace({ mode: 'time', table: 13 })).toBe(LIST_PLACE);
+    expect(tidyPlace({ mode: 'time', table: 2.5 })).toBe(LIST_PLACE);
+  });
+
+  it('carries no ring and no lit rows', () => {
+    expect(tidyPlace({ mode: 'time', table: 4, ring: '4 × 2', lit: [2] })).toEqual({ mode: 'time', table: 4 });
   });
 });

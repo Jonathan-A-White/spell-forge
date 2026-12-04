@@ -718,4 +718,21 @@ describeFeature(feature, ({ Scenario, BeforeEachScenario }) => {
       expect(screen.getByRole('list', { name: 'Times tables' })).toBeInTheDocument();
     });
   });
+
+  Scenario('AC3 (mw-g2cslw4.72): A tap on Time me on a solid table shows the ready card, and Go shows a fact of that table', ({ Given, When, And, Then }) => {
+    Given('a child whose grown-up has opened the tables {string}, with x1 solid', solidOne);
+    When('the Times tables screen opens', screenOpens);
+    And('the button {string} is tapped', buttonTapped);
+    Then('the ready card says {string}', async (_ctx, line: string) => {
+      expect(await screen.findByText(line)).toBeInTheDocument();
+      expect(screen.queryByText(/= \?$/)).toBeNull();
+    });
+    When('Go is tapped on the ready card', async () => {
+      await tap('Go');
+    });
+    Then('the question is a fact of x1', async () => {
+      const shown = await screen.findByText(/^\d+ × \d+ = \?$/);
+      expect(factOf(shown.textContent ?? '')).toContain(1);
+    });
+  });
 });

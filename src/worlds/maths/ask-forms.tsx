@@ -24,6 +24,8 @@ export interface AskProps {
   disabled?: boolean;
   /** The buttons that answer (Check, Hint, Not sure): drawn right under the answer, above the tiles and the voice bar, so a phone answers with no scrolling. */
   actions?: ReactNode;
+  /** The do form's voice bar (hold, say the answer, let go): drawn unless false. Time me turns it off, as a recognizer's wait is not the child's time. */
+  voice?: boolean;
 }
 
 const TAP = { minHeight: 'var(--sf-tap-target-size)' } as const;
@@ -154,7 +156,7 @@ const DO_LABELS: Partial<ComposerLabels> = {
 /** A click this soon after a tile was dropped in the answer is the same touch: it places nothing more. */
 const DROP_CLICK_MS = 80;
 
-export function DoForm({ item, value, onChange, onSpoken, disabled, actions }: AskProps): ReactElement {
+export function DoForm({ item, value, onChange, onSpoken, disabled, actions, voice = true }: AskProps): ReactElement {
   const zone = useRef<HTMLDivElement>(null);
   const droppedAt = useRef(-Infinity);
   const [dragging, setDragging] = useState<{ tile: string; x: number; y: number } | null>(null);
@@ -233,7 +235,7 @@ export function DoForm({ item, value, onChange, onSpoken, disabled, actions }: A
           Clear
         </button>
       </div>
-      {!disabled && (
+      {!disabled && voice && (
         <Composer
           className="sf-composer"
           settings={DO_COMPOSER_SETTINGS}
