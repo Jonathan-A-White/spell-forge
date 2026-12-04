@@ -1,5 +1,12 @@
 [
   {
+    "version": "0.2.41",
+    "date": "2026-12-04",
+    "story": "mw-g2cslw4.46",
+    "kind": "new",
+    "text": "Each open times table on the list now shows a row of 13 small cells for what you know, with how many more right answers in Math make it solid, and a key under the buttons."
+  },
+  {
     "version": "0.2.40",
     "date": "2026-12-04",
     "story": "mw-g2cslw4.64",
