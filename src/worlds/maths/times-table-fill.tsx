@@ -5,7 +5,9 @@
 // The tray (the tiles and Show me) is a bar pinned to the bottom of the Shell's scroll box while tiles remain (mw-g2cslw4.22): it follows the rows in the page, because
 // `position: sticky; bottom: 0` pins only what would otherwise sit below the fold, so a tile and its open row are in view together and the end of the list sits above it.
 // After a right placement the next open row is scrolled into view clear of the tray (a scroll margin the height of the tray).
-import { useEffect, useMemo, useRef, useState } from 'react';
+// A tile can also be dragged (mw-g2cslw4.23): pointer events on the tile (touch-action none, so a finger drags it rather than scrolling), the open row under the finger is
+// lit while it moves, and a drop on a row runs the same placement as tile-then-row (right fills it, wrong counts as a tap does); a drop on no row returns the tile.
+import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { cellName, fillOf, fillScore, placeTile, showTheRest, slipWritten, startFill, type Fill } from 'learn-kit/table';
 import { timesTable } from '../../learn/maths';
 import { recordTableMiss } from './maths-flow';
@@ -22,7 +24,30 @@ export interface TableFillProps {
 }
 
 const TAP = { minHeight: 'var(--sf-tap-target-size)' } as const;
+/** How far a finger moves before a press on a tile is a drag and not a tap. */
+const DRAG_FROM_PX = 8;
 const BUTTON = 'px-5 sf-control font-bold active:scale-[0.97] transition-transform disabled:opacity-50';
+
+/** The open row under a point of the page: the place of the row, or null. The dragged tile itself is skipped by looking at everything under the point. */
+function openRowAt(x: number, y: number): string | null {
+  const stack = document.elementsFromPoint?.(x, y) ?? [];
+  for (const element of stack) {
+    const item = element.closest<HTMLElement>('li[data-place]');
+    if (item) return item.dataset.state === 'empty' ? (item.dataset.place ?? null) : null;
+  }
+  return null;
+}
+
+interface Drag {
+  tileId: number;
+  startX: number;
+  startY: number;
+  dx: number;
+  dy: number;
+  /** Past the threshold: a drag, not a tap. */
+  moving: boolean;
+  over: string | null;
+}
 
 export function TableFill({ table, keep, random = Math.random, onDone }: TableFillProps) {
   const cells = useMemo(() => {
@@ -33,6 +58,10 @@ export function TableFill({ table, keep, random = Math.random, onDone }: TableFi
   const [tile, setTile] = useState<number | null>(null);
   const [row, setRow] = useState<string | null>(null);
   const [slipped, setSlipped] = useState(false);
+  const [drag, setDrag] = useState<Drag | null>(null);
+  const dragRef = useRef<Drag | null>(null);
+  /** Set when a press ended as a drag, so the click that follows it is not also taken as a tap. */
+  const dragged = useRef(false);
   const rowsRef = useRef<HTMLUListElement>(null);
   const trayRef = useRef<HTMLDivElement>(null);
   /** The row just filled rightly, while the next open one is still to be scrolled to. */
@@ -55,7 +84,53 @@ export function TableFill({ table, keep, random = Math.random, onDone }: TableFi
     setRow(null);
   };
 
+  const setDragState = (next: Drag | null) => {
+    dragRef.current = next;
+    setDrag(next);
+  };
+
+  const dragDown = (event: ReactPointerEvent<HTMLButtonElement>, tileId: number) => {
+    if (event.button > 0) return;
+    dragged.current = false;
+    try {
+      event.currentTarget.setPointerCapture?.(event.pointerId);
+    } catch {
+      // a pointer that is already gone: the drag simply does not follow it
+    }
+    setDragState({ tileId, startX: event.clientX, startY: event.clientY, dx: 0, dy: 0, moving: false, over: null });
+  };
+
+  const dragMove = (event: ReactPointerEvent<HTMLButtonElement>) => {
+    const d = dragRef.current;
+    if (d === null) return;
+    const dx = event.clientX - d.startX;
+    const dy = event.clientY - d.startY;
+    const moving = d.moving || Math.hypot(dx, dy) >= DRAG_FROM_PX;
+    if (!moving) return;
+    setDragState({ ...d, dx, dy, moving, over: openRowAt(event.clientX, event.clientY) });
+  };
+
+  const dragUp = (event: ReactPointerEvent<HTMLButtonElement>) => {
+    const d = dragRef.current;
+    if (d === null) return;
+    setDragState(null);
+    if (!d.moving) return; // a tap: its click selects the tile as before
+    dragged.current = true;
+    window.setTimeout(() => (dragged.current = false), 100); // the click, if one follows, comes at once
+    const at = openRowAt(event.clientX, event.clientY);
+    if (at !== null) place(d.tileId, at);
+  };
+
+  const dragCancel = () => {
+    if (dragRef.current?.moving) dragged.current = true;
+    setDragState(null);
+  };
+
   const tapTile = (tileId: number) => {
+    if (dragged.current) {
+      dragged.current = false;
+      return;
+    }
     if (row !== null) place(tileId, row);
     else setTile(tile === tileId ? null : tileId);
   };
@@ -106,7 +181,7 @@ export function TableFill({ table, keep, random = Math.random, onDone }: TableFi
 
   return (
     <div className="flex flex-col gap-3">
-      <p className="text-sf-muted text-sm">Tap a product, then the row it belongs in.</p>
+      <p className="text-sf-muted text-sm">Tap a product, then the row it belongs in, or drag it there.</p>
 
       {score.done && note}
 
@@ -132,7 +207,7 @@ export function TableFill({ table, keep, random = Math.random, onDone }: TableFi
         {cells.map(({ place: at, label, form }) => {
           const state = fillOf(fill, at) === 'filled' ? 'filled' : 'empty';
           return (
-            <li key={at} data-testid={`row-${label}`} data-state={state} data-place={at}>
+            <li key={at} data-testid={`row-${label}`} data-state={state} data-place={at} data-over={drag?.moving && drag.over === at ? 'true' : undefined}>
               <button
                 type="button"
                 disabled={state === 'filled'}
@@ -140,7 +215,7 @@ export function TableFill({ table, keep, random = Math.random, onDone }: TableFi
                 onClick={() => tapRow(at)}
                 style={TAP}
                 className={`w-full flex items-center justify-between gap-3 px-4 rounded-xl border text-sf-text active:scale-[0.99] transition-transform ${
-                  row === at ? 'bg-sf-surface border-sf-primary border-2' : 'bg-sf-surface border-sf-border'
+                  row === at || (drag?.moving && drag.over === at) ? 'bg-sf-surface border-sf-primary border-2' : 'bg-sf-surface border-sf-border'
                 }`}
               >
                 <span className="text-lg font-bold">{label}</span>
@@ -165,9 +240,21 @@ export function TableFill({ table, keep, random = Math.random, onDone }: TableFi
                   type="button"
                   aria-pressed={tile === t.id}
                   onClick={() => tapTile(t.id)}
-                  style={{ ...TAP, minWidth: 'var(--sf-tap-target-size)' }}
+                  onPointerDown={(event) => dragDown(event, t.id)}
+                  onPointerMove={dragMove}
+                  onPointerUp={dragUp}
+                  onPointerCancel={dragCancel}
+                  data-dragging={drag?.moving && drag.tileId === t.id ? 'true' : undefined}
+                  style={{
+                    ...TAP,
+                    minWidth: 'var(--sf-tap-target-size)',
+                    touchAction: 'none',
+                    ...(drag?.moving && drag.tileId === t.id
+                      ? { transform: `translate(${drag.dx}px, ${drag.dy}px)`, position: 'relative', zIndex: 20, transition: 'none' }
+                      : {}),
+                  }}
                   className={`px-3 sf-control border text-sf-heading text-xl font-bold active:scale-[0.97] transition-transform ${
-                    tile === t.id ? 'bg-sf-primary text-sf-primary-text border-sf-primary' : 'bg-sf-surface border-sf-border'
+                    tile === t.id || (drag?.moving && drag.tileId === t.id) ? 'bg-sf-primary text-sf-primary-text border-sf-primary' : 'bg-sf-surface border-sf-border'
                   }`}
                 >
                   {t.form}
