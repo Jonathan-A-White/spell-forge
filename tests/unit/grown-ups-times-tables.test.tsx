@@ -1,10 +1,12 @@
 // mw-w87e3oc.2, AC3: Grown-ups > Math: Times tables shows a tick for each table, x0 to x12, to open or close one.
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { db } from '../../src/data/db';
 import { ParentScreen } from '../../src/worlds/grown-ups/parent-screen';
 import { TimesTablesRow } from '../../src/worlds/grown-ups/times-tables-row';
-import { memoryKeep, type MathsKeep } from '../../src/worlds/maths';
+import { memoryFactStore, memoryKeep, type FactsKept, type MathsKeep, type TimedRun } from '../../src/worlds/maths';
 
 let keep: MathsKeep;
 
@@ -189,5 +191,137 @@ describe('the three controls under the ticks', () => {
     fireEvent.click(box(3));
     await waitFor(() => expect(screen.queryByRole('switch')).toBeNull());
     expect(screen.queryByRole('radio')).toBeNull();
+  });
+});
+
+// mw-g2cslw4.76, AC1: under the ticks, the times of each ticked table that was timed, the line of facts due, and "All the facts" with the square of Story 23.
+const NOW = Date.UTC(2026, 10, 10, 12);
+const run = (right: number, ms: number, day: number, of = 13): TimedRun => ({ right, of, ms, at: Date.UTC(2026, 10, day, 9) });
+const review = (due: number) => ({ step: 1, due, lastWhen: NOW - 86_400_000, lapses: 0, rights: 1 });
+
+async function openReport(kept: FactsKept, tables: number[] = [2, 3], timing = true): Promise<void> {
+  await keep.save({ placement: null, tries: {}, tables, ...(timing ? {} : { timing: false }) });
+  render(<TimesTablesRow profileId="p1" keep={keep} facts={memoryFactStore(kept)} now={() => NOW} />);
+  fireEvent.click(screen.getByRole('button', { name: /Times tables/ }));
+  await screen.findByTestId('times-report');
+}
+
+const TIMED: FactsKept = {
+  facts: {},
+  times: {
+    '2': {
+      best: run(13, 41_000, 5),
+      runs: [run(13, 52_000, 3), run(12, 47_000, 4), run(13, 41_000, 5), run(13, 44_000, 6), run(13, 49_000, 7)],
+    },
+  },
+};
+
+describe('the times of a ticked table', () => {
+  it('shows the best and the last rounds, newest first, with the count, the time and the day', async () => {
+    await openReport(TIMED);
+    const block = screen.getByTestId('times-2');
+    expect(within(block).getByText('Best: 13 of 13 in 41 seconds.')).toBeInTheDocument();
+    const rounds = within(block).getAllByRole('listitem').map((li) => li.textContent);
+    expect(rounds).toEqual([
+      '13 of 13 in 49 seconds, November 7, 2026',
+      '13 of 13 in 44 seconds, November 6, 2026',
+      '13 of 13 in 41 seconds, November 5, 2026',
+      '12 of 13, November 4, 2026',
+      '13 of 13 in 52 seconds, November 3, 2026',
+    ]);
+  });
+
+  it('says how many of the 13 facts of the table are fast', async () => {
+    const fast = { last: [true, true], review: review(NOW + 1), ms: [2000, 2000], fast: true as const };
+    await openReport({ ...TIMED, facts: { '0x2': fast, '1x2': fast, '2x2': fast, '2x3': { last: [true], review: review(NOW + 1) } } });
+    expect(within(screen.getByTestId('times-2')).getByText('3 of its 13 facts are fast.')).toBeInTheDocument();
+  });
+
+  it('shows nothing for a table never timed, or one that is not ticked', async () => {
+    await openReport(TIMED);
+    expect(screen.queryByTestId('times-3')).toBeNull();
+    cleanup();
+    await openReport(TIMED, [3, 4]);
+    expect(screen.queryByTestId('times-2')).toBeNull();
+    expect(screen.queryByText(/^Best:/)).toBeNull();
+  });
+
+  it('with Time me off draws no time and still draws the facts', async () => {
+    const slow = { last: [true, false], review: review(NOW - 1) };
+    await openReport({ ...TIMED, facts: { '4x7': slow } }, [2], false);
+    expect(screen.queryByTestId('times-2')).toBeNull();
+    expect(screen.queryByText(/Best:/)).toBeNull();
+    expect(screen.getByTestId('facts-due')).toHaveTextContent('1 fact is due for a check.');
+    fireEvent.click(screen.getByRole('button', { name: 'All the facts' }));
+    expect(screen.getByTestId('fact-square')).toBeInTheDocument();
+    const listed = document.querySelector('li[data-fact="4x7"]') as HTMLElement;
+    expect(listed.textContent).toContain('4 × 7');
+    expect(listed.textContent).not.toMatch(/Usual time|No time yet/);
+  });
+});
+
+describe('the line of facts due', () => {
+  it('counts the facts whose review is due at the clock given, and none without a record', async () => {
+    const facts = {
+      '2x3': { last: [true], review: review(NOW - 1) },
+      '2x4': { last: [true], review: review(NOW) },
+      '2x5': { last: [true], review: review(NOW + 1) },
+    };
+    await openReport({ facts, times: {} });
+    expect(screen.getByTestId('facts-due')).toHaveTextContent('2 facts are due for a check.');
+  });
+
+  it('says none are due for a store with nothing in it', async () => {
+    await openReport({ facts: {}, times: {} });
+    expect(screen.getByTestId('facts-due')).toHaveTextContent('No facts are due for a check.');
+  });
+
+  it('is on the Grown-ups side only: no child screen of the times tables says what is due', () => {
+    for (const file of ['TimesTables.tsx', 'fact-square.tsx', 'set-cards.tsx', 'fact-square-words.ts']) {
+      expect(readFileSync(join(__dirname, '../../src/worlds/maths', file), 'utf8')).not.toMatch(/dueCount|are due for a check/);
+    }
+  });
+});
+
+describe('All the facts', () => {
+  const facts: FactsKept['facts'] = {
+    '4x7': { last: [true, false, true, true, false], review: review(NOW + 1) },
+    '3x3': { last: [true], review: review(NOW + 1) },
+  };
+
+  it('opens the square of Story 23 and closes again', async () => {
+    await openReport({ facts, times: {} });
+    expect(screen.queryByTestId('fact-square')).toBeNull();
+    const button = screen.getByRole('button', { name: 'All the facts' });
+    expect(button.getAttribute('aria-expanded')).toBe('false');
+    fireEvent.click(button);
+    expect(button.getAttribute('aria-expanded')).toBe('true');
+    const square = screen.getByTestId('fact-square');
+    expect(square.querySelectorAll('[data-cell]')).toHaveLength(169);
+    expect(square.querySelector('[data-fact="3x3"]')?.getAttribute('data-state')).toBe('know-it');
+    expect(square.querySelector('[data-row="4"][data-col="7"]')?.getAttribute('data-state')).toBe('look-again');
+    expect(square.querySelector('[data-row="7"][data-col="4"]')?.getAttribute('data-state')).toBe('look-again');
+    expect(screen.getByTestId('square-words')).toHaveTextContent('You know 1 of the 91.');
+    fireEvent.click(button);
+    expect(screen.queryByTestId('fact-square')).toBeNull();
+  });
+
+  it('lists each fact to look at with its last five answers, newest first, and no product', async () => {
+    await openReport({ facts, times: {} });
+    fireEvent.click(screen.getByRole('button', { name: 'All the facts' }));
+    const listed = document.querySelector('li[data-fact="4x7"]') as HTMLElement;
+    expect(listed.textContent).toContain('4 × 7: last answers, newest first: missed, right, right, missed, right.');
+    expect(listed.textContent).toContain('No time yet.');
+    expect(document.querySelector('li[data-fact="3x3"]')).toBeNull();
+    expect(screen.getByTestId('times-report').textContent).not.toMatch(/28|= ?\d/);
+  });
+
+  it('gives a fact its usual time, the middle of its times, and "No time yet" when it has none', async () => {
+    const timed = { last: [true, false], review: review(NOW + 1), ms: [2000, 4000, 3000] };
+    await openReport({ facts: { ...facts, '5x6': { ...timed, ms: [2000, 3000] }, '4x7': timed, '6x6': { last: [false], review: review(NOW + 1) } }, times: {} });
+    fireEvent.click(screen.getByRole('button', { name: 'All the facts' }));
+    expect(document.querySelector('li[data-fact="4x7"]')?.textContent).toContain('Usual time 3.0 seconds.');
+    expect(document.querySelector('li[data-fact="5x6"]')?.textContent).toContain('Usual time 2.5 seconds.');
+    expect(document.querySelector('li[data-fact="6x6"]')?.textContent).toContain('No time yet.');
   });
 });

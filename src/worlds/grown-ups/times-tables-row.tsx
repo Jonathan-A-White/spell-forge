@@ -14,16 +14,24 @@ import {
   setPoolOf,
   setSetPool,
   setTiming,
+  storageFactStore,
   storageKeep,
   timingOn,
+  type FactStore,
+  type FactsKept,
   type MathsKeep,
   type MathsKept,
 } from '../maths';
+import { TimesTablesReport } from './times-tables-report';
 
 export interface TimesTablesRowProps {
   profileId: string;
   /** The child's keep; the phone's own (localStorage) when absent. */
   keep?: MathsKeep;
+  /** The child's facts and times; the phone's own (localStorage) when absent. */
+  facts?: FactStore;
+  /** The clock, for the line of facts due; the real one when absent. */
+  now?: () => number;
 }
 
 const TAP = { minHeight: 'var(--sf-tap-target-size)' } as const;
@@ -68,21 +76,26 @@ function Switch({ id, name, hint, note, on, onToggle }: { id: string; name: stri
   );
 }
 
-export function TimesTablesRow({ profileId, keep: givenKeep }: TimesTablesRowProps) {
+export function TimesTablesRow({ profileId, keep: givenKeep, facts: givenFacts, now = Date.now }: TimesTablesRowProps) {
   const keep = useMemo(() => givenKeep ?? storageKeep(profileId), [givenKeep, profileId]);
+  const facts = useMemo(() => givenFacts ?? storageFactStore(profileId), [givenFacts, profileId]);
   const [open, setOpen] = useState(false);
   const [kept, setKept] = useState<MathsKept | null>(null);
+  const [record, setRecord] = useState<{ kept: FactsKept; at: number } | null>(null);
 
   useEffect(() => {
     if (!open) return undefined;
     let alive = true;
-    void keep.load().then((loaded) => {
-      if (alive) setKept(loaded);
+    void Promise.all([keep.load(), facts.load()]).then(([loaded, all]) => {
+      if (!alive) return;
+      setKept(loaded);
+      setRecord({ kept: all, at: now() });
     });
     return () => {
       alive = false;
     };
-  }, [open, keep]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the clock is read once when the row opens
+  }, [open, keep, facts]);
 
   const toggle = async (table: number) => {
     const now = kept?.tables ?? [];
@@ -177,6 +190,7 @@ export function TimesTablesRow({ profileId, keep: givenKeep }: TimesTablesRowPro
               />
             </div>
           )}
+          {kept !== null && record !== null && <TimesTablesReport kept={record.kept} ticked={ticked} timing={timingOn(kept)} now={record.at} />}
         </div>
       )}
     </section>

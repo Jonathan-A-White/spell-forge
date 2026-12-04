@@ -91,6 +91,38 @@ async function makeSolidInSpelling(page: Page, count: number): Promise<void> {
   );
 }
 
+/**
+ * What the Times tables screens keep for the learner picked (src/worlds/maths/fact-store.ts, `sf-maths-facts:<profileId>`): the ×3 table timed in three rounds, a fact
+ * that is due and missed (4 × 7), one that is fast (3 × 3) and one not due until next week. `now` is the page's own clock, so what is due is the same in the shot every day.
+ */
+async function keepFactsAndTimes(page: Page): Promise<void> {
+  await page.evaluate(async () => {
+    const profileId = await new Promise<string>((resolve, reject) => {
+      const openReq = indexedDB.open('SpellForgeDB');
+      openReq.onerror = () => reject(openReq.error);
+      openReq.onsuccess = () => {
+        const db = openReq.result;
+        const all = db.transaction('profiles').objectStore('profiles').getAllKeys();
+        all.onsuccess = () => {
+          db.close();
+          resolve(String(all.result[0]));
+        };
+        all.onerror = () => reject(all.error);
+      };
+    });
+    const day = 86_400_000;
+    const now = Date.now();
+    const run = (right: number, ms: number, ago: number) => ({ right, of: 13, ms, at: now - ago * day });
+    const facts = {
+      '4x7': { last: [true, false, true, false], review: { step: 0, due: now - day, lastWhen: now - 3 * day, lapses: 1, rights: 0 } },
+      '3x3': { last: [true, true], review: { step: 2, due: now + 7 * day, lastWhen: now - day, lapses: 0, rights: 2 }, ms: [2100, 2300], fast: true },
+      '3x5': { last: [true], review: { step: 1, due: now - 1000, lastWhen: now - 3 * day, lapses: 0, rights: 1 } },
+    };
+    const times = { '3': { best: run(13, 47_000, 3), runs: [run(12, 55_000, 5), run(13, 52_000, 4), run(13, 47_000, 3)] } };
+    localStorage.setItem(`sf-maths-facts:${profileId}`, JSON.stringify({ facts, times }));
+  });
+}
+
 test('Who is learning, the PIN gate, Licence, Settings, at 390x844', async ({ page, context }) => {
   const pageErrors: string[] = [];
   page.on('pageerror', (error) => pageErrors.push(error.message));
@@ -177,6 +209,30 @@ test('Who is learning, the PIN gate, Licence, Settings, at 390x844', async ({ pa
   await timeMe.scrollIntoViewIfNeeded();
   await fitsThePhone(page);
   await shot(page, 'grown-ups-times-tables-controls');
+
+  // --- the times and the facts under the ticks (Story 25): turn Time me back on, keep some times and facts, close and open the row so it reads them ---
+  await timeMe.click();
+  await expect(timeMe).toHaveAttribute('aria-checked', 'true');
+  await keepFactsAndTimes(page);
+  const rowButton = timesTables.getByRole('button', { name: /Math: Times tables/ });
+  await rowButton.click();
+  await rowButton.click();
+  const report = timesTables.getByTestId('times-report');
+  const times = report.getByTestId('times-3');
+  await expect(times.getByText('Best: 13 of 13 in 47 seconds.')).toBeVisible();
+  await expect(times.getByText('1 of its 13 facts are fast.')).toBeVisible();
+  await expect(times.getByRole('listitem')).toHaveCount(3);
+  await expect(times.getByRole('listitem').first()).toContainText('13 of 13 in 47 seconds');
+  await expect(times.getByRole('listitem').last()).toContainText('12 of 13');
+  await expect(report.getByTestId('facts-due')).toHaveText('2 facts are due for a check.');
+  await report.getByRole('button', { name: 'All the facts' }).click();
+  await expect(report.getByTestId('fact-square')).toBeVisible();
+  await expect(report.getByTestId('square-words')).toHaveText('You know 2 of the 91. 1 is fast.');
+  await expect(report.locator('li[data-fact="4x7"]')).toContainText('4 × 7: last answers, newest first: missed, right, missed, right.');
+  await expect(report).not.toContainText(/= ?\d|\b28\b/);
+  await report.scrollIntoViewIfNeeded();
+  await fitsThePhone(page);
+  await shot(page, 'grown-ups-times-tables-report');
 
   const licence = page.getByRole('region', { name: 'License' });
   await licence.scrollIntoViewIfNeeded();
