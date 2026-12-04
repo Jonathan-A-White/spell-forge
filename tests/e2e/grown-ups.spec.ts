@@ -154,6 +154,30 @@ test('Who is learning, the PIN gate, Licence, Settings, at 390x844', async ({ pa
   await fitsThePhone(page);
   await shot(page, 'grown-ups-how-is-it-going');
 
+  // --- Math: Times tables: with no table ticked the three controls are not drawn; ticking a table draws them, and each writes the keep ---
+  const timesTables = page.getByRole('region', { name: /Times tables/ });
+  await timesTables.getByRole('button', { name: /Math: Times tables/ }).scrollIntoViewIfNeeded();
+  await timesTables.getByRole('button', { name: /Math: Times tables/ }).click();
+  await expect(timesTables.getByRole('checkbox', { name: '×3 table' })).toBeVisible();
+  await expect(timesTables.getByRole('switch')).toHaveCount(0);
+  await timesTables.getByRole('checkbox', { name: '×3 table' }).check();
+  const onlyTimes = timesTables.getByRole('switch', { name: 'Only times tables in Math' });
+  const timeMe = timesTables.getByRole('switch', { name: 'Time me' });
+  await expect(onlyTimes).toHaveAttribute('aria-checked', 'false');
+  await expect(timeMe).toHaveAttribute('aria-checked', 'true');
+  await expect(timesTables.getByRole('radio', { name: 'Solid and frontier' })).toBeChecked();
+  await onlyTimes.click();
+  await expect(onlyTimes).toHaveAttribute('aria-checked', 'true');
+  await expect(timesTables.getByText(/^Turned on /)).toBeVisible();
+  await timesTables.getByRole('radio', { name: 'Any' }).check();
+  await expect(timesTables.getByText('Any asks tables your child has not met. For most children that is too much.')).toBeVisible();
+  await timeMe.click();
+  await expect(timeMe).toHaveAttribute('aria-checked', 'false');
+  await expect(timesTables.getByRole('checkbox', { name: '×3 table' })).toBeChecked();
+  await timeMe.scrollIntoViewIfNeeded();
+  await fitsThePhone(page);
+  await shot(page, 'grown-ups-times-tables-controls');
+
   const licence = page.getByRole('region', { name: 'License' });
   await licence.scrollIntoViewIfNeeded();
   await expect(licence.getByText('The tutor needs a license. Everything else works without one.')).toBeVisible();

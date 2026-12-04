@@ -1,11 +1,24 @@
 // src/worlds/grown-ups/times-tables-row.tsx: 'Math: Times tables', a row of the Grown-ups screen. A school teaches the tables one at a time, so
 // the Math drill asks only the tables open for the child: ×1 first after a placement at Times tables, and the next in school order when the
 // newest is solid. A grown-up ticks a table to open it (the child's school may be ahead or behind) or unticks it to close it; with none ticked
-// Math mixes the tables as it always did. Nothing here touches the network.
+// Math mixes the tables as it always did. With a table ticked, three more controls show (each with its hint; with none ticked they cannot act, so
+// they are not drawn): Only times tables in Math, what a set of 10 draws on, and Time me. Nothing here touches the network.
 
 import { useEffect, useMemo, useState } from 'react';
 import { ALL_TABLES } from '../../learn/maths';
-import { setOpenTables, storageKeep, type MathsKeep } from '../maths';
+import type { SetPool } from '../../learn/maths';
+import {
+  focusOf,
+  setFocus,
+  setOpenTables,
+  setPoolOf,
+  setSetPool,
+  setTiming,
+  storageKeep,
+  timingOn,
+  type MathsKeep,
+  type MathsKept,
+} from '../maths';
 
 export interface TimesTablesRowProps {
   profileId: string;
@@ -15,16 +28,56 @@ export interface TimesTablesRowProps {
 
 const TAP = { minHeight: 'var(--sf-tap-target-size)' } as const;
 
+/** The four choices of what a set of 10 draws on, in the order of the design (docs/times-tables-path.md, The setting), each with its line. */
+const POOLS: readonly { pool: SetPool; label: string; line: string }[] = [
+  { pool: 'solid', label: 'Solid only', line: 'Tables you know.' },
+  { pool: 'solid+frontier', label: 'Solid and frontier', line: 'Tables you know, and the ones you are learning.' },
+  { pool: 'frontier', label: 'Frontier only', line: 'Just the tables you are learning.' },
+  { pool: 'any', label: 'Any', line: 'Every table, even ones you have not met.' },
+];
+
+const ANY_WARNING = 'Any asks tables your child has not met. For most children that is too much.';
+
+const dayOf = (ms: number): string => new Date(ms).toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric', timeZone: 'UTC' });
+
+function Switch({ id, name, hint, note, on, onToggle }: { id: string; name: string; hint: string; note?: string; on: boolean; onToggle: () => void }) {
+  return (
+    <div className="flex items-start justify-between gap-3">
+      <div className="space-y-1">
+        <span id={`${id}-name`} className="block text-sf-text font-semibold">
+          {name}
+        </span>
+        <p id={`${id}-hint`} className="text-sm text-sf-muted">
+          {hint}
+        </p>
+        {note !== undefined && <p className="text-sm text-sf-text">{note}</p>}
+      </div>
+      <button
+        type="button"
+        role="switch"
+        aria-checked={on}
+        aria-labelledby={`${id}-name`}
+        aria-describedby={`${id}-hint`}
+        onClick={onToggle}
+        className={`shrink-0 rounded-full border border-sf-border px-4 font-bold ${on ? 'bg-sf-primary text-sf-primary-text' : 'bg-sf-bg text-sf-text'}`}
+        style={TAP}
+      >
+        <span aria-hidden="true">{on ? 'On' : 'Off'}</span>
+      </button>
+    </div>
+  );
+}
+
 export function TimesTablesRow({ profileId, keep: givenKeep }: TimesTablesRowProps) {
   const keep = useMemo(() => givenKeep ?? storageKeep(profileId), [givenKeep, profileId]);
   const [open, setOpen] = useState(false);
-  const [tables, setTables] = useState<readonly number[] | null>(null);
+  const [kept, setKept] = useState<MathsKept | null>(null);
 
   useEffect(() => {
     if (!open) return undefined;
     let alive = true;
-    void keep.load().then((kept) => {
-      if (alive) setTables(kept.tables ?? []);
+    void keep.load().then((loaded) => {
+      if (alive) setKept(loaded);
     });
     return () => {
       alive = false;
@@ -32,12 +85,20 @@ export function TimesTablesRow({ profileId, keep: givenKeep }: TimesTablesRowPro
   }, [open, keep]);
 
   const toggle = async (table: number) => {
-    const now = tables ?? [];
+    const now = kept?.tables ?? [];
     await setOpenTables(keep, now.includes(table) ? now.filter((t) => t !== table) : [...now, table]);
-    setTables((await keep.load()).tables ?? []);
+    setKept(await keep.load());
   };
 
-  const ticked = tables ?? [];
+  /** One write through the keep's own writer, then the row shows what the keep now holds. */
+  const write = async (change: () => Promise<void>) => {
+    await change();
+    setKept(await keep.load());
+  };
+
+  const ticked = kept?.tables ?? [];
+  const focus = kept !== null && focusOf(kept) !== null;
+  const chosen = kept === null ? null : setPoolOf(kept);
   return (
     <section aria-labelledby="times-tables-title" className="rounded-xl bg-sf-surface border border-sf-border p-4 space-y-3">
       <button
@@ -56,7 +117,7 @@ export function TimesTablesRow({ profileId, keep: givenKeep }: TimesTablesRowPro
           <p className="text-sm text-sf-muted">
             School teaches one table at a time. Tick the tables your child has met: Math asks only those, and the next one opens by itself when the newest is solid.
           </p>
-          {tables !== null && ticked.length === 0 && (
+          {kept !== null && ticked.length === 0 && (
             <p className="text-sm text-sf-text">No table is chosen yet, so Math mixes the tables from ×2 to ×10. Tick one to ask only the ones you pick.</p>
           )}
           <ul className="grid grid-cols-3 gap-2">
@@ -69,6 +130,53 @@ export function TimesTablesRow({ profileId, keep: givenKeep }: TimesTablesRowPro
               </li>
             ))}
           </ul>
+          {kept !== null && ticked.length > 0 && (
+            <div className="space-y-4 pt-2">
+              <Switch
+                id="only-times-tables"
+                name="Only times tables in Math"
+                hint="Math asks sets of times facts and nothing else."
+                note={focus && kept.focusSince !== undefined ? `Turned on ${dayOf(kept.focusSince)}.` : undefined}
+                on={focus}
+                onToggle={() => void write(() => setFocus(keep, focus ? null : 'times-tables'))}
+              />
+              <fieldset className="space-y-2">
+                <legend className="text-sf-text font-semibold">Sets of 10 draw on</legend>
+                <p id="set-pool-hint" className="text-sm text-sf-muted">
+                  Which tables the 10 questions of a set come from.
+                </p>
+                {POOLS.map(({ pool, label, line }) => (
+                  <label key={pool} className="flex items-start gap-2 px-3 rounded-lg bg-sf-bg border border-sf-border text-sf-text" style={TAP}>
+                    <input
+                      type="radio"
+                      name="set-pool"
+                      aria-label={label}
+                      checked={chosen === pool}
+                      onChange={() => void write(() => setSetPool(keep, pool))}
+                    />
+                    <span>
+                      <span aria-hidden="true" className="block font-semibold">
+                        {label}
+                      </span>
+                      <span className="block text-sm text-sf-muted">{line}</span>
+                    </span>
+                  </label>
+                ))}
+                {chosen === 'any' && (
+                  <p role="note" className="text-sm text-sf-text">
+                    {ANY_WARNING}
+                  </p>
+                )}
+              </fieldset>
+              <Switch
+                id="time-me"
+                name="Time me"
+                hint="Math times a set so a best can be beaten. Switch it off for no clock."
+                on={timingOn(kept)}
+                onToggle={() => void write(() => setTiming(keep, !timingOn(kept)))}
+              />
+            </div>
+          )}
         </div>
       )}
     </section>
