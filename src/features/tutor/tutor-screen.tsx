@@ -231,6 +231,13 @@ export function TutorScreen({ profile, onBack, onProfileChange, deps = {}, share
 
   const mathTurns = snapshot && current ? snapshot.turns.filter((t) => t.mode === 'math' && t.index > current.index) : [];
 
+  // 'Stop for now'. Under the reading loop it is handed to the loop, which keeps it inside its pinned footer (the footer is sticky
+  // inside its parent, and a button after that parent let the footer go at the end of the Shell's scroll box: mw-g2cslw4.87).
+  const stop = session && farewell === null && retyping === null && (
+    <button onClick={() => void stopForNow()} className={`${SECONDARY} mt-6`} style={TAP}>Stop for now</button>
+  );
+  let stopInReading = false;
+
   let body: React.ReactNode;
   if (farewell !== null) {
     body = (
@@ -268,6 +275,7 @@ export function TutorScreen({ profile, onBack, onProfileChange, deps = {}, share
       </div>
     );
   } else if (current && answeredText) {
+    stopInReading = !(mathsStarted || mathTurns.length > 0);
     body = (
       <div className="space-y-4">
         <p className="text-sf-muted text-sm">{answeredKind === 'plain' ? 'A plain problem' : answeredKind === 'word' ? 'A word problem' : 'Your problem'}</p>
@@ -281,6 +289,7 @@ export function TutorScreen({ profile, onBack, onProfileChange, deps = {}, share
             deps={deps}
             onRetype={() => setRetyping(answeredText)}
             onMaths={() => setMathsStarted(true)}
+            below={stop}
           />
         ))}
       </div>
@@ -384,10 +393,6 @@ export function TutorScreen({ profile, onBack, onProfileChange, deps = {}, share
     );
   }
 
-  const stop = session && farewell === null && retyping === null && (
-    <button onClick={() => void stopForNow()} className={`${SECONDARY} mt-6`} style={TAP}>Stop for now</button>
-  );
-
   if (view.kind === 'parent') {
     return (
       <GrownUps
@@ -407,7 +412,7 @@ export function TutorScreen({ profile, onBack, onProfileChange, deps = {}, share
       {header}
       <div className="max-w-lg md:max-w-4xl mx-auto px-4 py-5">
         {body}
-        {stop}
+        {!stopInReading && stop}
       </div>
     </div>
   );
