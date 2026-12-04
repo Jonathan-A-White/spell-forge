@@ -1,6 +1,7 @@
 // tests/e2e/phone/fill-marks.spec.ts: Fill on the 1 times table (mw-g2cslw4.24) at a phone's 390x844, in a real browser, on the built app (the config's preview, the phone project).
-// A wrong tile on a row marks the row and the tile with a cross (a shot just after it), a right one marks the row with a tick (a shot just after it), and the last row of
-// the list sits fully inside the scroll box and above the Ask button, with the tray of tiles still there and again once every row is filled.
+// A wrong tile on a row marks the row and the tile with a cross and the row Missed for the round (a shot just after it, mw-g2cslw4.25), a right one marks the row with a tick (a shot just
+// after it), and the last row of the list sits fully inside the scroll box and above the Ask button, with the tray of tiles still there and again once the round is over; the round's end
+// shows the count and 'Drill the ones I missed (1)' (a shot), which opens a Drill of that one row.
 //
 // Run: npx playwright test tests/e2e/phone/fill-marks.spec.ts --project=phone (npm run test:phone -- tests/e2e/phone/fill-marks.spec.ts; it builds the app and serves it on this worktree's own port).
 import { expect, test, type Locator, type Page } from '@playwright/test';
@@ -86,7 +87,7 @@ test('Fill marks a wrong tile with a cross and a right one with a tick, and the 
   // --- An untried row carries no mark ---
   await expect(rowFor(5)).not.toHaveAttribute('data-mark', /.+/);
 
-  // --- A wrong tile: the row and the tile are marked with a cross; a shot just after ---
+  // --- A wrong tile: the row (Missed, closed to a second tile) and the tile are marked with a cross; a shot just after ---
   await rowFor(5).scrollIntoViewIfNeeded();
   await tileFor('6').click();
   await rowFor(5).getByRole('button').click();
@@ -94,32 +95,49 @@ test('Fill marks a wrong tile with a cross and a right one with a tick, and the 
   await expect(tileFor('6')).toHaveAttribute('data-mark', 'wrong');
   await expect(rowFor(5).locator('[data-mark-icon="wrong"]')).toContainText('✗');
   await expect(tileFor('6').locator('[data-mark-icon="wrong"]')).toContainText('✗');
+  await expect(rowFor(5)).toContainText('Missed');
+  await expect(rowFor(5)).toContainText('= 5');
+  await expect(rowFor(5)).toHaveAttribute('data-state', 'missed');
   await expect(page.getByTestId('fill-note')).toContainText('Not that one.');
   await expect(rowFor(4)).not.toHaveAttribute('data-mark', /.+/);
   await shot(page, 'fill-marks-wrong');
 
-  // --- A right tile: the row is marked with a tick; a shot just after ---
-  await tileFor('5').click();
-  await rowFor(5).getByRole('button').click();
-  await expect(rowFor(5)).toHaveAttribute('data-mark', 'right');
-  await expect(rowFor(5).locator('[data-mark-icon="right"]')).toContainText('✓');
+  // --- A second tile on the missed row is refused; a right tile on another row marks that row with a tick; a shot just after ---
+  await tileFor('4').click();
+  await rowFor(5).getByRole('button').click({ force: true });
+  await expect(rowFor(5)).toHaveAttribute('data-state', 'missed');
+  await expect(tileFor('4')).toBeVisible();
+  await rowFor(4).getByRole('button').click();
+  await expect(rowFor(4)).toHaveAttribute('data-mark', 'right');
+  await expect(rowFor(4).locator('[data-mark-icon="right"]')).toContainText('✓');
+  await expect(rowFor(5)).toHaveAttribute('data-mark', 'wrong');
   await expect(tileFor('6')).not.toHaveAttribute('data-mark', /.+/);
   await shot(page, 'fill-marks-right');
 
   // --- The last row is whole and clear of Ask, with the tray still there ---
   await lastRowClearOfAsk(page, rowFor(12));
 
-  // --- And once every row is filled, the tray is gone and the last row is still clear of Ask ---
+  // --- And once every row is right or missed, the tray is gone and the last row is still clear of Ask ---
   for (let a = 0; a <= 12; a += 1) {
-    if (a === 5) continue;
+    if (a === 4 || a === 5) continue;
     await rowFor(a).scrollIntoViewIfNeeded();
     await tileFor(String(a)).click();
     await rowFor(a).getByRole('button').click();
     await expect(rowFor(a)).toHaveAttribute('data-mark', 'right');
   }
-  await expect(page.getByTestId('fill-done')).toBeVisible();
+  await expect(page.getByTestId('fill-done')).toHaveText('12 right, 1 missed');
+  await expect(page.getByRole('button', { name: 'Drill the ones I missed (1)' })).toBeVisible();
   await lastRowClearOfAsk(page, rowFor(12));
-  await shot(page, 'fill-marks-done');
+  await page.getByTestId('fill-rows').evaluate((box) => ((box as HTMLElement).scrollTop = 0));
+  await shot(page, 'fill-round-end');
+
+  // --- 'Drill the ones I missed' opens a Drill of that one row ---
+  await page.getByRole('button', { name: 'Drill the ones I missed (1)' }).click();
+  const drillRows = page.getByRole('list', { name: 'Drill the 1 times table' });
+  await expect(drillRows.getByRole('listitem')).toHaveCount(13);
+  await expect(drillRows.locator('li[data-state="blank"]')).toHaveCount(1);
+  await expect(drillRows.getByTestId('row-1 × 5')).toHaveAttribute('data-state', 'blank');
+  await shot(page, 'fill-missed-drill');
 
   expect(pageErrors).toEqual([]);
 });
