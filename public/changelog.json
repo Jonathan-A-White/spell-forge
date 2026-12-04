@@ -1,5 +1,12 @@
 [
   {
+    "version": "0.2.40",
+    "date": "2026-12-04",
+    "story": "mw-g2cslw4.64",
+    "kind": "fixed",
+    "text": "Tapping a row that is already filled in the times table game now tells you it is filled already, instead of doing nothing."
+  },
+  {
     "version": "0.2.39",
     "date": "2026-12-04",
     "story": "mw-g2cslw4.82",
