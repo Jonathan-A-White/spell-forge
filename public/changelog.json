@@ -1,5 +1,12 @@
 [
   {
+    "version": "0.2.38",
+    "date": "2026-12-04",
+    "story": "mw-g2cslw4.63",
+    "kind": "fixed",
+    "text": "In the word-unscramble game, a child on a phone can now drag a letter onto a slot, not only tap it."
+  },
+  {
     "version": "0.2.37",
     "date": "2026-12-04",
     "story": "mw-g2cslw4.62",
