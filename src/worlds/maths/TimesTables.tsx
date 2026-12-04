@@ -11,12 +11,15 @@ import { DEFAULT_EXTENT, type Extent, type Levels } from 'learn-kit/table';
 import { sayWord } from '../../audio/speech';
 import { useReportScreen } from '../../shell/report-screen';
 import { tableLevels, tableNeed, timesTable } from '../../learn/maths';
-import { storageKeep, type MathsKeep, type MathsKept } from './maths-store';
+import { storageKeep, timingOn, type MathsKeep, type MathsKept } from './maths-store';
+import { storageFactStore, type FactStore, type FactsKept } from './fact-store';
 import {
   CHIPS,
   CHIP_LABEL,
   TIMES_TABLES_SCREEN_NAME,
   PLAYGROUND_LABEL,
+  TIME_ME_LABEL,
+  bestWords,
   howSolid,
   playgroundFact,
   needLine,
@@ -25,6 +28,7 @@ import {
   standings,
   stripReading,
   tablesShown,
+  timeMeOffered,
   timesTablesRule,
 } from './times-tables-list';
 import { StripKey, TableStrip } from './table-strip';
@@ -32,6 +36,7 @@ import { clearPlace, peekPlace, type TimesTablesMode } from './times-tables-plac
 import { makeSolidLabel } from './solid-round';
 import { TableDrill } from './times-table-drill';
 import { TableFill } from './times-table-fill';
+import { TableTimed } from './times-table-timed';
 import { Playground, type Fact } from './playground';
 import { openTablesOf, type LookUp } from './practice-table';
 
@@ -40,6 +45,10 @@ export interface TimesTablesProps {
   profileId?: string;
   /** The child's keep; the phone's own (localStorage) when absent. */
   keep?: MathsKeep;
+  /** The child's facts and the times of Time me; the phone's own (localStorage) when absent. */
+  facts?: FactStore;
+  /** The clock Time me reads, in ms; performance.now when absent. A test turns its own. */
+  clock?: () => number;
   /** Says a line out loud; the one speech engine's English voice when absent. */
   speak?: (text: string) => Promise<void>;
   /** "Make ×4 solid": opens Math aimed at the table (solid-round.ts). No such button when absent. */
@@ -50,16 +59,20 @@ export interface TimesTablesProps {
 const TAP = { minHeight: 'var(--sf-tap-target-size)' } as const;
 const BUTTON = 'px-4 sf-control font-bold active:scale-[0.97] transition-transform';
 
-export function TimesTables({ profileId, keep: givenKeep, speak, onMakeSolid, onBack }: TimesTablesProps) {
+export function TimesTables({ profileId, keep: givenKeep, facts: givenFacts, clock, speak, onMakeSolid, onBack }: TimesTablesProps) {
   const keep = useMemo(() => givenKeep ?? storageKeep(profileId ?? 'learner'), [givenKeep, profileId]);
+  const facts = useMemo(() => givenFacts ?? storageFactStore(profileId ?? 'learner'), [givenFacts, profileId]);
   const [levels, setLevels] = useState<Levels | null>(null);
   // the tries of each table, which the need line counts (the levels alone do not hold them)
   const [tries, setTries] = useState<NonNullable<MathsKept['tableTries']>>({});
   // the marks and held pieces of each table, which its strip draws (a keep from before the path has none: every row new)
   const [paths, setPaths] = useState<NonNullable<MathsKept['tablePath']>>({});
+  // Time me: whether a grown-up has it on, and each table's rounds (its best is shown beside Solid on the list)
+  const [timing, setTiming] = useState(true);
+  const [times, setTimes] = useState<FactsKept['times']>({});
   const [extent, setExtent] = useState<Extent>(DEFAULT_EXTENT);
   // A place held for this screen (a tutor's "go" to one table) opens it on Learn, Drill or Fill; a screen opened by hand shows the list.
-  const [at, setAt] = useState<{ mode: Exclude<TimesTablesMode, 'list'>; table: number; ring?: string; lit?: number[] } | null>(() => {
+  const [at, setAt] = useState<{ mode: Exclude<TimesTablesMode, 'list'>; table: number; ring?: string; lit?: number[]; only?: string[] } | null>(() => {
     const place = peekPlace();
     return place.mode !== 'list' && place.table !== undefined
       ? { mode: place.mode, table: place.table, ...(place.ring ? { ring: place.ring } : {}), ...(place.lit ? { lit: place.lit } : {}) }
@@ -76,16 +89,23 @@ export function TimesTables({ profileId, keep: givenKeep, speak, onMakeSolid, on
 
   useEffect(() => {
     let alive = true;
-    void keep.load().then((kept) => {
+    void Promise.all([keep.load(), facts.load()]).then(([kept, all]) => {
       if (!alive) return;
-      setLevels(tableLevels(kept));
+      const read = tableLevels(kept);
+      setLevels(read);
+      // A held place of Time me on a table that does not offer it (not solid, a row to mend, or Time me off) opens the list: no clock is ever shown before accuracy.
+      setAt((now) =>
+        now?.mode === 'time' && !timeMeOffered(read.get(tableNeed(now.table)) === 'solid', kept.tablePath?.[String(now.table)] ?? {}, timingOn(kept)) ? null : now,
+      );
       setTries(kept.tableTries ?? {});
       setPaths(kept.tablePath ?? {});
+      setTiming(timingOn(kept));
+      setTimes(all.times);
     });
     return () => {
       alive = false;
     };
-  }, [keep, reads]);
+  }, [keep, facts, reads]);
 
   // The place is taken once: it is let go as the screen is drawn (peeked above, so a render drawn twice reads it twice).
   useEffect(() => {
@@ -93,10 +113,11 @@ export function TimesTables({ profileId, keep: givenKeep, speak, onMakeSolid, on
   }, []);
 
   // what the tutor is told never holds a product
-  const doing = { learn: 'Studying', drill: 'Drilling', fill: 'Filling' } as const;
+  const doing = { learn: 'Studying the', drill: 'Drilling the', fill: 'Filling the', time: 'Timing himself on the' } as const;
   const mode = at?.mode === 'fill' && missedDrill ? 'drill' : at?.mode;
-  useReportScreen(TIMES_TABLES_SCREEN_NAME, at === null || mode === undefined ? ['Choosing a times table'] : [`${doing[mode]} the ${at.table} times table`]);
+  useReportScreen(TIMES_TABLES_SCREEN_NAME, at === null || mode === undefined ? ['Choosing a times table'] : [`${doing[mode]} ${at.table} times table`]);
 
+  const sayIt = speak ?? ((text: string) => sayWord(text, 'en'));
   const leave = () => {
     setMissedDrill(false);
     setAt(null);
@@ -139,6 +160,9 @@ export function TimesTables({ profileId, keep: givenKeep, speak, onMakeSolid, on
             onLearn={open('learn')}
             onDrill={open('drill')}
             onFill={open('fill')}
+            onTime={open('time')}
+            timing={timing}
+            times={times}
             onMakeSolid={onMakeSolid}
           />
         )}
@@ -148,7 +172,18 @@ export function TimesTables({ profileId, keep: givenKeep, speak, onMakeSolid, on
           </p>
         )}
         {levels !== null && at?.mode === 'learn' && <Learn table={at.table} lit={at.lit} speak={speak} />}
-        {levels !== null && at?.mode === 'drill' && <TableDrill table={at.table} keep={keep} ringed={at.ring} onDone={leave} />}
+        {levels !== null && at?.mode === 'drill' && <TableDrill key={at.only?.join() ?? 'all'} table={at.table} keep={keep} ringed={at.ring} only={at.only} onDone={leave} />}
+        {levels !== null && at?.mode === 'time' && (
+          <TableTimed
+            table={at.table}
+            keep={keep}
+            facts={facts}
+            clock={clock}
+            speak={sayIt}
+            onDrillMissed={(rows) => setAt({ mode: 'drill', table: at.table, only: rows })}
+            onDone={leave}
+          />
+        )}
         {levels !== null && at?.mode === 'fill' && <TableFill table={at.table} keep={keep} onDone={leave} onDrilling={setMissedDrill} />}
       </div>
     </div>
@@ -196,10 +231,13 @@ interface TableListProps {
   onLearn: (table: number) => void;
   onDrill: (table: number) => void;
   onFill: (table: number) => void;
+  onTime: (table: number) => void;
+  timing: boolean;
+  times: FactsKept['times'];
   onMakeSolid?: (table: number) => void;
 }
 
-function TableList({ levels, tries, paths, extent, onExtent, onLearn, onDrill, onFill, onMakeSolid }: TableListProps) {
+function TableList({ levels, tries, paths, extent, onExtent, onLearn, onDrill, onFill, onTime, timing, times, onMakeSolid }: TableListProps) {
   const standing = standings(levels, extent);
   const shown = tablesShown(standing, extent);
   const noneOpen = [...standing.keys()].every((table) => levels.get(tableNeed(table)) === 'notYet');
@@ -234,6 +272,7 @@ function TableList({ levels, tries, paths, extent, onExtent, onLearn, onDrill, o
         {shown.map((table) => {
           const open = standing.get(table) === 'open';
           const solid = levels.get(tableNeed(table)) === 'solid';
+          const best = times[String(table)]?.best;
           return (
             <li key={table} data-testid={`table-${table}`} className="flex flex-col gap-2 px-4 py-2 rounded-xl bg-sf-surface border border-sf-border">
               <div className="flex items-center justify-between gap-3">
@@ -241,7 +280,11 @@ function TableList({ levels, tries, paths, extent, onExtent, onLearn, onDrill, o
                   <span className="text-sf-heading font-bold text-lg">×{table}</span>
                   {open ? (
                     <>
-                      <span className="text-sf-text text-sm">{solid ? 'Solid' : 'Learning'}</span>
+                      <span className="text-sf-text text-sm">
+                        {solid ? 'Solid' : 'Learning'}
+                        {/* his best, beside Solid: only while Time me is on and the table has been timed */}
+                        {solid && timing && best && ` · ${bestWords(best)}`}
+                      </span>
                     </>
                   ) : (
                     <span className="text-sf-muted text-sm">
@@ -280,6 +323,12 @@ function TableList({ levels, tries, paths, extent, onExtent, onLearn, onDrill, o
                   <span data-testid="table-words" className="text-sf-muted text-sm">
                     {stripReading(table, paths[String(table)] ?? {}, tries[String(table)] ?? [], rule).words}
                   </span>
+                  {/* Time me: a quiet button on a table that is solid with no row to mend, while a grown-up has it on */}
+                  {timeMeOffered(solid, paths[String(table)] ?? {}, timing) && (
+                    <button type="button" onClick={() => onTime(table)} style={TAP} className={`${BUTTON} self-start border border-sf-border bg-sf-surface text-sf-text`}>
+                      {TIME_ME_LABEL}
+                    </button>
+                  )}
                   {/* the aimed round: a quiet button on every open table that is not solid */}
                   {!solid && onMakeSolid && (
                     <button type="button" onClick={() => onMakeSolid(table)} style={TAP} className={`${BUTTON} self-start border border-sf-border bg-sf-surface text-sf-text`}>
