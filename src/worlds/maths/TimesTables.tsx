@@ -10,7 +10,20 @@ import { sayWord } from '../../audio/speech';
 import { useReportScreen } from '../../shell/report-screen';
 import { tableLevels, tableNeed, timesTable } from '../../learn/maths';
 import { storageKeep, type MathsKeep, type MathsKept } from './maths-store';
-import { CHIPS, CHIP_LABEL, TIMES_TABLES_SCREEN_NAME, howSolid, needLine, opensWhen, say, standings, tablesShown } from './times-tables-list';
+import {
+  CHIPS,
+  CHIP_LABEL,
+  TIMES_TABLES_SCREEN_NAME,
+  howSolid,
+  needLine,
+  opensWhen,
+  say,
+  standings,
+  stripReading,
+  tablesShown,
+  timesTablesRule,
+} from './times-tables-list';
+import { StripKey, TableStrip } from './table-strip';
 import { clearPlace, peekPlace, type TimesTablesMode } from './times-tables-place';
 import { TableDrill } from './times-table-drill';
 import { TableFill } from './times-table-fill';
@@ -33,6 +46,8 @@ export function TimesTables({ profileId, keep: givenKeep, speak, onBack }: Times
   const [levels, setLevels] = useState<Levels | null>(null);
   // the tries of each table, which the need line counts (the levels alone do not hold them)
   const [tries, setTries] = useState<NonNullable<MathsKept['tableTries']>>({});
+  // the marks and held pieces of each table, which its strip draws (a keep from before the path has none: every row new)
+  const [paths, setPaths] = useState<NonNullable<MathsKept['tablePath']>>({});
   const [extent, setExtent] = useState<Extent>(DEFAULT_EXTENT);
   // A place held for this screen (a tutor's "go" to one table) opens it on Learn, Drill or Fill; a screen opened by hand shows the list.
   const [at, setAt] = useState<{ mode: Exclude<TimesTablesMode, 'list'>; table: number; ring?: string } | null>(() => {
@@ -49,6 +64,7 @@ export function TimesTables({ profileId, keep: givenKeep, speak, onBack }: Times
       if (!alive) return;
       setLevels(tableLevels(kept));
       setTries(kept.tableTries ?? {});
+      setPaths(kept.tablePath ?? {});
     });
     return () => {
       alive = false;
@@ -85,7 +101,16 @@ export function TimesTables({ profileId, keep: givenKeep, speak, onBack }: Times
         {levels === null && <p className="text-sf-muted">One moment...</p>}
 
         {levels !== null && at === null && (
-          <TableList levels={levels} tries={tries} extent={extent} onExtent={setExtent} onLearn={open('learn')} onDrill={open('drill')} onFill={open('fill')} />
+          <TableList
+            levels={levels}
+            tries={tries}
+            paths={paths}
+            extent={extent}
+            onExtent={setExtent}
+            onLearn={open('learn')}
+            onDrill={open('drill')}
+            onFill={open('fill')}
+          />
         )}
         {levels !== null && at !== null && (
           <p className="text-sf-muted text-sm mb-3" data-testid="table-need">
@@ -103,6 +128,7 @@ export function TimesTables({ profileId, keep: givenKeep, speak, onBack }: Times
 interface TableListProps {
   levels: Levels;
   tries: NonNullable<MathsKept['tableTries']>;
+  paths: NonNullable<MathsKept['tablePath']>;
   extent: Extent;
   onExtent: (extent: Extent) => void;
   onLearn: (table: number) => void;
@@ -110,10 +136,11 @@ interface TableListProps {
   onFill: (table: number) => void;
 }
 
-function TableList({ levels, tries, extent, onExtent, onLearn, onDrill, onFill }: TableListProps) {
+function TableList({ levels, tries, paths, extent, onExtent, onLearn, onDrill, onFill }: TableListProps) {
   const standing = standings(levels, extent);
   const shown = tablesShown(standing, extent);
   const noneOpen = [...standing.keys()].every((table) => levels.get(tableNeed(table)) === 'notYet');
+  const rule = timesTablesRule();
   return (
     <div className="flex flex-col gap-4">
       <div role="group" aria-label="Show" className="flex flex-wrap gap-2">
@@ -131,6 +158,8 @@ function TableList({ levels, tries, extent, onExtent, onLearn, onDrill, onFill }
         ))}
       </div>
 
+      <StripKey />
+
       {noneOpen && <p className="text-sf-muted text-sm">No table is open yet. A grown-up can open one in Grown-ups.</p>}
       {shown.length === 0 && (
         <p role="status" className="text-sf-text">
@@ -143,47 +172,52 @@ function TableList({ levels, tries, extent, onExtent, onLearn, onDrill, onFill }
           const open = standing.get(table) === 'open';
           const solid = levels.get(tableNeed(table)) === 'solid';
           return (
-            <li
-              key={table}
-              data-testid={`table-${table}`}
-              className="flex items-center justify-between gap-3 px-4 py-2 rounded-xl bg-sf-surface border border-sf-border"
-            >
-              <div className="flex flex-col">
-                <span className="text-sf-heading font-bold text-lg">×{table}</span>
-                {open ? (
-                  <>
-                    <span className="text-sf-text text-sm">{solid ? 'Solid' : 'Learning'}</span>
-                    {!solid && <span className="text-sf-muted text-sm">{needLine(tries[String(table)] ?? [])}</span>}
-                  </>
-                ) : (
-                  <span className="text-sf-muted text-sm">
-                    {standing.get(table) === 'notYet' ? 'Not yet' : 'Locked'}
-                    {': '}
-                    {opensWhen(table, levels)}
-                  </span>
+            <li key={table} data-testid={`table-${table}`} className="flex flex-col gap-2 px-4 py-2 rounded-xl bg-sf-surface border border-sf-border">
+              <div className="flex items-center justify-between gap-3">
+                <div className="flex flex-col">
+                  <span className="text-sf-heading font-bold text-lg">×{table}</span>
+                  {open ? (
+                    <>
+                      <span className="text-sf-text text-sm">{solid ? 'Solid' : 'Learning'}</span>
+                    </>
+                  ) : (
+                    <span className="text-sf-muted text-sm">
+                      {standing.get(table) === 'notYet' ? 'Not yet' : 'Locked'}
+                      {': '}
+                      {opensWhen(table, levels)}
+                    </span>
+                  )}
+                </div>
+                {open && (
+                  <div className="flex flex-wrap justify-end gap-2">
+                    {(
+                      [
+                        ['Learn', onLearn],
+                        ['Drill', onDrill],
+                        ['Fill', onFill],
+                      ] as const
+                    ).map(([word, go]) => (
+                      <button
+                        key={word}
+                        type="button"
+                        onClick={() => go(table)}
+                        aria-label={`${word} the ×${table} table`}
+                        style={TAP}
+                        className={`${BUTTON} ${word === 'Learn' ? 'bg-sf-primary text-sf-primary-text' : 'bg-sf-surface border border-sf-border text-sf-text'}`}
+                      >
+                        {word}
+                      </button>
+                    ))}
+                  </div>
                 )}
               </div>
               {open && (
-                <div className="flex flex-wrap justify-end gap-2">
-                  {(
-                    [
-                      ['Learn', onLearn],
-                      ['Drill', onDrill],
-                      ['Fill', onFill],
-                    ] as const
-                  ).map(([word, go]) => (
-                    <button
-                      key={word}
-                      type="button"
-                      onClick={() => go(table)}
-                      aria-label={`${word} the ×${table} table`}
-                      style={TAP}
-                      className={`${BUTTON} ${word === 'Learn' ? 'bg-sf-primary text-sf-primary-text' : 'bg-sf-surface border border-sf-border text-sf-text'}`}
-                    >
-                      {word}
-                    </button>
-                  ))}
-                </div>
+                <>
+                  <TableStrip table={table} path={paths[String(table)] ?? {}} tries={tries[String(table)] ?? []} rule={rule} />
+                  <span data-testid="table-words" className="text-sf-muted text-sm">
+                    {stripReading(table, paths[String(table)] ?? {}, tries[String(table)] ?? [], rule).words}
+                  </span>
+                </>
               )}
             </li>
           );

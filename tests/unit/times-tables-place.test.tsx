@@ -8,6 +8,7 @@ import { LIST_PLACE, clearPlace, holdPlace, peekPlace, takePlace, tidyPlace } fr
 import { TimesTables } from '../../src/worlds/maths/TimesTables';
 import { howSolid, needLine, opensWhen, timesTablesRule } from '../../src/worlds/maths/times-tables-list';
 import { memoryKeep } from '../../src/worlds/maths/maths-store';
+import { rightsToSolid } from '../../src/learn/maths';
 
 beforeEach(() => {
   cleanup();
@@ -39,8 +40,14 @@ describe('times-tables-place.ts: the held place', () => {
   });
 
   it('opens Learn only on a whole table from 0 to 12, else the list', () => {
-    expect(tidyPlace({ mode: 'learn', table: 0 })).toEqual({ mode: 'learn', table: 0 });
-    expect(tidyPlace({ mode: 'learn', table: 12 })).toEqual({ mode: 'learn', table: 12 });
+    expect(tidyPlace({ mode: 'learn', table: 0 })).toEqual({
+      mode: 'learn',
+      table: 0,
+    });
+    expect(tidyPlace({ mode: 'learn', table: 12 })).toEqual({
+      mode: 'learn',
+      table: 12,
+    });
     expect(tidyPlace({ mode: 'learn', table: 13 })).toBe(LIST_PLACE);
     expect(tidyPlace({ mode: 'learn', table: 2.5 })).toBe(LIST_PLACE);
     expect(tidyPlace({ mode: 'learn' })).toBe(LIST_PLACE);
@@ -70,7 +77,11 @@ describe('opensWhen: what a table that is not open waits for', () => {
 describe('TimesTables at a held place', () => {
   it('opens Learn on the held table, never showing the list first', async () => {
     holdPlace({ mode: 'learn', table: 4 });
-    render(createElement(TimesTables, { keep: memoryKeep({ placement: null, tries: {}, tables: [1, 2, 3, 4] }) }));
+    render(
+      createElement(TimesTables, {
+        keep: memoryKeep({ placement: null, tries: {}, tables: [1, 2, 3, 4] }),
+      }),
+    );
     expect(await screen.findByRole('list', { name: 'The 4 times table' })).toBeInTheDocument();
     expect(screen.queryByRole('list', { name: 'Times tables' })).toBeNull();
   });
@@ -93,7 +104,12 @@ describe('what a table needs to go solid, read from the rule', () => {
   });
 
   it('counts only the last of the tries', () => {
-    expect(needLine([true, true, true, true, false, false, false, false], { right: 4, of: 5 })).toBe('Solid at 4 of 5 right in Math: 1 so far');
+    expect(
+      needLine([true, true, true, true, false, false, false, false], {
+        right: 4,
+        of: 5,
+      }),
+    ).toBe('Solid at 4 of 5 right in Math: 1 so far');
   });
 
   it('says 0 so far for a table never tried', () => {
@@ -110,16 +126,28 @@ describe('the list says what each Learning table needs', () => {
   const rule = timesTablesRule();
 
   it('shows the rule and the count on a Learning table', async () => {
-    const keep = memoryKeep({ placement: null, tries: {}, tables: [2], tableTries: { '2': [false, true, true] } });
+    const keep = memoryKeep({
+      placement: null,
+      tries: {},
+      tables: [2],
+      tableTries: { '2': [false, true, true] },
+    });
     render(createElement(TimesTables, { keep }));
     const row = await screen.findByTestId('table-2');
     expect(row).toHaveTextContent('Learning');
-    expect(row).toHaveTextContent(`Solid at ${rule.right} of ${rule.of} right in Math: 2 so far`);
+    // the count on the list is the steps left, 'N more right in Math' (mw-g2cslw4.46); the table's own screen keeps 'N so far'
+    expect(row).toHaveTextContent(`${rightsToSolid([false, true, true], rule)} more right in Math`);
+    expect(row).not.toHaveTextContent('so far');
   });
 
   it('shows no need line on a solid table', async () => {
     const tries = Array.from({ length: rule.of }, () => true);
-    const keep = memoryKeep({ placement: null, tries: {}, tables: [2], tableTries: { '2': tries } });
+    const keep = memoryKeep({
+      placement: null,
+      tries: {},
+      tables: [2],
+      tableTries: { '2': tries },
+    });
     render(createElement(TimesTables, { keep }));
     const row = await screen.findByTestId('table-2');
     expect(row).toHaveTextContent('Solid');
@@ -127,17 +155,121 @@ describe('the list says what each Learning table needs', () => {
   });
 
   it('says how a table goes solid when Solid only has none to list', async () => {
-    render(createElement(TimesTables, { keep: memoryKeep({ placement: null, tries: {}, tables: [2] }) }));
+    render(
+      createElement(TimesTables, {
+        keep: memoryKeep({ placement: null, tries: {}, tables: [2] }),
+      }),
+    );
     fireEvent.click(await screen.findByRole('button', { name: 'Solid only' }));
     const status = await screen.findByRole('status');
     expect(status).toHaveTextContent('No table is solid yet.');
     expect(status).toHaveTextContent(howSolid(rule));
   });
 
-  it('carries the same line on the table\'s own screen', async () => {
+  it("carries the same line on the table's own screen", async () => {
     holdPlace({ mode: 'learn', table: 2 });
-    const keep = memoryKeep({ placement: null, tries: {}, tables: [2], tableTries: { '2': [true, true] } });
+    const keep = memoryKeep({
+      placement: null,
+      tries: {},
+      tables: [2],
+      tableTries: { '2': [true, true] },
+    });
     render(createElement(TimesTables, { keep }));
     expect(await screen.findByText(`Solid at ${rule.right} of ${rule.of} right in Math: 2 so far`)).toBeInTheDocument();
+  });
+});
+
+describe('the strip and its words on the list (mw-g2cslw4.46)', () => {
+  const rule = timesTablesRule();
+  const cellsOf = (row: HTMLElement) => [...row.querySelectorAll<HTMLElement>('[data-testid="table-strip"] [data-row]')];
+
+  it("shows an open learning table's strip with its words", async () => {
+    const keep = memoryKeep({
+      placement: null,
+      tries: {},
+      tables: [2],
+      tableTries: { '2': [true, true, true] },
+      tablePath: {
+        '2': {
+          rows: { '0': 'known', '1': 'known', '2': 'nearly', '3': 'missed' },
+          held: [[0, 3]],
+        },
+      },
+    });
+    render(createElement(TimesTables, { keep }));
+    const row = await screen.findByTestId('table-2');
+    const strip = row.querySelector('[data-testid="table-strip"]') as HTMLElement;
+    expect(strip).not.toBeNull();
+    expect(
+      cellsOf(row)
+        .map((c) => c.dataset.state)
+        .slice(0, 5),
+    ).toEqual(['known', 'known', 'nearly', 'missed', 'new']);
+    expect(strip.getAttribute('aria-label')).toContain('You hold rows 0 to 3.');
+    expect(row.querySelector('[data-testid="table-words"]')).toHaveTextContent(
+      `You know 2 of 13. ${rightsToSolid([true, true, true], rule)} more right in Math.`,
+    );
+  });
+
+  it('names how many more right in Math, and the number follows the tries', async () => {
+    const keep = memoryKeep({
+      placement: null,
+      tries: {},
+      tables: [2, 3],
+      tableTries: { '2': [], '3': [true, true, true] },
+    });
+    render(createElement(TimesTables, { keep }));
+    const two = await screen.findByTestId('table-2');
+    expect(two.querySelector('[data-testid="table-words"]')).toHaveTextContent(`${rule.right} more right in Math.`);
+    const three = screen.getByTestId('table-3');
+    expect(three.querySelector('[data-testid="table-words"]')).toHaveTextContent(`${rightsToSolid([true, true, true], rule)} more right in Math.`);
+    expect(rightsToSolid([true, true, true], rule)).toBeLessThan(rule.right);
+  });
+
+  it('shows a solid table with its strip and the word Solid, and no steps left', async () => {
+    const tries = Array.from({ length: rule.of }, () => true);
+    const keep = memoryKeep({
+      placement: null,
+      tries: {},
+      tables: [2],
+      tableTries: { '2': tries },
+    });
+    render(createElement(TimesTables, { keep }));
+    const row = await screen.findByTestId('table-2');
+    expect(row.querySelector('[data-testid="table-strip"]')).not.toBeNull();
+    expect(cellsOf(row).every((c) => c.dataset.state === 'known')).toBe(true);
+    expect(row).not.toHaveTextContent('more right in Math');
+  });
+
+  it('shows 13 new cells and no error for a keep with no tablePath', async () => {
+    const keep = memoryKeep({ placement: null, tries: {}, tables: [2] });
+    render(createElement(TimesTables, { keep }));
+    const row = await screen.findByTestId('table-2');
+    const cells = cellsOf(row);
+    expect(cells).toHaveLength(13);
+    expect(cells.every((c) => c.dataset.state === 'new')).toBe(true);
+    expect(row.querySelector('[data-testid="table-words"]')).toHaveTextContent('You know 0 of 13.');
+  });
+
+  it('shows no strip on a table that is not open', async () => {
+    const keep = memoryKeep({ placement: null, tries: {}, tables: [2] });
+    render(createElement(TimesTables, { keep }));
+    const locked = await screen.findByTestId('table-4');
+    expect(locked.querySelector('[data-testid="table-strip"]')).toBeNull();
+  });
+
+  it('puts the key of four cells under the chips', async () => {
+    render(
+      createElement(TimesTables, {
+        keep: memoryKeep({ placement: null, tries: {}, tables: [2] }),
+      }),
+    );
+    const key = await screen.findByTestId('strip-key');
+    expect(key).toHaveTextContent('Know it');
+    expect(key).toHaveTextContent('Nearly');
+    expect(key).toHaveTextContent('Look again');
+    expect(key).toHaveTextContent('New');
+    const chips = screen.getByRole('group', { name: 'Show' });
+    expect(chips.compareDocumentPosition(key) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 });

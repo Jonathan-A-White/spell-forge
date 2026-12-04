@@ -37,6 +37,24 @@ async function buttonIsInTheHeadingRow(page: Page): Promise<void> {
   expect(middle).toBeLessThanOrEqual(heading.y + heading.height);
 }
 
+/** A table's strip is inside its row's box and one line high: every cell and the end marks sit in one band, a cell tall. */
+async function stripFitsItsRow(page: Page, testId: string): Promise<void> {
+  const row = await page.getByTestId(testId).boundingBox();
+  const strip = await page.getByTestId(testId).getByTestId('table-strip').boundingBox();
+  const cells = await page.getByTestId(testId).locator('[data-row]').evaluateAll((els) => els.map((el) => el.getBoundingClientRect().top));
+  expect(row).not.toBeNull();
+  expect(strip).not.toBeNull();
+  if (!row || !strip) return;
+  expect(strip.x).toBeGreaterThanOrEqual(row.x);
+  expect(strip.y).toBeGreaterThanOrEqual(row.y);
+  expect(strip.x + strip.width).toBeLessThanOrEqual(row.x + row.width);
+  expect(strip.y + strip.height).toBeLessThanOrEqual(row.y + row.height);
+  // one line: not taller than a cell and its line, and every one of the 13 cells starts at the same height
+  expect(strip.height).toBeLessThanOrEqual(24);
+  expect(cells).toHaveLength(13);
+  expect(Math.max(...cells) - Math.min(...cells)).toBeLessThanOrEqual(1);
+}
+
 /** Keeps what a grown-up's ticks (×1, ×2, ×3) and the child's tries (×1 solid) leave on the phone, where the Maths keep puts them. */
 async function keepTheTables(page: Page): Promise<void> {
   await page.evaluate(async () => {
@@ -49,7 +67,11 @@ async function keepTheTables(page: Page): Promise<void> {
         all.onsuccess = () => resolve((all.result[0] as { id: string }).id);
       };
     });
-    const keep = { placement: null, tries: {}, tables: [1, 2, 3], tableTries: { '1': Array.from({ length: 12 }, () => true), '2': [true, true] } };
+    // x2 has a part-filled strip: rows 0 to 3 known and held, one nearly, one to look at, the rest new; x3 has none (a keep from before the path)
+    const tablePath = {
+      '2': { rows: { '0': 'known', '1': 'known', '2': 'known', '3': 'known', '4': 'nearly', '5': 'missed' }, held: [[0, 3]] },
+    };
+    const keep = { placement: null, tries: {}, tables: [1, 2, 3], tableTries: { '1': Array.from({ length: 12 }, () => true), '2': [true, true] }, tablePath };
     localStorage.setItem(`sf-maths-keep:${profileId}`, JSON.stringify(keep));
   });
 }
@@ -84,14 +106,22 @@ test('the Times tables screen: the list, its chips, a lock with its reason and L
   await expect(list.getByRole('listitem')).toHaveCount(13);
   await expect(page.getByTestId('table-1')).toContainText('Solid');
   await expect(page.getByTestId('table-2')).toContainText('Learning');
-  // the line under Learning: the rule in words and the 2 rights so far (the rule is the node's, 4 of 5 today)
-  await expect(page.getByTestId('table-2')).toContainText('Solid at 4 of 5 right in Math: 2 so far');
+  // the words under Learning: what he knows and the steps left to solid (2 rights of the node's 4 of 5 leave 2 more right in Math)
+  await expect(page.getByTestId('table-2').getByTestId('table-words')).toHaveText('You know 4 of 13. 2 more right in Math.');
+  await expect(page.getByTestId('strip-key')).toContainText('Look again');
+  await stripFitsItsRow(page, 'table-2');
+  await stripFitsItsRow(page, 'table-3');
+  await expect(page.getByTestId('table-3').getByTestId('table-strip').locator('[data-state="new"]')).toHaveCount(13);
+  await expect(page.getByTestId('table-2').getByTestId('table-strip').locator('[data-state="known"]')).toHaveCount(4);
   await expect(page.getByTestId('table-3')).toContainText('Learning');
   await expect(page.getByTestId('table-4')).toContainText('Locked');
   await expect(page.getByTestId('table-4')).toContainText('Opens when x3 is solid');
   await expect(page.getByTestId('table-4').getByRole('button')).toHaveCount(0);
   await fitsThePhone(page);
   await shot(page, 'times-tables-list');
+  // the Shell scrolls the list in a box of its own, so a second shot is taken with x2 and its part-filled strip in view
+  await page.getByTestId('table-3').scrollIntoViewIfNeeded();
+  await shot(page, 'times-tables-list-strip');
 
   // --- The chips change the list ---
   await page.getByRole('button', { name: 'Solid only' }).click();
