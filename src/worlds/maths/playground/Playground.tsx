@@ -141,7 +141,7 @@ export function Playground({ fact: given, onClose, speak, doneLabel = 'Done' }: 
     >
       {arrival !== 'done' && <style>{arrivalCss()}</style>}
       <div
-        className="mx-auto flex min-h-full max-w-lg flex-col gap-3 px-4"
+        className="mx-auto flex min-h-full max-w-lg flex-col gap-3 px-4 [@media(max-height:800px)]:gap-2"
         style={{ paddingTop: 'max(env(safe-area-inset-top), 1rem)', paddingBottom: 'max(env(safe-area-inset-bottom), 48px)' }}
       >
         <div className="flex items-center gap-2">
@@ -182,7 +182,7 @@ export function Playground({ fact: given, onClose, speak, doneLabel = 'Done' }: 
           />
         </div>
 
-        <div className="flex flex-wrap justify-center gap-x-6 gap-y-2">
+        <div className="flex flex-wrap justify-center gap-x-4 gap-y-2">
           <Stepper name="Rows" value={fact.rows} more="One more row" fewer="One row fewer" onMore={() => stepRows(1)} onFewer={() => stepRows(-1)} />
           <Stepper name="In a row" value={fact.cols} more="One more in each row" fewer="One fewer in each row" onMore={() => stepCols(1)} onFewer={() => stepCols(-1)} />
         </div>
@@ -218,20 +218,22 @@ interface StepperProps {
   onFewer: () => void;
 }
 
-/** One number with a minus and a plus: everything a drag does, for a child who cannot drag. Stops at 0 and at 12. */
+/** One number with a minus and a plus under its name (so that both steppers share a row at 360 wide): everything a drag does, for a child who cannot drag. Stops at 0 and at 12. */
 function Stepper({ name, value, more, fewer, onMore, onFewer }: StepperProps) {
   return (
-    <div role="group" aria-label={name} className="flex items-center gap-2">
+    <div role="group" aria-label={name} className="flex flex-col items-center gap-0.5">
       <span className="text-sm text-sf-muted">{name}</span>
-      <button style={TAP} className={QUIET} aria-label={fewer} disabled={value <= 0} onClick={onFewer}>
-        &minus;
-      </button>
-      <span data-testid="stepper-value" className="min-w-[2ch] text-center text-lg font-bold text-sf-heading">
-        {value}
-      </span>
-      <button style={TAP} className={QUIET} aria-label={more} disabled={value >= MAX_SIDE} onClick={onMore}>
-        +
-      </button>
+      <div className="flex items-center gap-2">
+        <button style={TAP} className={QUIET} aria-label={fewer} disabled={value <= 0} onClick={onFewer}>
+          &minus;
+        </button>
+        <span data-testid="stepper-value" className="min-w-[2ch] text-center text-lg font-bold text-sf-heading">
+          {value}
+        </span>
+        <button style={TAP} className={QUIET} aria-label={more} disabled={value >= MAX_SIDE} onClick={onMore}>
+          +
+        </button>
+      </div>
     </div>
   );
 }

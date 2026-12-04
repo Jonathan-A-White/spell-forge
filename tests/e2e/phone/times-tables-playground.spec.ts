@@ -1,0 +1,308 @@
+// tests/e2e/phone/times-tables-playground.spec.ts: the times tables playground (docs/times-tables-playground.md, Story 3, mw-g2cslw4.55) at a phone's 390x844, in a real
+// browser, on the built app (the config's preview, the phone project). The walk reaches a wrong 2 × 4 in Math the way times-tables-demo.spec.ts does, taps "Visualize it" and holds:
+//   - the playground is inside the window with nothing to scroll, at 390x844 and again at 360x740 (shots/playground-open.png is the first);
+//   - the two quiet buttons and Next of the feedback are each inside the window's width;
+//   - a mouse drag from the corner down one row and then left one dot changes the fact as his example does (2 × 4 > 3 × 4 > 3 × 3);
+//   - a touch drag sent through a CDP session (hasTouch on) moves the corner, scrolls nothing and meets no pointercancel (shots/playground-dragged.png);
+//   - no node is added to or taken from the board during the drags;
+//   - Escape closes it and the button has the focus again; no page error.
+// A second run with less motion emulated finds no transition or animation of the playground longer than 1 ms and no transition delay (the way look.spec.ts reads them).
+//
+// Run: npm run test:phone -- times-tables-playground (it builds the app and serves it on this worktree's own port).
+import { expect, test, type CDPSession, type Locator, type Page } from '@playwright/test';
+import { shot } from '../shot';
+import { leaveTheDoor } from '../door';
+import { noTapGuard } from '../tap-guard';
+import { TIMES_TABLES, mathsGraph } from '../../../src/learn/maths';
+import { VIEW_WIDTH, pegCenter, type Fact } from '../../../src/worlds/maths/playground/array-board';
+
+// hasTouch is on for the whole spec so that the CDP session's touch events reach the page as touch pointers; the mouse still sends mouse pointers.
+test.use({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block', hasTouch: true });
+
+const PIN = '2468';
+const pin = async (page: Page, digits: string): Promise<void> => {
+  for (const digit of digits) await page.getByRole('button', { name: digit, exact: true }).click();
+};
+
+/** Leaves times-tables the one topic Math is learning (see times-tables-demo.spec.ts), so 2 × 4 comes within a few questions. */
+async function onlyTheTablesLeft(page: Page, others: readonly string[]): Promise<void> {
+  await page.evaluate(async (ids) => {
+    const profileId = await new Promise<string>((resolve, reject) => {
+      const open = indexedDB.open('SpellForgeDB');
+      open.onerror = () => reject(open.error);
+      open.onsuccess = () => {
+        const all = open.result.transaction('profiles').objectStore('profiles').getAll();
+        all.onerror = () => reject(all.error);
+        all.onsuccess = () => resolve((all.result[0] as { id: string }).id);
+      };
+    });
+    const states = ids.map((id) => [id, { level: 'solid', since: Date.now(), how: 'e2e' }]);
+    localStorage.setItem(`sf-maths-graph:${profileId}`, JSON.stringify(states));
+  }, others);
+}
+
+/** Answers by the number tiles of the do form: one tap for each digit. */
+async function byTiles(form: Locator, answer: string): Promise<void> {
+  for (const digit of answer) await form.getByRole('button', { name: digit, exact: true }).click();
+}
+
+/** A new child, the ×4 table opened, then Math asked until 2 × 4 comes, answered 9: the feedback of a wrong times fact is on the screen. */
+async function aWrongTwoByFour(page: Page): Promise<void> {
+  await noTapGuard(page);
+  await page.goto('/spell-forge/');
+  await expect(page.getByRole('heading', { name: 'Welcome to Kestrel!' })).toBeVisible();
+  await page.getByPlaceholder('Enter your name').fill('Rowan');
+  await page.getByRole('button', { name: 'Next' }).click();
+  await page.getByRole('button', { name: 'Start Forging!' }).click();
+  await leaveTheDoor(page);
+  await expect(page.getByRole('heading', { name: 'Hey, Rowan!' })).toBeVisible();
+
+  // Grown-ups (the PIN gate, set the first time) > Math: where to start (so Math asks the tables) > Math: Times tables, tick x4
+  await page.getByRole('button', { name: /^Tutor/ }).click();
+  await expect(page.getByRole('heading', { name: 'Tutor', exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Grown-ups' }).click();
+  await expect(page.getByRole('heading', { name: 'Choose a 4-digit PIN' })).toBeVisible();
+  await pin(page, PIN);
+  await expect(page.getByRole('heading', { name: 'Type it again' })).toBeVisible();
+  await pin(page, PIN);
+  await expect(page.getByRole('heading', { name: 'Pick a question' })).toBeVisible();
+  await page.getByLabel('Your answer').fill('pasta');
+  await page.getByRole('button', { name: 'Save' }).click();
+  await expect(page.getByRole('heading', { name: 'Grown-ups', exact: true })).toBeVisible();
+
+  await page.getByRole('button', { name: 'Math: where to start' }).click();
+  await page.getByRole('searchbox', { name: 'Search the topics' }).fill('Times tables');
+  await page.getByRole('button', { name: 'Times tables', exact: true }).click();
+  await page.getByRole('button', { name: 'Start here' }).click();
+  await expect(page.getByTestId('where-to-start-message')).toHaveText('Rowan will start at Times tables.');
+  await page.getByRole('button', { name: 'Math: where to start' }).click();
+
+  await page.getByRole('button', { name: 'Math: Times tables' }).click();
+  const x1 = page.getByRole('checkbox', { name: '×1 table' });
+  const x4 = page.getByRole('checkbox', { name: '×4 table' });
+  await expect(x1).toBeChecked();
+  await x4.check();
+  await x1.uncheck();
+  await expect(x1).not.toBeChecked();
+  await expect(x4).toBeChecked();
+  await onlyTheTablesLeft(page, mathsGraph.nodes.map((node) => node.id).filter((id) => id !== TIMES_TABLES));
+
+  // back to Home, then Math
+  await page.getByRole('button', { name: /Back/ }).click();
+  await page.getByRole('button', { name: 'Go back' }).click();
+  await expect(page.getByRole('heading', { name: 'Hey, Rowan!' })).toBeVisible();
+  await page.getByRole('button', { name: /^Math/ }).click();
+  await expect(page.getByRole('heading', { name: 'Math' })).toBeVisible();
+
+  // every question but 2 × 4 is passed with "Not sure"; 2 × 4 is answered 9
+  const problem = (text: string) => page.getByText(text, { exact: true }).or(page.getByRole('img', { name: text })).first();
+  const notSure = page.getByRole('button', { name: 'Not sure' });
+  for (let asks = 0; asks < 80; asks += 1) {
+    await expect(notSure).toBeVisible();
+    if ((await problem('2 × 4 = ?').count()) > 0) break;
+    await notSure.click();
+    await page.getByRole('button', { name: 'Next' }).click();
+  }
+  await expect(problem('2 × 4 = ?')).toBeVisible();
+  const box = page.getByRole('textbox', { name: 'Your answer' });
+  if ((await box.count()) > 0) await box.fill('9');
+  else await byTiles(page.locator('form'), '9');
+  await page.getByRole('button', { name: 'Check' }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'Not quite yet' })).toBeVisible();
+}
+
+/** The playground, open and at rest (its rows have arrived). */
+async function opened(page: Page): Promise<Locator> {
+  await page.getByRole('button', { name: 'Visualize it' }).click();
+  const dialog = page.getByRole('dialog', { name: /Playground: 2 × 4/ });
+  await expect(dialog).toBeVisible();
+  await expect(dialog).toHaveAttribute('data-arrival', 'done');
+  return dialog;
+}
+
+/** The dialog covers the window and there is nothing to scroll in it or in the page; every part of it is inside the window's width. */
+async function fitsTheWindow(page: Page, dialog: Locator, size: { width: number; height: number }): Promise<void> {
+  const measured = await dialog.evaluate((el) => {
+    const rect = el.getBoundingClientRect();
+    const parts = [...el.querySelectorAll('button, svg')].map((part) => {
+      const r = part.getBoundingClientRect();
+      return { name: part.getAttribute('aria-label') ?? part.textContent ?? part.tagName, left: r.left, right: r.right, top: r.top, bottom: r.bottom };
+    });
+    return {
+      rect: { left: rect.left, top: rect.top, right: rect.right, bottom: rect.bottom },
+      scroll: { x: el.scrollWidth - el.clientWidth, y: el.scrollHeight - el.clientHeight },
+      page: { x: document.documentElement.scrollWidth - window.innerWidth, y: document.documentElement.scrollHeight - window.innerHeight },
+      parts,
+      window: { width: window.innerWidth, height: window.innerHeight },
+    };
+  });
+  expect(measured.window).toEqual(size);
+  expect(measured.rect.left).toBeGreaterThanOrEqual(0);
+  expect(measured.rect.top).toBeGreaterThanOrEqual(0);
+  expect(measured.rect.right).toBeLessThanOrEqual(size.width);
+  expect(measured.rect.bottom).toBeLessThanOrEqual(size.height);
+  expect(measured.scroll, 'nothing to scroll inside the playground').toEqual({ x: 0, y: 0 });
+  expect(measured.page.x, 'nothing to scroll sideways on the page').toBeLessThanOrEqual(0);
+  for (const part of measured.parts) {
+    expect(part.left, `${part.name} inside the window`).toBeGreaterThanOrEqual(0);
+    expect(part.right, `${part.name} inside the window`).toBeLessThanOrEqual(size.width);
+    expect(part.top, `${part.name} inside the window`).toBeGreaterThanOrEqual(0);
+    expect(part.bottom, `${part.name} inside the window`).toBeLessThanOrEqual(size.height);
+  }
+}
+
+/** Where the corner peg of a fact is on the screen, in CSS pixels. */
+async function pegOn(page: Page, fact: Fact): Promise<{ x: number; y: number }> {
+  const box = (await page.getByRole('dialog').getByRole('img').first().boundingBox())!;
+  const at = pegCenter(fact, box.width / VIEW_WIDTH);
+  return { x: box.x + at.x, y: box.y + at.y };
+}
+
+const factShown = (page: Page) => page.getByTestId('playground-fact');
+
+test('the playground after a wrong 2 × 4 in Math fits the phone and its drags work, at 390x844 and 360x740', async ({ page }) => {
+  const pageErrors: string[] = [];
+  page.on('pageerror', (error) => pageErrors.push(error.message));
+  await aWrongTwoByFour(page);
+
+  // --- the feedback: the two quiet buttons and Next, each inside the window's width, Visualize it first ---
+  const visualize = page.getByRole('button', { name: 'Visualize it' });
+  const practice = page.getByRole('button', { name: 'Practice the x4 table' });
+  const next = page.getByRole('button', { name: 'Next' });
+  for (const button of [visualize, practice, next]) {
+    await expect(button).toBeVisible();
+    const where = (await button.boundingBox())!;
+    expect(where.x).toBeGreaterThanOrEqual(0);
+    expect(where.x + where.width).toBeLessThanOrEqual(390);
+  }
+  const [first, second, last] = await Promise.all([visualize.boundingBox(), practice.boundingBox(), next.boundingBox()]);
+  expect(first!.y).toBeLessThanOrEqual(second!.y);
+  expect(second!.y + second!.height).toBeLessThanOrEqual(last!.y + 1);
+  expect(first!.x, 'Visualize it is first in its row').toBeLessThan(second!.x + (first!.y === second!.y ? 0 : 1));
+
+  // --- opened: inside the window, nothing to scroll ---
+  const dialog = await opened(page);
+  await expect(factShown(page)).toHaveText('2 × 4 = 8');
+  await fitsTheWindow(page, dialog, { width: 390, height: 844 });
+  await shot(page, 'playground-open');
+
+  // nothing is added to or taken from the board from here on (the pegs are lit by an attribute); the drags below are counted against this
+  const board = dialog.getByRole('img').first();
+  const nodes = await board.evaluate((svg) => svg.querySelectorAll('*').length);
+  await board.evaluate((svg) => {
+    const seen = { added: 0, removed: 0 };
+    (window as unknown as { boardChanges: typeof seen }).boardChanges = seen;
+    new MutationObserver((records) => {
+      for (const record of records) {
+        seen.added += record.addedNodes.length;
+        seen.removed += record.removedNodes.length;
+      }
+    }).observe(svg, { childList: true, subtree: true });
+  });
+
+  // --- a mouse drag from the corner down one row and then left one dot: 2 × 4 > 3 × 4 > 3 × 3 ---
+  const corner = await pegOn(page, { rows: 2, cols: 4 });
+  await page.mouse.move(corner.x, corner.y);
+  await page.mouse.down();
+  const down = await pegOn(page, { rows: 3, cols: 4 });
+  await page.mouse.move(down.x, down.y, { steps: 6 });
+  await expect(factShown(page)).toHaveText('3 × 4 = 12');
+  await expect(page.getByTestId('playground-words')).toHaveText('3 rows of 4');
+  const left = await pegOn(page, { rows: 3, cols: 3 });
+  await page.mouse.move(left.x, left.y, { steps: 6 });
+  await expect(factShown(page)).toHaveText('3 × 3 = 9');
+  await page.mouse.up();
+  await expect(factShown(page)).toHaveText('3 × 3 = 9');
+  await expect(board).toHaveAttribute('aria-label', '3 rows of 3 dots, 9 in all');
+
+  // --- a touch drag through a CDP session: from the corner down one row and left one dot (3 × 3 > 4 × 3 > 4 × 2) ---
+  await page.evaluate(() => {
+    const seen = { cancels: 0, scrolls: 0, touches: 0 };
+    (window as unknown as { touchSeen: typeof seen }).touchSeen = seen;
+    window.addEventListener('pointercancel', () => (seen.cancels += 1), true);
+    window.addEventListener('scroll', () => (seen.scrolls += 1), true);
+    window.addEventListener('pointerdown', (event) => (seen.touches += event.pointerType === 'touch' ? 1 : 0), true);
+  });
+  const cdp: CDPSession = await page.context().newCDPSession(page);
+  const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', at?: { x: number; y: number }) =>
+    cdp.send('Input.dispatchTouchEvent', { type, touchPoints: at ? [{ x: at.x, y: at.y, id: 1 }] : [] });
+  const start = await pegOn(page, { rows: 3, cols: 3 });
+  await touch('touchStart', start);
+  const touchedDown = await pegOn(page, { rows: 4, cols: 3 });
+  for (let step = 1; step <= 6; step += 1) await touch('touchMove', { x: start.x + ((touchedDown.x - start.x) * step) / 6, y: start.y + ((touchedDown.y - start.y) * step) / 6 });
+  await expect(factShown(page)).toHaveText('4 × 3 = 12');
+  const touchedLeft = await pegOn(page, { rows: 4, cols: 2 });
+  for (let step = 1; step <= 6; step += 1) await touch('touchMove', { x: touchedDown.x + ((touchedLeft.x - touchedDown.x) * step) / 6, y: touchedDown.y + ((touchedLeft.y - touchedDown.y) * step) / 6 });
+  await expect(factShown(page)).toHaveText('4 × 2 = 8');
+  await touch('touchEnd');
+  await expect(factShown(page)).toHaveText('4 × 2 = 8');
+  const seen = await page.evaluate(() => ({
+    ...(window as unknown as { touchSeen: { cancels: number; scrolls: number; touches: number } }).touchSeen,
+    scrollY: window.scrollY,
+    dialogTop: document.querySelector('dialog')!.scrollTop,
+    changes: (window as unknown as { boardChanges: { added: number; removed: number } }).boardChanges,
+    nodes: document.querySelector('dialog svg[role="img"]')!.querySelectorAll('*').length,
+    touchAction: getComputedStyle(document.querySelector('dialog svg[role="img"]')!).touchAction,
+  }));
+  expect(seen.touches, 'the page met touch pointers').toBeGreaterThan(0);
+  expect(seen.cancels, 'no pointercancel').toBe(0);
+  expect(seen.scrolls, 'nothing scrolled').toBe(0);
+  expect(seen.scrollY).toBe(0);
+  expect(seen.dialogTop).toBe(0);
+  expect(seen.touchAction).toBe('none');
+  expect(seen.changes, 'no node added to or taken from the board by the drags').toEqual({ added: 0, removed: 0 });
+  expect(seen.nodes).toBe(nodes);
+  await shot(page, 'playground-dragged');
+
+  // --- Escape closes it and the button has the focus again ---
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(visualize).toBeFocused();
+  // the feedback is as it was
+  await expect(page.getByRole('status').filter({ hasText: 'Not quite yet' })).toBeVisible();
+  await expect(next).toBeVisible();
+
+  // --- again at 360x740 ---
+  await page.setViewportSize({ width: 360, height: 740 });
+  for (const button of [visualize, practice, next]) {
+    const where = (await button.boundingBox())!;
+    expect(where.x).toBeGreaterThanOrEqual(0);
+    expect(where.x + where.width).toBeLessThanOrEqual(360);
+  }
+  const small = await opened(page);
+  await fitsTheWindow(page, small, { width: 360, height: 740 });
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(visualize).toBeFocused();
+
+  expect(pageErrors).toEqual([]);
+});
+
+test('with less motion the playground has no transition or animation longer than 1 ms and no transition delay', async ({ page }) => {
+  const pageErrors: string[] = [];
+  page.on('pageerror', (error) => pageErrors.push(error.message));
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await aWrongTwoByFour(page);
+  const dialog = await opened(page);
+
+  const worst = await dialog.evaluate((root) => {
+    const seconds = (list: string): number[] => list.split(',').map((one) => (one.trim().endsWith('ms') ? parseFloat(one) / 1000 : parseFloat(one)));
+    const found: string[] = [];
+    let longest = 0;
+    for (const el of [root, ...root.querySelectorAll('*')]) {
+      for (const pseudo of [null, '::before', '::after']) {
+        const style = getComputedStyle(el, pseudo);
+        const where = `${el.tagName.toLowerCase()}${pseudo ?? ''}${el.getAttribute('data-peg') !== null ? '[peg]' : ''}`;
+        for (const value of [style.transitionDuration, style.animationDuration]) {
+          for (const s of seconds(value || '0s')) longest = Math.max(longest, s * 1000);
+        }
+        for (const s of seconds(style.transitionDelay || '0s')) if (s !== 0) found.push(`${where} transition-delay ${s}s`);
+      }
+    }
+    return { longest, delays: [...new Set(found)] };
+  });
+  expect(worst.longest, 'the longest transition or animation, in ms').toBeLessThanOrEqual(1);
+  expect(worst.delays, 'no transition delay').toEqual([]);
+
+  expect(pageErrors).toEqual([]);
+});
