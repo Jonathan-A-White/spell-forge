@@ -11,5 +11,5 @@ export type { MathsKept, MathsKeep, TablePath } from './maths-store.ts';
 export { addHeldPieces, markRows, readTablePath, tablePathOf, withHeld, withMarks } from './table-path-store.ts';
 export { MATHS_FORM_IDS, askForms, canDo, formFor, openForm, spokenAnswer } from './drill-forms.ts';
 export type { AskForm, AskProps, MathsFormId } from './drill-forms.ts';
-export { memoryFactStore, noteAnswers, storageFactStore } from './fact-store.ts';
+export { memoryFactStore, noteAnswers, noteRun, storageFactStore } from './fact-store.ts';
 export type { FactStore, FactsKept, TableTimes, TimedRun } from './fact-store.ts';
