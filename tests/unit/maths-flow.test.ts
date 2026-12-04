@@ -10,6 +10,7 @@ import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { stop } from 'voice-kit/speech';
 import { installSpeech, type SpeechFake } from 'voice-kit/testing/speech';
 import { clips, installMic } from 'voice-kit/testing/mic';
+import { actUntil } from '../support/act-until';
 import { MemoryFreshStore, asked, isToConfirm, type FreshStore } from 'learn-kit/fresh';
 import { DAY, memoryStore, validate, type GraphStore } from 'learn-kit/graph';
 import { ALL_TABLES, checkAnswer, factOf, mathsGraph, mathsNode, problemKey, timesFact, wrongAnswerFor, type MathsItem, type MathsNode } from '../../src/learn/maths';
@@ -433,17 +434,17 @@ describe('the hear, see and do forms', () => {
     show('hear', { language: 'es' });
     expect(screen.getByText(ITEM.problem)).toBeInTheDocument();
     expect(screen.getByLabelText('Your answer')).toBeInTheDocument();
-    await vi.waitFor(() => expect(speech.log.length).toBeGreaterThan(0));
+    await actUntil(() => expect(speech.log.length).toBeGreaterThan(0));
     expect(speech.log[0].text).toBe(ITEM.problem);
     expect(speech.log[0].lang).toBe('es-ES');
   });
 
   it('hear: says it again on a tap', async () => {
     show('hear');
-    await vi.waitFor(() => expect(speech.log).toHaveLength(1));
-    await vi.waitFor(() => expect(speech.log[0].outcome).toBe('ended'));
+    await actUntil(() => expect(speech.log).toHaveLength(1));
+    await actUntil(() => expect(speech.log[0].outcome).toBe('ended'));
     fireEvent.click(screen.getByRole('button', { name: 'Hear it again' }));
-    await vi.waitFor(() => expect(speech.log).toHaveLength(2));
+    await actUntil(() => expect(speech.log).toHaveLength(2));
     expect(speech.log[1].lang).toBe('en-US');
   });
 
@@ -531,13 +532,11 @@ describe('the hear, see and do forms', () => {
     const said: string[] = [];
     show('do', { onSpoken: (s) => said.push(s) });
     const bar = await screen.findByRole('button', { name: 'Hold to say it' });
-    fireEvent.pointerDown(bar, { pointerId: 1 });
-    await screen.findByTestId('live-transcript');
-    await vi.waitFor(() => expect(screen.getByTestId('live-transcript').textContent).toBe('twelve'), { timeout: 8000 });
+    await actUntil(() => expect(screen.getByTestId('live-transcript').textContent).toBe('twelve'), () => fireEvent.pointerDown(bar, { pointerId: 1 }));
     await act(async () => {
       fireEvent.pointerUp(bar, { pointerId: 1 });
     });
-    await vi.waitFor(() => expect(said).toEqual(['twelve']));
+    await actUntil(() => expect(said).toEqual(['twelve']));
     expect(checkAnswer(ITEM, said[0])).toBe(true);
     expect(screen.queryByRole('textbox')).toBeNull();
   });
@@ -599,13 +598,11 @@ describe('the hear, see and do forms', () => {
       await act(async () => void render(createElement(MathsWorld, { flow, forms: ['do'] })));
       const bar = await screen.findByRole('button', { name: 'Hold to say it' });
       expect(screen.queryByRole('textbox')).toBeNull();
-      fireEvent.pointerDown(bar, { pointerId: 1 });
-      await screen.findByTestId('live-transcript');
-      await vi.waitFor(() => expect(screen.getByTestId('live-transcript').textContent).toBe('twelve'), { timeout: 8000 });
+      await actUntil(() => expect(screen.getByTestId('live-transcript').textContent).toBe('twelve'), () => fireEvent.pointerDown(bar, { pointerId: 1 }));
       await act(async () => {
         fireEvent.pointerUp(bar, { pointerId: 1 });
       });
-      await vi.waitFor(() => expect(given).toEqual(['twelve']));
+      await actUntil(() => expect(given).toEqual(['twelve']));
       expect(await screen.findByText(/Right/)).toBeInTheDocument();
     });
 
@@ -620,7 +617,7 @@ describe('the hear, see and do forms', () => {
 
       const again = stubFlow();
       await act(async () => void render(createElement(MathsWorld, { flow: again.flow, forms: ['hear'], language: 'es' })));
-      await vi.waitFor(() => expect(speech.log.at(-1)?.lang).toBe('es-ES'));
+      await actUntil(() => expect(speech.log.at(-1)?.lang).toBe('es-ES'));
       expect(speech.log.at(-1)?.text).toBe(ITEM.problem);
     });
   });

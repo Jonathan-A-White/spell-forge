@@ -12,6 +12,7 @@ import { TableFill } from '../../src/worlds/maths/times-table-fill';
 import { recordTableMiss } from '../../src/worlds/maths/maths-flow';
 import { MARK_ROW } from '../../src/worlds/maths/table-mark-looks';
 import { memoryKeep, type MathsKept } from '../../src/worlds/maths/maths-store';
+import { actUntil } from '../support/act-until';
 import { installDialog } from '../support/dialog';
 
 const kept = (extra: Partial<MathsKept> = {}): MathsKept => ({ placement: null, tries: {}, tables: [4], ...extra });
@@ -28,21 +29,6 @@ const answer = async (label: string, digits: string): Promise<void> => {
   const pad = screen.getByTestId('answer-zone').closest('form') as HTMLElement;
   for (const digit of digits) fireEvent.click(within(pad).getByText(digit, { selector: 'button' }));
   await click(within(pad).getByText('Check', { selector: 'button' }));
-};
-
-/** Waits for a check to hold by running short acts (after an optional first move), so the state a timer changes meanwhile is wrapped in act. */
-const actUntil = async (check: () => void, first?: () => void, timeoutMs = 8000): Promise<void> => {
-  const end = Date.now() + timeoutMs;
-  await act(async () => void first?.());
-  for (;;) {
-    try {
-      check();
-      return;
-    } catch (error) {
-      if (Date.now() > end) throw error;
-    }
-    await act(async () => void (await new Promise((resolve) => setTimeout(resolve, 10))));
-  }
 };
 
 beforeEach(() => {
