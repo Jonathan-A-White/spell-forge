@@ -509,3 +509,43 @@ test('"Playground" sits in the heading row of the Times tables list, opens 2 × 
   await expect(door).toBeFocused();
   expect(pageErrors).toEqual([]);
 });
+
+test('"Find it in the x4 table" from a wrong 2 × 4 in Math lands on The 4 times table with the row 4 × 2 lit and inside the window (mw-g2cslw4.57)', async ({ page }) => {
+  const pageErrors: string[] = [];
+  page.on('pageerror', (error) => pageErrors.push(error.message));
+  await aWrongTwoByFour(page);
+
+  await page.getByRole('button', { name: 'Visualize it' }).click();
+  const dialog = page.getByRole('dialog', { name: /Playground: 2 × 4/ });
+  await expect(dialog).toBeVisible();
+  await expect(dialog).toHaveAttribute('data-arrival', 'done');
+  const find = dialog.getByRole('button', { name: 'Find it in the x4 table' });
+  await expect(find).toBeVisible();
+  await fitsTheWindow(page, dialog, { width: 390, height: 844 });
+  await find.click();
+
+  // Learn on ×4: all 13 rows, the one row 4 × 2 lit; the Shell's box scrolls smoothly, so the row is measured once it has stopped
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: 'The 4 times table' })).toBeVisible();
+  const rows = page.getByRole('list', { name: 'The 4 times table' });
+  await expect(rows.getByRole('listitem')).toHaveCount(13);
+  const lit = rows.locator('li[data-lit="true"]');
+  await expect(lit).toHaveCount(1);
+  await expect(lit).toContainText('4 × 2');
+  let last = -1;
+  await expect
+    .poll(async () => {
+      const top = (await lit.boundingBox())!.y;
+      const still = top === last;
+      last = top;
+      return still;
+    })
+    .toBe(true);
+  const box = (await lit.boundingBox())!;
+  expect(box.y).toBeGreaterThanOrEqual(0);
+  expect(box.y + box.height).toBeLessThanOrEqual(844);
+  expect(box.x).toBeGreaterThanOrEqual(0);
+  expect(box.x + box.width).toBeLessThanOrEqual(390);
+  await shot(page, 'playground-lookup');
+  expect(pageErrors).toEqual([]);
+});

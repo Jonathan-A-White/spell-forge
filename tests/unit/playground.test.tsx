@@ -318,3 +318,60 @@ describe('it writes nothing and reports no screen', () => {
     localStorage.clear();
   });
 });
+
+// "Find it in the x4 table" (mw-g2cslw4.57): offered when the host gives a way to look a fact up, on the table of the picture as it is now, and only an open one.
+describe('Find it in the x4 table', () => {
+  const FIND = /^Find it in the x\d+ table$/;
+  const find = () => screen.queryByRole('button', { name: FIND });
+  const withLookup = (openTables: number[], asked?: number) => {
+    const onLookUp = vi.fn();
+    return { onLookUp, ...open({ rows: 2, cols: 4 }, { onLookUp, openTables, asked }) };
+  };
+
+  it('for 2 × 4 asked of ×4 with ×4 open reads "Find it in the x4 table"', () => {
+    withLookup([4], 4);
+    expect(find()).toHaveTextContent('Find it in the x4 table');
+  });
+
+  it('with ×4 locked and ×2 open reads x2', () => {
+    withLookup([2], 4);
+    expect(find()).toHaveTextContent('Find it in the x2 table');
+  });
+
+  it('with neither open there is no button', () => {
+    withLookup([3, 5], 4);
+    expect(find()).toBeNull();
+  });
+
+  it('after a drag to 3 × 6 it names a table of the new fact, and goes when none of them is open', () => {
+    const { container } = withLookup([3, 4], 4);
+    expect(find()).toHaveTextContent('x4');
+    const svg = board(container);
+    touch(svg, { rows: 2, cols: 4 }, 'pointerDown');
+    touch(svg, { rows: 3, cols: 6 }, 'pointerMove');
+    touch(svg, { rows: 3, cols: 6 }, 'pointerUp');
+    expect(factText()).toBe('3 × 6 = 18');
+    expect(find()).toHaveTextContent('Find it in the x3 table');
+  });
+
+  it('after a drag to a fact of no open table there is no button', () => {
+    const { container } = withLookup([4], 4);
+    const svg = board(container);
+    touch(svg, { rows: 2, cols: 4 }, 'pointerDown');
+    touch(svg, { rows: 3, cols: 6 }, 'pointerMove');
+    touch(svg, { rows: 3, cols: 6 }, 'pointerUp');
+    expect(find()).toBeNull();
+  });
+
+  it('with no way to look up given (Drill, Fill) there is no button, whatever is open', () => {
+    open({ rows: 2, cols: 4 }, { openTables: [2, 4], asked: 4 });
+    expect(find()).toBeNull();
+  });
+
+  it('a tap hands the host the table and the row of the fact, and does not close the playground itself', () => {
+    const { onLookUp, onClose } = withLookup([4], 4);
+    fireEvent.click(screen.getByRole('button', { name: 'Find it in the x4 table' }));
+    expect(onLookUp).toHaveBeenCalledExactlyOnceWith({ table: 4, row: 2 });
+    expect(onClose).not.toHaveBeenCalled();
+  });
+});
