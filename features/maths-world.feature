@@ -66,3 +66,19 @@ Feature: The Maths world
     Then the picture is gone and Maths still says "Not quite yet"
     When the child goes on to the next question with "Next"
     Then "2 × 4 = ?" is asked again
+
+  Scenario: AC2 (mw-g2cslw4.69): Focus on times tables holds when Math is opened again
+    Given a phone that holds the profile "Rowan" with the times tables x1 solid and x2 open
+    When Math is opened
+    And the selector is set to "Times tables"
+    And Math is closed and opened again
+    Then the selector shows "Times tables" pressed
+    And after Start the first question is a times fact
+
+  Scenario: AC2 (mw-g2cslw4.69): All math is Math as before
+    Given a phone that holds the profile "Rowan" with the times tables x1 solid and x2 open
+    And the focus is on times tables
+    When Math is opened
+    And the selector is set to "All math"
+    Then the selector shows "All math" pressed
+    And the next question is from the plan, not a set

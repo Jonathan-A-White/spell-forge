@@ -23,18 +23,26 @@ async function fitsThePhone(page: Page): Promise<void> {
 }
 
 /**
- * The page (html, body) is the window's height, and the Times tables button sits in the heading's row, not in a strip above the screen. Math's first question
- * is a random one and a tall one (a number pad, a voice bar) scrolls inside the Shell's scroll box, so that box having nothing to scroll is not the claim.
+ * The page (html, body) is the window's height, and the focus selector sits in the heading's row, not in a strip above the screen, and the row is one line high: the heading and the
+ * selector's two buttons share one band, a tap target tall. Math's first question is a random one and a tall one (a number pad, a voice bar) scrolls inside the Shell's scroll box,
+ * so that box having nothing to scroll is not the claim.
  */
-async function buttonIsInTheHeadingRow(page: Page): Promise<void> {
+async function selectorIsInTheHeadingRow(page: Page): Promise<void> {
   const heights = await page.evaluate(() => ({ window: window.innerHeight, page: document.documentElement.scrollHeight, body: document.body.scrollHeight }));
   expect(heights.page).toBe(heights.window);
   expect(heights.body).toBe(heights.window);
   const heading = (await page.getByRole('heading', { name: 'Math' }).boundingBox())!;
-  const button = (await page.getByRole('button', { name: 'Times tables' }).boundingBox())!;
-  const middle = button.y + button.height / 2;
+  const group = (await page.getByRole('group', { name: 'Math asks' }).boundingBox())!;
+  const buttons = await page.getByRole('group', { name: 'Math asks' }).getByRole('button').evaluateAll((els) => els.map((el) => el.getBoundingClientRect().top));
+  const middle = group.y + group.height / 2;
   expect(middle).toBeGreaterThanOrEqual(heading.y);
   expect(middle).toBeLessThanOrEqual(heading.y + heading.height);
+  // one line: the two buttons start at one height, and the row is no taller than a tap target and a little
+  expect(buttons).toHaveLength(2);
+  expect(Math.abs(buttons[0] - buttons[1])).toBeLessThanOrEqual(1);
+  expect(group.height).toBeLessThanOrEqual(64);
+  // inside the page's own padding (16px each side), not over its edge
+  expect(group.x + group.width).toBeLessThanOrEqual(390 - 16);
 }
 
 /** A table's strip is inside its row's box and one line high: every cell and the end marks sit in one band, a cell tall. */
@@ -96,9 +104,19 @@ test('the Times tables screen: the list, its chips, a lock with its reason and L
   await expect(page.getByRole('heading', { name: 'Math' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Times tables' })).toBeVisible();
   await expect(page.getByText('One moment...')).toBeHidden();
-  // Math's own screen with its Times tables button in the heading's row: the page is the window's height
-  await buttonIsInTheHeadingRow(page);
+  // Math's own screen with the focus selector in the heading's row (a table is open): All math is pressed, and the page is the window's height
+  await expect(page.getByRole('button', { name: 'All math' })).toHaveAttribute('aria-pressed', 'true');
+  await selectorIsInTheHeadingRow(page);
+  // the focus on: the start card stands, and "See the tables" is the way to the list
   await page.getByRole('button', { name: 'Times tables' }).click();
+  await expect(page.getByText('10 questions')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Times tables' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('button', { name: 'Solid and frontier' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByText('Tables you know, and the ones you are learning.')).toBeVisible();
+  await selectorIsInTheHeadingRow(page);
+  await fitsThePhone(page);
+  await shot(page, 'times-tables-set-start');
+  await page.getByRole('button', { name: 'See the tables' }).click();
   await expect(page.getByRole('heading', { name: 'Times tables' })).toBeVisible();
 
   // --- The list: 13 tables, x1 solid, x2 and x3 learning, the rest locked with the reason ---
@@ -214,6 +232,7 @@ test('Make ×4 solid: the aimed round and its solid ending, at 390x844', async (
   // --- The list: a quiet "Make ×4 solid" on the open table that is not solid, and on no solid one ---
   await page.getByRole('button', { name: /^Math/ }).click();
   await page.getByRole('button', { name: 'Times tables' }).click();
+  await page.getByRole('button', { name: 'See the tables' }).click();
   await expect(page.getByTestId('table-4').getByRole('button', { name: 'Make ×4 solid' })).toBeVisible();
   await expect(page.getByTestId('table-3').getByRole('button', { name: /^Make/ })).toHaveCount(0);
   await page.getByTestId('table-4').getByRole('button', { name: 'Make ×4 solid' }).click();
@@ -251,6 +270,58 @@ test('Make ×4 solid: the aimed round and its solid ending, at 390x844', async (
   await fitsThePhone(page);
   await pageIsTheWindowHeight(page);
   await shot(page, 'times-tables-solid-ending');
+
+  expect(pageErrors).toEqual([]);
+});
+
+test('A set of 10: the start card, ten questions with their place in the heading, and the end card, at 390x844', async ({ page }) => {
+  const pageErrors: string[] = [];
+  page.on('pageerror', (error) => pageErrors.push(error.message));
+  await noTapGuard(page);
+
+  await page.goto('/spell-forge/');
+  await expect(page.getByRole('heading', { name: 'Welcome to Kestrel!' })).toBeVisible();
+  await page.getByPlaceholder('Enter your name').fill('Rowan');
+  await page.getByRole('button', { name: 'Next' }).click();
+  await page.getByRole('button', { name: 'Start Forging!' }).click();
+  await leaveTheDoor(page);
+  await expect(page.getByRole('heading', { name: 'Hey, Rowan!' })).toBeVisible();
+  await keepTheAimedTables(page);
+
+  // --- The focus is on: Math opens on the start card, the selector in the heading's row ---
+  await page.getByRole('button', { name: /^Math/ }).click();
+  await page.getByRole('button', { name: 'Times tables' }).click();
+  await expect(page.getByText('10 questions')).toBeVisible();
+  await selectorIsInTheHeadingRow(page);
+  // a chip is kept: Frontier only, and the line under the chips says what it means
+  await page.getByRole('button', { name: 'Frontier only' }).click();
+  await expect(page.getByText('Just the tables you are learning.')).toBeVisible();
+  await page.getByRole('button', { name: 'Solid and frontier' }).click();
+
+  // --- A set: the heading carries "1 of 10" and the row is still one line high with the selector ---
+  await page.getByRole('button', { name: 'Start' }).click();
+  await expect(page.getByTestId('set-place')).toHaveText('1 of 10');
+  await selectorIsInTheHeadingRow(page);
+  await fitsThePhone(page);
+
+  // --- "Not sure" is an answer: ten first askings, each missed one put once more, then the end card ---
+  for (let i = 0; i < 40 && (await page.getByTestId('set-end').count()) === 0; i += 1) {
+    await page.getByRole('button', { name: 'Not sure' }).click();
+    await page.getByRole('button', { name: 'Next' }).click();
+    await expect(page.getByTestId('set-end').or(page.getByRole('button', { name: 'Not sure' }))).toBeVisible();
+  }
+  await expect(page.getByTestId('set-end')).toHaveText('These are hard right now. That is how learning starts.');
+  await expect(page.getByRole('img', { name: '0 of 10 right' })).toBeVisible();
+  await expect(page.getByRole('button', { name: '10 more' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Done' })).toBeVisible();
+  await fitsThePhone(page);
+  await pageIsTheWindowHeight(page);
+  await shot(page, 'times-tables-set-end');
+
+  // --- "10 more" starts the next set at once: no start card ---
+  await page.getByRole('button', { name: '10 more' }).click();
+  await expect(page.getByTestId('set-place')).toHaveText('1 of 10');
+  await expect(page.getByText('10 questions')).toBeHidden();
 
   expect(pageErrors).toEqual([]);
 });

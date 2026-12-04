@@ -48,6 +48,8 @@ how the screen looks or anything that names him.
 | `screen.name` | the screen he asked from (M37) | the tutor answers about where he is |
 | `screen.facts` | what that screen shows, a few short lines | what he is looking at; cut after the turns over the budget |
 
+In Math with the focus on times tables, `screen.facts` also holds "Focus: times tables" and the place in the set ("Question 4 of 10", or that he is choosing a set or has finished one), with the problem ("4 × 7 = ?") and never its product or its hint (`screenReport` in `src/worlds/maths/maths-report.ts`).
+
 ## Which parts are fed
 
 The door fills `goal`, `goals`, `progress` and `screen` in `src/features/front-door/door-context.ts` (`doorContext`, with the screen's own

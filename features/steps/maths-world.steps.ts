@@ -5,7 +5,7 @@
 import '@testing-library/react/dont-cleanup-after-each';
 import { createElement } from 'react';
 import { afterAll, expect, vi } from 'vitest';
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { describeFeature, loadFeature } from '@amiceli/vitest-cucumber';
 import { memoryStore, validate } from 'learn-kit/graph';
 import { Shell } from '../../src/shell/Shell';
@@ -17,6 +17,7 @@ import { profileRepo, tutorRepo } from '../../src/data/repositories';
 import { DEFAULT_SETTINGS } from '../../src/accessibility/defaults';
 import { MATHS_NODES, PROBLEM_KIND_NODES, mathsNode, wrongAnswerFor } from '../../src/learn/maths';
 import { MathsWorld } from '../../src/worlds/maths/MathsWorld';
+import { MathsWorld as MathsScreen } from '../../src/shell/screens/maths';
 import { Homework } from '../../src/worlds/maths/homework';
 import { canDo, type MathsFormId } from '../../src/worlds/maths/drill-forms';
 import { createMathsFlow, memoryKeep, type MathsFlow, type MathsQuestion } from '../../src/worlds/maths/maths-flow';
@@ -141,6 +142,45 @@ function askingTimesFact(problem: string, answer: string): MathsFlow {
     answer: async (given) => ({ right: given.trim() === answer, counted: given.trim() === answer, nodeId: 'times-tables', stage: 'frontier', solid: false, placementOver: false }),
   };
 }
+
+
+/** The Math screen of the real wiring (src/shell/screens/maths.tsx) over the child's own keep on the phone: what a child opens, closes and opens again. */
+let profileId = '';
+let screenView: ReturnType<typeof render> | undefined;
+
+const holdTables = async (_ctx: unknown, name: string): Promise<void> => {
+  await holdProfile(_ctx, name);
+  profileId = (await profileRepo.getAll())[0].id;
+  const solid = [true, true, true, true, true];
+  localStorage.setItem(`sf-maths-keep:${profileId}`, JSON.stringify({ placement: null, tries: {}, tables: [1, 2], tableTries: { '1': solid } }));
+};
+
+const focusKept = (): void => {
+  const key = `sf-maths-keep:${profileId}`;
+  localStorage.setItem(key, JSON.stringify({ ...JSON.parse(localStorage.getItem(key) as string), focus: 'times-tables', focusSince: NOW.getTime() }));
+};
+
+const mathOpened = async (): Promise<void> => {
+  screenView = render(createElement(AppProvider, null, createElement(MathsScreen, { forms: ['type'] })));
+  await screen.findByRole('group', { name: 'Math asks' });
+};
+
+const mathClosedAndOpened = async (): Promise<void> => {
+  screenView?.unmount();
+  cleanup();
+  await mathOpened();
+};
+
+const selectorSet = async (_ctx: unknown, name: string): Promise<void> => {
+  const group = await screen.findByRole('group', { name: 'Math asks' });
+  await act(async () => void fireEvent.click(within(group).getByRole('button', { name })));
+};
+
+const selectorShows = async (_ctx: unknown, name: string): Promise<void> => {
+  const group = await screen.findByRole('group', { name: 'Math asks' });
+  const pressed = within(group).getAllByRole('button').filter((button) => button.getAttribute('aria-pressed') === 'true');
+  expect(pressed.map((button) => button.textContent)).toEqual([name]);
+};
 
 describeFeature(feature, ({ Scenario, BeforeEachScenario }) => {
   BeforeEachScenario(freshPhone);
@@ -337,6 +377,30 @@ describeFeature(feature, ({ Scenario, BeforeEachScenario }) => {
     Then('{string} is asked again', async (_ctx, problem: string) => {
       expect(await screen.findByText(problem)).toBeInTheDocument();
       expect(screen.getByLabelText('Your answer')).toHaveValue('');
+    });
+  });
+  Scenario('AC2 (mw-g2cslw4.69): Focus on times tables holds when Math is opened again', ({ Given, When, And, Then }) => {
+    Given('a phone that holds the profile {string} with the times tables x1 solid and x2 open', holdTables);
+    When('Math is opened', mathOpened);
+    And('the selector is set to {string}', selectorSet);
+    And('Math is closed and opened again', mathClosedAndOpened);
+    Then('the selector shows {string} pressed', selectorShows);
+    And('after Start the first question is a times fact', async () => {
+      await act(async () => void fireEvent.click(await screen.findByRole('button', { name: 'Start' })));
+      expect(await screen.findByText(/^\d+ × \d+ = \?$/)).toBeInTheDocument();
+    });
+  });
+
+  Scenario('AC2 (mw-g2cslw4.69): All math is Math as before', ({ Given, And, When, Then }) => {
+    Given('a phone that holds the profile {string} with the times tables x1 solid and x2 open', holdTables);
+    And('the focus is on times tables', focusKept);
+    When('Math is opened', mathOpened);
+    And('the selector is set to {string}', selectorSet);
+    Then('the selector shows {string} pressed', selectorShows);
+    And('the next question is from the plan, not a set', async () => {
+      expect(await screen.findByText(/see what you know/i)).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Start' })).toBeNull();
+      expect(screen.queryByText('10 questions')).toBeNull();
     });
   });
 });

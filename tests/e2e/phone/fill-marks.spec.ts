@@ -74,7 +74,9 @@ test('Fill marks a wrong tile with a cross and a right one with a tick, and the 
   await keepX1Open(page);
 
   await page.getByRole('button', { name: /^Math/ }).click();
+  // with a table open Math's heading carries the focus selector: Times tables asks sets, and "See the tables" on the start card is the way to the list
   await page.getByRole('button', { name: 'Times tables' }).click();
+  await page.getByRole('button', { name: 'See the tables' }).click();
   await page.getByRole('button', { name: 'Fill the ×1 table' }).click();
   await expect(page.getByRole('heading', { name: 'The 1 times table' })).toBeVisible();
 

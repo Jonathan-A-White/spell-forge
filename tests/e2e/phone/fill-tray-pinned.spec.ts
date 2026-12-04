@@ -53,7 +53,9 @@ test('Fill keeps its tray of tiles pinned to the bottom while the rows scroll, a
   await keepX0Open(page);
 
   await page.getByRole('button', { name: /^Math/ }).click();
+  // with a table open Math's heading carries the focus selector: Times tables asks sets, and "See the tables" on the start card is the way to the list
   await page.getByRole('button', { name: 'Times tables' }).click();
+  await page.getByRole('button', { name: 'See the tables' }).click();
   await page.getByRole('button', { name: 'Fill the ×0 table' }).click();
   await expect(page.getByRole('heading', { name: 'The 0 times table' })).toBeVisible();
 
@@ -126,7 +128,9 @@ test('Fill\'s tray holds still between the top and the end of the rows\' scroll,
   await keepX0Open(page);
 
   await page.getByRole('button', { name: /^Math/ }).click();
+  // with a table open Math's heading carries the focus selector: Times tables asks sets, and "See the tables" on the start card is the way to the list
   await page.getByRole('button', { name: 'Times tables' }).click();
+  await page.getByRole('button', { name: 'See the tables' }).click();
   await page.getByRole('button', { name: 'Fill the ×0 table' }).click();
   await expect(page.getByRole('heading', { name: 'The 0 times table' })).toBeVisible();
 

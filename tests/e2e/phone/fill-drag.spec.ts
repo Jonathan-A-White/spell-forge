@@ -42,7 +42,9 @@ test('a tile dragged onto an open row fills it, and one dropped on no row goes b
   await keepX0Open(page);
 
   await page.getByRole('button', { name: /^Math/ }).click();
+  // with a table open Math's heading carries the focus selector: Times tables asks sets, and "See the tables" on the start card is the way to the list
   await page.getByRole('button', { name: 'Times tables' }).click();
+  await page.getByRole('button', { name: 'See the tables' }).click();
   await page.getByRole('button', { name: 'Fill the ×0 table' }).click();
   await expect(page.getByRole('heading', { name: 'The 0 times table' })).toBeVisible();
 

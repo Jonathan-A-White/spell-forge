@@ -1,12 +1,20 @@
 // Kestrel 19a (mw-79en7t.57), AC2: the Maths world hosts the flow's questions, tells the tutor where the child is (M37: its name and the
 // node, never the answer), and runs its timers through useVisibleInterval (M10).
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 import { memoryStore } from 'learn-kit/graph';
 import * as visibleInterval from '../../src/shell/visible-interval';
 import { MathsWorld } from '../../src/worlds/maths/MathsWorld';
 import type { ScreenReport } from '../../src/worlds/maths/maths-report';
 import { createMathsFlow, memoryKeep, type MathsFlow, type MathsQuestion } from '../../src/worlds/maths/maths-flow';
+import type { MathsKeep, MathsKept } from '../../src/worlds/maths/maths-store';
+import { MathsWorld as MathsScreen } from '../../src/shell/screens/maths';
+import { AppProvider } from '../../src/shell/app-context';
+import { db } from '../../src/data/db';
+import { profileRepo } from '../../src/data/repositories';
+import { DEFAULT_SETTINGS } from '../../src/accessibility/defaults';
+import { SET_RULES } from '../../src/learn/maths';
+import type { PracticeTable } from '../../src/worlds/maths/practice-table';
 import { installDialog } from '../support/dialog';
 import { mathsGraph, TIMES_TABLES, type MathsNode } from '../../src/learn/maths';
 
@@ -547,5 +555,347 @@ describe("MathsWorld: the aimed round", () => {
     expect(screen.getByRole("heading", { name: "Math" })).toBeInTheDocument();
     expect(screen.queryByTestId("solid-marks")).toBeNull();
     expect(screen.queryByTestId("solid-promise")).toBeNull();
+  });
+});
+
+describe('MathsWorld: sets of 10 (focus)', () => {
+  const SOLID = [true, true, true, true, true];
+  /** ×1 and ×2 solid, ×3 open: a set under Solid and frontier is 7 solid facts and 3 of ×3. */
+  const KEPT: MathsKept = { placement: null, tries: {}, tables: [1, 2, 3], tableTries: { '1': SOLID, '2': SOLID }, focus: 'times-tables' };
+
+  let keep: MathsKeep;
+  let speak: Mock<(text: string) => Promise<void>>;
+  let onBack: Mock<() => void>;
+  let onSeeTables: Mock<() => void>;
+  let onPractice: Mock<(place: PracticeTable) => void>;
+
+  beforeEach(() => {
+    localStorage.clear();
+    keep = memoryKeep(KEPT);
+    speak = vi.fn(async () => undefined);
+    onBack = vi.fn();
+    onSeeTables = vi.fn();
+    onPractice = vi.fn();
+  });
+
+  const drawSet = async (props: Partial<React.ComponentProps<typeof MathsWorld>> = {}) => {
+    let view!: ReturnType<typeof render>;
+    await act(async () => {
+      view = render(<MathsWorld profileId="rowan" keep={keep} aim={{ set: 'solid+frontier' }} forms={['type']} speak={speak} onBack={onBack} onSeeTables={onSeeTables} onPractice={onPractice} {...props} />);
+    });
+    return view;
+  };
+
+  const TIMES_FACT = /^\d+ × \d+ = \?$/;
+  const problemShown = () => screen.getByText(TIMES_FACT).textContent as string;
+  const productOf = (problem: string): number => {
+    const [, a, b] = /^(\d+) × (\d+)/.exec(problem) as RegExpExecArray;
+    return Number(a) * Number(b);
+  };
+  const questionShowing = () => screen.queryByLabelText('Your answer') !== null;
+  const names = (pattern: RegExp) => screen.queryAllByRole('button').map((b) => b.textContent ?? '').filter((name) => pattern.test(name));
+
+  /** Plays the set showing: the first `misses` first askings are answered wrong, a problem put once more is answered right, every other is right. Gives the problems asked and the practice buttons a miss showed. */
+  const playSet = async (misses = 0) => {
+    const asked: string[] = [];
+    const practice: string[] = [];
+    let last = '';
+    while (questionShowing()) {
+      const problem = problemShown();
+      const again = problem === last;
+      if (!again) asked.push(problem);
+      const ok = again || asked.length > misses;
+      last = ok ? '' : problem;
+      type(ok ? String(productOf(problem)) : `${productOf(problem)}0`);
+      await tap('Check');
+      await screen.findByRole('status');
+      if (!ok) practice.push(...names(/^Practice the x\d+ table$/));
+      await tap('Next');
+    }
+    return { asked, practice };
+  };
+
+  const start = () => tap('Start');
+  const primary = () => screen.getAllByRole('button').filter((b) => b.getAttribute('data-primary') === 'true').map((b) => b.textContent);
+  const line = () => screen.getByTestId('set-end').textContent;
+
+  it('the start card shows "10 questions", four chips with the kept one pressed, its line, and Start; no question yet', async () => {
+    await drawSet();
+    expect(screen.getByText(`${SET_RULES.size} questions`)).toBeInTheDocument();
+    const chips = within(screen.getByRole('group', { name: 'From' })).getAllByRole('button');
+    expect(chips.map((chip) => chip.textContent)).toEqual(['Any', 'Solid and frontier', 'Frontier only', 'Solid only']);
+    expect(chips.filter((chip) => chip.getAttribute('aria-pressed') === 'true').map((chip) => chip.textContent)).toEqual(['Solid and frontier']);
+    expect(screen.getByText('Tables you know, and the ones you are learning.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Start' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'See the tables' })).toBeInTheDocument();
+    expect(questionShowing()).toBe(false);
+  });
+
+  it('after Start ten questions in a row are times facts, and the heading carries the place in the set', async () => {
+    await drawSet();
+    await start();
+    expect(await screen.findByLabelText('Your answer')).toBeInTheDocument();
+    expect(screen.queryByText(`${SET_RULES.size} questions`)).toBeNull();
+    expect(screen.getByTestId('set-place')).toHaveTextContent(`1 of ${SET_RULES.size}`);
+    const first = problemShown();
+    type(String(productOf(first)));
+    await tap('Check');
+    await tap('Next');
+    expect(screen.getByTestId('set-place')).toHaveTextContent(`2 of ${SET_RULES.size}`);
+    const { asked } = await playSet();
+    expect([first, ...asked]).toHaveLength(SET_RULES.size);
+    for (const problem of [first, ...asked]) expect(problem).toMatch(TIMES_FACT);
+    expect(screen.queryByText("Let's see what you know.")).toBeNull();
+  });
+
+  it('a tap on another chip is kept, and changes the line under the chips', async () => {
+    await drawSet();
+    await tap('Frontier only');
+    expect(screen.getByRole('button', { name: 'Frontier only' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('button', { name: 'Solid and frontier' })).toHaveAttribute('aria-pressed', 'false');
+    expect(screen.getByText('Just the tables you are learning.')).toBeInTheDocument();
+    expect(screen.queryByText('Tables you know, and the ones you are learning.')).toBeNull();
+    expect((await keep.load()).sets).toBe('frontier');
+    await tap('Any');
+    expect(screen.getByText('Every table, even ones you have not met.')).toBeInTheDocument();
+    await tap('Solid only');
+    expect(screen.getByText('Tables you know.')).toBeInTheDocument();
+  });
+
+  it('a set of the kept pool draws on it: Frontier only asks only ×3 facts, solid and frontier ten', async () => {
+    await drawSet({ aim: { set: 'frontier' } });
+    await start();
+    const { asked } = await playSet();
+    expect(asked).toHaveLength(SET_RULES.size);
+    for (const problem of asked) expect(problem).toMatch(/(^3 × )|( × 3 = \?$)/);
+  });
+
+  it('all right: "10 of 10." is the line, "10 more" the primary button, and "See the tables" and "Done" the quiet ones', async () => {
+    await drawSet({ onPractice: undefined });
+    await start();
+    await playSet();
+    expect(line()).toBe(`${SET_RULES.size} of ${SET_RULES.size}.`);
+    expect(primary()).toEqual(['10 more']);
+    expect(screen.getByRole('img', { name: `${SET_RULES.size} of ${SET_RULES.size} right` })).toBeInTheDocument();
+    expect(speak).toHaveBeenCalledWith(line());
+    // where a tap lands
+    await tap('See the tables');
+    expect(onSeeTables).toHaveBeenCalledTimes(1);
+    await tap('Done');
+    expect(onBack).toHaveBeenCalledTimes(1);
+  });
+
+  it('after "10 more" the next set starts at once: no start card is drawn', async () => {
+    await drawSet();
+    await start();
+    await playSet();
+    await tap('10 more');
+    expect(await screen.findByLabelText('Your answer')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Start' })).toBeNull();
+    expect(screen.queryByText(`${SET_RULES.size} questions`)).toBeNull();
+    expect(screen.queryByTestId('set-end')).toBeNull();
+    expect(screen.getByTestId('set-place')).toHaveTextContent(`1 of ${SET_RULES.size}`);
+  });
+
+  it('one or two missed: "8 of 10. Two to look at.", "10 more" the primary, a Practice button for the table missed, and Done', async () => {
+    await drawSet();
+    await start();
+    await playSet(2);
+    expect(line()).toBe(`${SET_RULES.size - 2} of ${SET_RULES.size}. Two to look at.`);
+    expect(primary()).toEqual(['10 more']);
+    const practice = names(/^Practice the x\d+ table$/);
+    expect(practice.length).toBeGreaterThanOrEqual(1);
+    expect(practice.length).toBeLessThanOrEqual(2);
+    expect(screen.getByRole('button', { name: 'Done' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'See the tables' })).toBeNull();
+    // where a tap lands: the table in Drill, the row ringed
+    await tap(practice[0]);
+    expect(onPractice).toHaveBeenCalledTimes(1);
+    const place = onPractice.mock.calls[0][0] as { table: number; ring: string };
+    expect(`Practice the x${place.table} table`).toBe(practice[0]);
+    expect(place.ring).toMatch(new RegExp(`^${place.table} × \\d+$`));
+  });
+
+  it('one missed says "One to look at."', async () => {
+    await drawSet();
+    await start();
+    await playSet(1);
+    expect(line()).toBe(`${SET_RULES.size - 1} of ${SET_RULES.size}. One to look at.`);
+  });
+
+  it('three or more missed: the hard line, Practice the table missed most as the primary, "10 more" and "Done" quiet, no gentler set under Solid and frontier', async () => {
+    keep = memoryKeep({ ...KEPT, tables: [2, 3], tableTries: {} });
+    await drawSet({ aim: { set: 'frontier' } });
+    await start();
+    const { practice } = await playSet(4);
+    expect(line()).toBe('These are hard right now. That is how learning starts.');
+    const counts = new Map<string, number>();
+    for (const label of practice) counts.set(label, (counts.get(label) ?? 0) + 1);
+    const most = Math.max(...counts.values());
+    const expected = [...counts].find(([, n]) => n === most)![0];
+    expect(primary()).toEqual([expected]);
+    expect(screen.getByRole('button', { name: '10 more' })).not.toHaveAttribute('data-primary');
+    expect(screen.getByRole('button', { name: 'Done' })).toBeInTheDocument();
+    // Frontier only is the push: "A gentler set" is offered, and a tap puts the setting back to Solid and frontier, kept, and starts the next set at once
+    await tap('A gentler set');
+    expect((await keep.load()).sets).toBe('solid+frontier');
+    expect(await screen.findByLabelText('Your answer')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Start' })).toBeNull();
+  });
+
+  it('three or more missed under Solid and frontier offers no gentler set', async () => {
+    await drawSet();
+    await start();
+    await playSet(3);
+    expect(screen.queryByRole('button', { name: 'A gentler set' })).toBeNull();
+    expect(names(/^Practice the x\d+ table$/).length).toBeGreaterThanOrEqual(1);
+  });
+
+  it('a Practice button is offered only for a table that is open', async () => {
+    // Any asks facts of tables that are closed: a miss there has no table to practice
+    keep = memoryKeep({ ...KEPT, tables: [1], tableTries: {} });
+    await drawSet({ aim: { set: 'any' } });
+    await start();
+    await playSet(3);
+    for (const label of names(/^Practice the x\d+ table$/)) expect(label).toBe('Practice the x1 table');
+  });
+
+  it('the third end card of a sitting has Done as its primary button, and "10 more" quiet', async () => {
+    await drawSet();
+    await start();
+    for (let set = 1; set < SET_RULES.aSitting; set += 1) {
+      await playSet();
+      expect(primary()).toEqual(['10 more']);
+      await tap('10 more');
+    }
+    await playSet();
+    expect(line()).toContain(`That is ${SET_RULES.aSitting * SET_RULES.size} today. A good place to stop.`);
+    expect(line()).toContain(`${SET_RULES.size} of ${SET_RULES.size}.`);
+    expect(primary()).toEqual(['Done']);
+    expect(screen.getByRole('button', { name: '10 more' })).not.toHaveAttribute('data-primary');
+  }, 60_000);
+
+  it('Solid only with no solid table says why and offers "Use Solid and frontier", and no Start', async () => {
+    keep = memoryKeep({ ...KEPT, tables: [1], tableTries: {}, sets: 'solid' });
+    await drawSet({ aim: { set: 'solid' } });
+    expect(screen.getByText('No table is solid yet. A table goes solid when 4 of its last 5 answers in Math are right.')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Start' })).toBeNull();
+    await tap('Use Solid and frontier');
+    expect((await keep.load()).sets).toBe('solid+frontier');
+    expect(screen.getByRole('button', { name: 'Solid and frontier' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('button', { name: 'Start' })).toBeInTheDocument();
+  });
+
+  it('what is reported to the tutor holds "Focus: times tables" and the place in the set, and no product', async () => {
+    await drawSet({ report: (r) => reports.push(r) });
+    expect(reports[reports.length - 1].facts).toContain('Focus: times tables');
+    await start();
+    await screen.findByLabelText('Your answer');
+    const told = reports[reports.length - 1];
+    expect(told.name).toBe('Math');
+    expect(told.facts).toContain('Focus: times tables');
+    expect(told.facts).toContain(`Question 1 of ${SET_RULES.size}`);
+    const problem = problemShown();
+    expect(told.facts.join('\n')).toContain(problem);
+    expect(told.facts.join('\n')).not.toMatch(new RegExp(`= ${productOf(problem)}\\b`));
+    expect(JSON.stringify(told)).not.toContain('Skip count');
+  });
+
+  it('leaving a set in the middle loses nothing: each answer was written, and coming back shows the start card', async () => {
+    const view = await drawSet();
+    await start();
+    const problem = problemShown();
+    type(String(productOf(problem)));
+    await tap('Check');
+    view.unmount();
+    cleanup();
+    const facts = JSON.parse(localStorage.getItem('sf-maths-facts:rowan') ?? '{}') as { facts?: Record<string, unknown> };
+    expect(Object.keys(facts.facts ?? {}).length).toBe(1);
+    await drawSet();
+    expect(screen.getByText(`${SET_RULES.size} questions`)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Start' })).toBeInTheDocument();
+    expect(questionShowing()).toBe(false);
+  });
+
+  it('a table that went solid in the set is in the end line, with the one that opened', async () => {
+    // ×3 has 3 counted rights of the 4 it needs; a set of ×3 facts finishes it
+    keep = memoryKeep({ ...KEPT, tableTries: { '1': SOLID, '2': SOLID, '3': [true, true, true] } });
+    await drawSet({ aim: { set: 'frontier' } });
+    await start();
+    await playSet();
+    expect(line()).toContain('×3 is solid! You earned that. ×4 is open now.');
+  });
+});
+
+describe('The Math screen: the focus selector', () => {
+  const SOLID = [true, true, true, true, true];
+  const KEPT: MathsKept = { placement: null, tries: {}, tables: [1, 2], tableTries: { '1': SOLID } };
+  let profileId: string;
+
+  beforeEach(async () => {
+    localStorage.clear();
+    HTMLCanvasElement.prototype.getContext = vi.fn().mockReturnValue(null);
+    await db.delete();
+    await db.open();
+    profileId = (await profileRepo.create({ name: 'Rowan', avatar: 'dragon-forge-1', themeId: 'dragon-forge', createdAt: new Date(), settings: { ...DEFAULT_SETTINGS }, status: 'active' })).id;
+  });
+
+  const keepIs = (kept: MathsKept) => localStorage.setItem(`sf-maths-keep:${profileId}`, JSON.stringify(kept));
+  const kept = () => JSON.parse(localStorage.getItem(`sf-maths-keep:${profileId}`) ?? '{}') as MathsKept;
+  const drawScreen = () => act(async () => void render(<AppProvider><MathsScreen forms={['type']} /></AppProvider>));
+  const switchGroup = () => screen.findByRole('group', { name: 'Math asks' });
+
+  it('with a table open the heading carries the selector: All math pressed when no focus is kept, and Math is as it was', async () => {
+    keepIs(KEPT);
+    await drawScreen();
+    const group = await switchGroup();
+    expect(within(group).getAllByRole('button').map((b) => [b.textContent, b.getAttribute('aria-pressed')])).toEqual([['All math', 'true'], ['Times tables', 'false']]);
+    expect(await screen.findByText(/see what you know/i)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Start' })).toBeNull();
+  });
+
+  it('with the focus on, "Times tables" is pressed and the start card stands', async () => {
+    keepIs({ ...KEPT, focus: 'times-tables' });
+    await drawScreen();
+    const group = await switchGroup();
+    expect(within(group).getByRole('button', { name: 'Times tables' })).toHaveAttribute('aria-pressed', 'true');
+    expect(within(group).getByRole('button', { name: 'All math' })).toHaveAttribute('aria-pressed', 'false');
+    expect(await screen.findByText(`${SET_RULES.size} questions`)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Solid and frontier' })).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  it('the selector writes the focus to the keep, and the screen changes with it, both ways', async () => {
+    keepIs(KEPT);
+    await drawScreen();
+    const group = await switchGroup();
+    await act(async () => void fireEvent.click(within(group).getByRole('button', { name: 'Times tables' })));
+    expect(await screen.findByText(`${SET_RULES.size} questions`)).toBeInTheDocument();
+    expect(kept().focus).toBe('times-tables');
+    expect(typeof kept().focusSince).toBe('number');
+    expect(within(await switchGroup()).getByRole('button', { name: 'Times tables' })).toHaveAttribute('aria-pressed', 'true');
+    await act(async () => void fireEvent.click(within(await switchGroup()).getByRole('button', { name: 'All math' })));
+    expect(await screen.findByText(/see what you know/i)).toBeInTheDocument();
+    expect(kept().focus).toBeUndefined();
+    expect(screen.queryByText(`${SET_RULES.size} questions`)).toBeNull();
+  });
+
+  it('a setting changed on the start card is still there when the focus is turned off and on again', async () => {
+    keepIs({ ...KEPT, focus: 'times-tables' });
+    await drawScreen();
+    await screen.findByText(`${SET_RULES.size} questions`);
+    await tap('Solid only');
+    await act(async () => void fireEvent.click(within(await switchGroup()).getByRole('button', { name: 'All math' })));
+    await act(async () => void fireEvent.click(within(await switchGroup()).getByRole('button', { name: 'Times tables' })));
+    expect(await screen.findByRole('button', { name: 'Solid only' })).toHaveAttribute('aria-pressed', 'true');
+    expect(kept().sets).toBe('solid');
+  });
+
+  it('with no table open there is no selector: today\'s button stands, and the focus kept asks nothing of it', async () => {
+    keepIs({ placement: null, tries: {}, focus: 'times-tables' });
+    await drawScreen();
+    expect(await screen.findByRole('button', { name: 'Times tables' })).toBeInTheDocument();
+    expect(screen.queryByRole('group', { name: 'Math asks' })).toBeNull();
+    expect(screen.queryByText(`${SET_RULES.size} questions`)).toBeNull();
+    expect(await screen.findByText(/see what you know/i)).toBeInTheDocument();
   });
 });
