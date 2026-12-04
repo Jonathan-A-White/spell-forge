@@ -129,22 +129,21 @@ test.describe('a long problem stays readable while he holds (mw-kuy7rx.6)', () =
 
   // mw-g2cslw4.82: the footer was `sticky bottom-0` inside a parent that ends above 'Stop for now', so at the end of the Shell
   // scroll box it let go into its place in the flow and the button sat 81px higher than at the top.
-  test('the Read it button holds still between the top and the end of the Shell scroll box', async ({ page }) => {
-    test.setTimeout(180_000);
+  /** Opens the Tutor screen on the long problem; the caller has set the viewport (and the font size, after this). */
+  async function openTutor(page: Page): Promise<void> {
     await noTapGuard(page);
-
-    const pageErrors: string[] = [];
-    page.on('pageerror', (error) => pageErrors.push(error.message));
-
     await completeOnboarding(page, 'Long Kid');
     await seedLongProblemSession(page, PROBLEM);
     await page.reload();
     await page.getByRole('button', { name: /Tutor/ }).click();
-
-    const button = page.getByRole('button', { name: 'Read it' });
-    await expect(button).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByRole('button', { name: 'Read it' })).toBeVisible({ timeout: 15_000 });
     await expect(page.getByTestId('reading-text')).toContainText('Line 1:');
+  }
 
+  /** The Shell scroll box to the top and to its end: 'Read it' holds still (within 1px), and 'Stop for now' is on screen and tappable. */
+  async function expectFooterHoldsStill(page: Page): Promise<void> {
+    const button = page.getByRole('button', { name: 'Read it' });
+    const stop = page.getByRole('button', { name: 'Stop for now' });
     const box = page.locator('[data-scroll-box]');
     /** Scrolls the Shell's scroll box to `to` (a number or 'end'), waits for it to settle, and returns the button's y. */
     const buttonYAt = async (to: number | 'end') => {
@@ -160,6 +159,46 @@ test.describe('a long problem stays readable while he holds (mw-kuy7rx.6)', () =
     const top = await buttonYAt(0);
     const end = await buttonYAt('end');
     expect(Math.abs(top - end), `Read it is at y ${top} at the top of the scroll box and ${end} at its end`).toBeLessThanOrEqual(1);
+
+    // 'Stop for now' is reachable: at the end of the scroll box it is wholly on screen and nothing covers it (a tap at its centre lands on it)
+    await expect(stop).toBeInViewport({ ratio: 1 });
+    const s = (await stop.boundingBox())!;
+    const centre = { x: s.x + s.width / 2, y: s.y + s.height / 2 };
+    expect(await page.evaluate(({ x, y }) => document.elementFromPoint(x, y)?.closest('button')?.textContent, centre), 'the tap lands on Stop for now').toBe('Stop for now');
+  }
+
+  // mw-g2cslw4.82: the footer was `sticky bottom-0` inside a parent that ends above 'Stop for now', so at the end of the Shell
+  // scroll box it let go into its place in the flow and the button sat 81px higher than at the top.
+  test('the Read it button holds still between the top and the end of the Shell scroll box', async ({ page }) => {
+    test.setTimeout(180_000);
+    const pageErrors: string[] = [];
+    page.on('pageerror', (error) => pageErrors.push(error.message));
+    await openTutor(page);
+    await expectFooterHoldsStill(page);
     expect(pageErrors, `page-level errors: ${JSON.stringify(pageErrors)}`).toEqual([]);
+  });
+
+  // mw-g2cslw4.87: on a short screen the reserve is not enough and the Shell scroll box scrolls
+  test('the Read it button holds still on a short screen (390x600)', async ({ page }) => {
+    test.setTimeout(180_000);
+    await page.setViewportSize({ width: 390, height: 600 });
+    await openTutor(page);
+    await expectFooterHoldsStill(page);
+  });
+
+  // mw-g2cslw4.87: shorter still, where the Shell scroll box does scroll (at 600 the reserve happens to hold)
+  test('the Read it button holds still on a very short screen (390x480)', async ({ page }) => {
+    test.setTimeout(180_000);
+    await page.setViewportSize({ width: 390, height: 480 });
+    await openTutor(page);
+    await expectFooterHoldsStill(page);
+  });
+
+  // mw-g2cslw4.87: nor is it with a large font
+  test('the Read it button holds still with the font at 200% (390x844)', async ({ page }) => {
+    test.setTimeout(180_000);
+    await openTutor(page);
+    await page.addStyleTag({ content: 'html{font-size:200%}' });
+    await expectFooterHoldsStill(page);
   });
 });

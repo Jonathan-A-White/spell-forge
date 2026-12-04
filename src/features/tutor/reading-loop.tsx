@@ -58,9 +58,10 @@ const PRIMARY = `${BUTTON} bg-sf-primary text-sf-primary-text hover:bg-sf-primar
 const SECONDARY = `${BUTTON} bg-sf-surface border border-sf-border text-sf-heading hover:border-sf-border-strong`;
 const TEXT_AREA = { overflowY: 'auto', touchAction: 'pan-y' } as const;
 /** Classes, not inline styles: the text area is capped to what is left of the screen above the pinned button, and the footer clears the phone's bottom edge.
- * The 28rem is everything else on the Tutor screen (its header, the speech bar and button, 'Stop for now' below, the paddings): with the text capped
- * that far the Shell's scroll box has nothing to scroll, so the footer, which is sticky inside a parent that ends above 'Stop for now', never lets go into
- * its place in the flow at the scroll's end and jump (mw-g2cslw4.82). */
+ * The 28rem is everything else on the Tutor screen (its header, the speech bar and button, 'Stop for now', the paddings): with the text capped that far the
+ * Shell's scroll box usually has nothing to scroll. When it does anyway (a short screen, a large font), the footer still holds still, because 'Stop for now'
+ * sits inside the footer and the footer is the last thing in its sticky parent, whose bottom is the scroll's end (the Pinned wrapper's -mb-5 takes back the
+ * screen's bottom padding). A button after that parent would let the footer go at the end of the scroll and jump (mw-g2cslw4.82, mw-g2cslw4.87). */
 const TEXT_AREA_CLASS = 'max-h-[max(8rem,calc(100dvh-28rem))] overscroll-contain';
 const FOOTER_CLASS = 'sticky bottom-0 z-10 bg-sf-bg pt-2 pb-[max(0.75rem,env(safe-area-inset-bottom))]';
 const MARK = 'bg-yellow-200 text-black rounded px-1';
@@ -76,6 +77,8 @@ export interface ReadingLoopProps {
   onRetype: () => void;
   /** 'Now the math': the reading is clear and he moves on. */
   onMaths: () => void;
+  /** What sits under the button in the pinned footer ('Stop for now'): inside the footer's parent, so the sticky footer stays put to the end of the scroll (mw-g2cslw4.87). */
+  below?: React.ReactNode;
 }
 
 const seconds = (ms: number) => {
@@ -178,7 +181,7 @@ const WORD_CLEARED_LINE = 'Now read the whole problem again.';
 /** The text in its own scroll area above; what the child presses (and what is said to him about it) pinned below. */
 function Pinned({ text, footer }: { text: React.ReactNode; footer: React.ReactNode }) {
   return (
-    <div className="space-y-4">
+    <div className="space-y-4 -mb-5">
       <div data-testid="reading-text" className={`space-y-4 ${TEXT_AREA_CLASS}`} style={TEXT_AREA}>
         {text}
       </div>
@@ -189,7 +192,7 @@ function Pinned({ text, footer }: { text: React.ReactNode; footer: React.ReactNo
   );
 }
 
-export function ReadingLoop({ session, targetText, turns, deps, onRetype, onMaths }: ReadingLoopProps) {
+export function ReadingLoop({ session, targetText, turns, deps, onRetype, onMaths, below }: ReadingLoopProps) {
   const [holding, setHolding] = useState(false);
   const [heldMs, setHeldMs] = useState(0);
   const [message, setMessage] = useState('');
@@ -476,6 +479,7 @@ export function ReadingLoop({ session, targetText, turns, deps, onRetype, onMath
             {droppedNotice}
             <TutorSpeechBar />
             {readButton}
+            {below}
           </>
         }
       />
@@ -539,6 +543,7 @@ export function ReadingLoop({ session, targetText, turns, deps, onRetype, onMath
           {droppedNotice}
           <TutorSpeechBar />
           {!finished && readButton}
+          {below}
         </>
       }
     />
