@@ -34,19 +34,26 @@ interface Box {
 }
 
 const boxOf = async (locator: Locator): Promise<Box> => (await locator.boundingBox())!;
+/** The box the rows scroll in is Fill's own ([data-testid="fill-rows"], mw-g2cslw4.62), not the Shell's [data-scroll-box], which only holds it. Scrolls both to their ends, rows box last. */
 const scrollToEnd = (page: Page): Promise<void> =>
   page.evaluate(() => {
-    const box = document.querySelector('[data-scroll-box]') as HTMLElement;
-    box.scrollTop = box.scrollHeight;
+    for (const box of [document.querySelector('[data-scroll-box]'), document.querySelector('[data-testid="fill-rows"]')] as HTMLElement[]) {
+      box.style.scrollBehavior = 'auto';
+      box.scrollTop = box.scrollHeight;
+    }
   });
 
-/** The last row is whole: inside the scroll box, with its bottom corners showing, and above the Ask button (which sits below the scroll box). */
+/** The last row is whole: inside the rows' own scroll box, with its bottom corners showing, above the tray (while there is one) and above the Ask button (which sits below the Shell's scroll box). */
 async function lastRowClearOfAsk(page: Page, last: Locator): Promise<void> {
   await scrollToEnd(page);
   const row = await boxOf(last);
   const scrollBox = await boxOf(page.locator('[data-scroll-box]'));
+  const rowsBox = await boxOf(page.getByTestId('fill-rows'));
   const ask = await boxOf(page.getByRole('button', { name: 'Ask the tutor' }));
   expect(row.y + row.height, 'the last row ends inside the scroll box').toBeLessThanOrEqual(scrollBox.y + scrollBox.height + 0.5);
+  expect(row.y + row.height, 'the last row ends inside the rows box').toBeLessThanOrEqual(rowsBox.y + rowsBox.height + 0.5);
+  const tray = page.getByTestId('fill-tray');
+  if (await tray.count()) expect(row.y + row.height, 'the last row ends above the tray').toBeLessThanOrEqual((await boxOf(tray)).y + 0.5);
   expect(row.y + row.height, 'the last row ends above the Ask button').toBeLessThanOrEqual(ask.y + 0.5);
   expect(row.y, 'the last row starts inside the window').toBeGreaterThanOrEqual(0);
 }
