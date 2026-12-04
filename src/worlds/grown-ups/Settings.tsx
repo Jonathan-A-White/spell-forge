@@ -66,9 +66,11 @@ function RowButton(props: {
   pressed?: boolean;
   /** The face the row's words are drawn in, when the row previews its own option (a preset's font stack); else the screen's. */
   fontFamily?: string;
+  /** The colour scheme the row is drawn in, when the row previews its own option (Light, Dark, Enhanced); else the screen's. */
+  scheme?: string;
   onClick: () => void;
 }) {
-  const { title, description, lead, leadClass = '', selected = false, pressed, fontFamily, onClick } = props;
+  const { title, description, lead, leadClass = '', selected = false, pressed, fontFamily, scheme, onClick } = props;
   return (
     <button
       onClick={onClick}
@@ -76,6 +78,7 @@ function RowButton(props: {
         selected ? 'border-sf-primary bg-sf-surface shadow-md' : BORDER
       }`}
       aria-pressed={pressed}
+      data-theme={scheme}
     >
       <div className={`w-10 h-10 rounded-lg flex items-center justify-center ${leadClass} ${selected ? 'bg-sf-primary text-sf-primary-text' : 'bg-sf-track text-sf-muted'}`}>
         {lead}
@@ -174,7 +177,7 @@ export function Settings(props: SettingsProps) {
     switch (key) {
       case 'contrastMode':
         return CONTRAST_OPTIONS.map((o) => (
-          <RowButton key={o.value} title={o.label} description={o.description} lead={<ModeIcon icon={o.icon} />} selected={now(key) === o.value} pressed={now(key) === o.value} onClick={() => save(key, o.value)} />
+          <RowButton key={o.value} title={o.label} description={o.description} lead={<ModeIcon icon={o.icon} />} scheme={o.value} selected={now(key) === o.value} pressed={now(key) === o.value} onClick={() => save(key, o.value)} />
         ));
       case 'accessibilityPreset':
         return PRESETS.map((p) => (
