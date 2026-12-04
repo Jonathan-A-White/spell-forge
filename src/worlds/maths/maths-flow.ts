@@ -22,7 +22,9 @@ import {
   openNext,
   problemKey,
   recordTableTry,
+  rightsToSolid,
   tidyTables,
+  timesFact,
   type MathsItem,
   type MathsNode,
   type RowMark,
@@ -69,6 +71,27 @@ export interface MathsAnswer {
   verdict?: Verdict;
   /** The placement ended with this answer (finished, or paused at its question limit): what follows is the frontier. */
   placementOver: boolean;
+  /**
+   * An aimed round only (`MathsFlowDeps.aim`): the table's own state after this answer, as the screen says it ("×4 is solid! ×6 is open now."). `solid` above is the node's
+   * (all of ×1 to ×12), this is the table's: `tableSolid`, the steps left (`toGo`, 0 at solid: docs/times-tables-path.md, The steps left to solid), and the table that
+   * opened with this answer, if one did (the first of the newly open, when a solid table's next was already solid too).
+   */
+  table?: number;
+  tableSolid?: boolean;
+  toGo?: number;
+  opened?: number;
+}
+
+/** What an aimed round is, read from the rule in code so that the screen writes no number of its own. */
+export interface MathsRound {
+  table: number;
+  /** The rule's two numbers: `right` of the last `of` tries makes the table solid, and a round is at most `of` first askings. */
+  right: number;
+  of: number;
+  /** The steps left to solid: the fewest right answers in a row that would make the table solid (0 at solid). */
+  toGo: number;
+  /** First askings so far: a problem put once more after a miss is not one. */
+  asked: number;
 }
 
 export interface MathsFlow {
@@ -76,6 +99,8 @@ export interface MathsFlow {
   question(): Promise<MathsQuestion | null>;
   /** The child's answer to the question being asked, checked here. */
   answer(given: string, options?: { hinted?: boolean }): Promise<MathsAnswer>;
+  /** What the aimed round is, now; null when the flow has no aim. Optional only so that a stand-in flow (a test's fake) need not have one: createMathsFlow always does. */
+  round?(): Promise<MathsRound | null>;
 }
 
 export interface MathsFlowDeps {
@@ -88,6 +113,12 @@ export interface MathsFlowDeps {
   now?: () => number;
   /** Seeds the items a sitting picks; the clock's second when absent. */
   seed?: number;
+  /**
+   * A round aimed at one times table (docs/times-tables-path.md, The Math round aimed at one table): no placement, no other node, only that table open for the maker, the
+   * counting the same `answerDrill` as any sitting. At most `of` first askings; it is over at solid, after the last asking, or at the miss that leaves fewer askings than
+   * he needs, and `question()` is then null. A table that is not open is asked nothing.
+   */
+  aim?: { table: number };
 }
 
 /** What a grown-up placement needs: the child's graph store and keep, the graph and the clock (Date.now when absent). */
@@ -235,7 +266,50 @@ export function createMathsFlow(deps: MathsFlowDeps): MathsFlow {
     await save({ ...kept0, placement: state });
   }
 
+  // The aimed round (deps.aim): its first askings so far, and whether its queue of problems has been made
+  const aim = deps.aim;
+  const timesNode = graph.byId.get(TIMES_TABLES) as MathsNode | undefined;
+  let aimAsked = 0;
+  let aimMade = false;
+
+  const aimOpen = async (): Promise<boolean> => !!aim && (await load()).tables?.includes(aim.table) === true;
+  const aimTries = async (): Promise<boolean[]> => (aim ? (await load()).tableTries?.[String(aim.table)] ?? [] : []);
+
+  /** Has the aimed round come to its end: at solid, after the last of `of` first askings, or when the steps left are more than the askings left. */
+  async function aimOver(): Promise<boolean> {
+    if (!aim || !timesNode) return true;
+    const rule = timesNode.solid;
+    const toGo = rightsToSolid(await aimTries(), rule);
+    return toGo === 0 || aimAsked >= rule.of || toGo > rule.of - aimAsked;
+  }
+
+  /**
+   * The round's problems: the table's own, in the maker's order with fresh ones first. A try counts only on a problem he has not been asked before, so when fewer than
+   * `of` of the table's problems are fresh the table's own problems are taken off the seen ledger first (the other tables' stay), and every asking of the round can count.
+   */
+  async function makeAimedQueue(): Promise<void> {
+    const node = timesNode as MathsNode;
+    const table = (aim as { table: number }).table;
+    const mine = new Set(Array.from({ length: 2 * 13 }, (_, i) => problemKey(timesFact(table, i))));
+    let avoid = [...(await fresh.getAsked(node.id))];
+    if ([...mine].filter((key) => !avoid.includes(key)).length < node.solid.of) {
+      avoid = avoid.filter((key) => !mine.has(key));
+      await fresh.putAsked(node.id, avoid);
+    }
+    const made = makeProblems(node, { count: node.solid.of, seed: seedOf(), avoid, open: [table] });
+    queue = made.map(({ index, item }) => ({ role: 'frontier' as const, entry: { key: `${node.id}:${index}:t${table}`, form: TYPE_FORM, payload: item, nodeId: node.id } }));
+    aimMade = true;
+  }
+
+  async function aimedQuestion(): Promise<MathsQuestion | null> {
+    if (!(await aimOpen()) || (await aimOver())) return null;
+    if (!aimMade) await makeAimedQueue();
+    const next = queue.shift();
+    return next ? questionOf('frontier', next.entry.key, next.entry.payload, next.entry.nodeId, next.repeat) : null;
+  }
+
   async function nextQuestion(): Promise<MathsQuestion | null> {
+    if (aim) return aimedQuestion();
     const k = await load();
     if (k.placement === null) {
       const started = await startPlacementFromStore(graph, store, { seed: seedOf() });
@@ -336,6 +410,15 @@ export function createMathsFlow(deps: MathsFlowDeps): MathsFlow {
     return verdict;
   }
 
+  /** The table's own state after an answer of the aimed round; a problem put once more is not a first asking. */
+  async function aimedState(question: MathsQuestion, tablesBefore: readonly number[]): Promise<Pick<MathsAnswer, 'table' | 'tableSolid' | 'toGo' | 'opened'>> {
+    const table = (aim as { table: number }).table;
+    if (!question.repeat) aimAsked += 1;
+    const toGo = rightsToSolid(await aimTries(), (timesNode as MathsNode).solid);
+    const opened = ((await load()).tables ?? []).find((t) => !tablesBefore.includes(t));
+    return { table, tableSolid: toGo === 0, toGo, ...(opened === undefined ? {} : { opened }) };
+  }
+
   return {
     question: () =>
       serial(async () => {
@@ -353,9 +436,17 @@ export function createMathsFlow(deps: MathsFlowDeps): MathsFlow {
         const placing = question.stage === 'placement';
         const placementOver = placing ? await placementAnswered(counted) : false;
         if (placing) await markAsked(fresh, question.nodeId, problemKey(question.item));
+        const before = aim ? [...((await load()).tables ?? [])] : [];
         const verdict = placing ? undefined : await answerDrill(question, right, !counted && right);
         const solid = placing ? false : (await store.get(question.nodeId))?.level === 'solid';
-        return { right, counted, nodeId: question.nodeId, stage: question.stage, solid, ...(verdict ? { verdict } : {}), placementOver };
+        const tableState = aim ? await aimedState(question, before) : {};
+        return { right, counted, nodeId: question.nodeId, stage: question.stage, solid, ...(verdict ? { verdict } : {}), placementOver, ...tableState };
+      }),
+    round: () =>
+      serial(async () => {
+        if (!aim || !timesNode) return null;
+        const { right, of } = timesNode.solid;
+        return { table: aim.table, right, of, toGo: rightsToSolid(await aimTries(), timesNode.solid), asked: aimAsked };
       }),
   };
 }

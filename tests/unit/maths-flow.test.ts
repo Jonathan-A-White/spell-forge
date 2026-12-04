@@ -12,7 +12,7 @@ import { installSpeech, type SpeechFake } from 'voice-kit/testing/speech';
 import { clips, installMic } from 'voice-kit/testing/mic';
 import { MemoryFreshStore, asked, isToConfirm, type FreshStore } from 'learn-kit/fresh';
 import { DAY, memoryStore, validate, type GraphStore } from 'learn-kit/graph';
-import { checkAnswer, factOf, mathsGraph, mathsNode, problemKey, wrongAnswerFor, type MathsItem, type MathsNode } from '../../src/learn/maths';
+import { ALL_TABLES, checkAnswer, factOf, mathsGraph, mathsNode, problemKey, timesFact, wrongAnswerFor, type MathsItem, type MathsNode } from '../../src/learn/maths';
 import { MathsWorld } from '../../src/worlds/maths/MathsWorld';
 import { MATHS_FORM_IDS, askForms, formFor, openForm, spokenAnswer, type AskProps } from '../../src/worlds/maths/drill-forms';
 import {
@@ -708,5 +708,209 @@ describe('Math writes the marks of the times table rows', () => {
       await flow.answer(i % 2 === 0 ? q.item.answer : wrongAnswerFor(q.item));
     }
     expect((await keep.load()).tablePath).toBeUndefined();
+  });
+});
+
+// mw-g2cslw4.42 (docs/times-tables-path.md, Story 3): a Math round aimed at one table. No placement, the one node, the one table open for the maker, the counting of
+// answerDrill untouched; question() is null when the round is over; the answer carries the table's own state; round() says what the round is.
+describe('a Math round aimed at one table', () => {
+  const TT = 'times-tables';
+  /** The graph with the times tables' rule changed to `right` of `of`, for a test of a rule other than 4 of 5. */
+  const graphWithRule = (right: number, of: number) => validate([{ ...nodeOf(TT), needs: [], solid: { right, of } }]) as never;
+  /** The table's problems that no other table shares are not needed here: every problem of ×n is timesFact(n, k) for k below 26. */
+  const problemsOf = (table: number): string[] => [...new Set(Array.from({ length: 26 }, (_, k) => problemKey(timesFact(table, k))))];
+
+  /**
+   * A child with only `open` tables open, and a flow aimed at `table`. An aimed round needs no placement, so the keep's is left null; a sitting with no aim (`table` undefined)
+   * is first placed at the times tables, or it would run the placement test.
+   */
+  async function aimedFlow(table: number | undefined, over: Partial<Parameters<typeof createMathsFlow>[0]> = {}, open: number[] = [4]): Promise<MathsFlow> {
+    if (table === undefined) await placeAt({ store, keep, now: () => NOW }, TT);
+    await setOpenTables(keep, open);
+    return flowOver({ ...(table === undefined ? {} : { aim: { table } }), ...over });
+  }
+
+  /** Answers every question of the round the way `plan` says ('right', 'wrong' or 'hinted' for a right after a hint). Returns what was asked and what came back. */
+  async function play(flow: MathsFlow, plan: readonly ('right' | 'wrong' | 'hinted')[]): Promise<{ questions: MathsQuestion[]; answers: Awaited<ReturnType<MathsFlow['answer']>>[] }> {
+    const questions: MathsQuestion[] = [];
+    const answers: Awaited<ReturnType<MathsFlow['answer']>>[] = [];
+    for (const how of plan) {
+      const q = await flow.question();
+      if (!q) break;
+      questions.push(q);
+      answers.push(await flow.answer(how === 'wrong' ? wrongAnswerFor(q.item) : q.item.answer, { hinted: how === 'hinted' }));
+    }
+    return { questions, answers };
+  }
+
+  it('asks only facts of ×4, no placement question, and leaves a null placement null', async () => {
+    const flow = await aimedFlow(4);
+    const { questions } = await play(flow, ['right', 'wrong', 'right', 'right', 'right', 'right']);
+    expect(questions.length).toBeGreaterThan(0);
+    for (const q of questions) {
+      expect(q.stage).not.toBe('placement');
+      expect(q.nodeId).toBe(TT);
+      expect(q.item.table).toBe(4);
+      expect(factOf(q.item.problem)!.includes(4)).toBe(true);
+    }
+    expect((await keep.load()).placement).toBeNull();
+  });
+
+  it('four counted rights make ×4 solid: the answer says so with 0 to go, and names the table that opened', async () => {
+    const flow = await aimedFlow(4);
+    const { answers } = await play(flow, ['right', 'right', 'right', 'right']);
+    expect(answers.map((a) => a.toGo)).toEqual([3, 2, 1, 0]);
+    expect(answers.map((a) => a.tableSolid)).toEqual([false, false, false, true]);
+    expect(answers[0].table).toBe(4);
+    expect(answers[0].opened).toBeUndefined();
+    expect(answers[3].opened).toBe(1); // the next table in the school order that is not open: only ×4 was open, so ×1
+    expect((await keep.load()).tables).toContain(answers[3].opened);
+  });
+
+  it('a right after a hint does not count', async () => {
+    const flow = await aimedFlow(4);
+    const { answers } = await play(flow, ['hinted']);
+    expect(answers[0].right).toBe(true);
+    expect(answers[0].counted).toBe(false);
+    expect(answers[0].toGo).toBe(4);
+    expect((await keep.load()).tableTries!['4']).toEqual([false]);
+  });
+
+  it('the round is over after five first askings (a miss put once more is not one of them), and then asks nothing', async () => {
+    const flow = await aimedFlow(4);
+    // right, a hinted right, right, right, then a miss: five first askings and short of solid; the miss's second asking is not asked, the round is over
+    const { questions } = await play(flow, ['right', 'hinted', 'right', 'right', 'wrong', 'right', 'right']);
+    expect(questions.length).toBe(5);
+    expect(await flow.question()).toBeNull();
+    expect(await flow.round!()).toMatchObject({ table: 4, asked: 5 });
+  });
+
+  it('a miss is put once more, and that second asking is not one of the five', async () => {
+    const flow = await aimedFlow(4);
+    const first = await play(flow, ['right', 'wrong']);
+    const again = (await flow.question())!;
+    expect(again.repeat).toBe(true);
+    expect(problemKey(again.item)).toBe(problemKey(first.questions[1].item));
+    await flow.answer(again.item.answer);
+    expect((await flow.round!())!.asked).toBe(2);
+    expect(await flow.question()).not.toBeNull();
+  });
+
+  it('is over at solid, before the five are asked', async () => {
+    const flow = await aimedFlow(4);
+    await play(flow, ['right', 'right', 'right', 'right']);
+    expect(await flow.question()).toBeNull();
+    expect((await flow.round!())!.asked).toBe(4);
+  });
+
+  it('is over at the miss that puts solid out of reach', async () => {
+    const flow = await aimedFlow(4);
+    // one miss leaves four askings, and four rights are still needed: not out of reach. A second miss leaves three, and four are needed.
+    await play(flow, ['wrong']);
+    const again = (await flow.question())!;
+    await flow.answer(again.item.answer); // the second asking
+    expect(await flow.question()).not.toBeNull();
+    await play(flow, ['wrong']);
+    expect(await flow.question()).toBeNull();
+    expect((await flow.round!())).toMatchObject({ asked: 2, toGo: 4 });
+  });
+
+  it('with a rule of 3 of 4 the round is four askings long and round() gives 3 and 4', async () => {
+    const flow = await aimedFlow(4, { graph: graphWithRule(3, 4) });
+    expect(await flow.round!()).toMatchObject({ table: 4, right: 3, of: 4, toGo: 3, asked: 0 });
+    const { questions, answers } = await play(flow, ['right', 'hinted', 'right', 'wrong', 'right']);
+    expect(questions.length).toBe(4);
+    expect(answers[3].toGo).toBe(2);
+    expect(await flow.question()).toBeNull();
+    // and it is solid at three counted rights
+    store = memoryStore();
+    keep = memoryKeep();
+    const flow2 = await aimedFlow(4, { graph: graphWithRule(3, 4) });
+    const second = await play(flow2, ['right', 'right', 'right']);
+    expect(second.answers[2]).toMatchObject({ toGo: 0, tableSolid: true });
+    expect(await flow2.question()).toBeNull();
+  });
+
+  it('round() before any answer says the rule\'s two numbers and five steps to go from nothing', async () => {
+    const flow = await aimedFlow(4);
+    expect(await flow.round!()).toEqual({ table: 4, right: 4, of: 5, toGo: 4, asked: 0 });
+  });
+
+  it('an aim at a table that is not open asks nothing, and writes nothing', async () => {
+    const flow = await aimedFlow(7);
+    expect(await flow.question()).toBeNull();
+    expect((await keep.load()).tableTries).toBeUndefined();
+  });
+
+  it('a flow with no aim has no round', async () => {
+    const flow = await aimedFlow(undefined);
+    expect(await flow.round!()).toBeNull();
+  });
+
+  it('the keep\'s tries and tableTries after an aimed round equal those after the same answers in a sitting with no aim', async () => {
+    const plans = [
+      ['right', 'wrong', 'right', 'right', 'right', 'right'], // a miss, its second asking, then four rights
+      ['hinted', 'right', 'right', 'right', 'right'], // a right after a hint counts for nothing
+    ] as const;
+    for (const plan of plans) {
+      store = memoryStore();
+      keep = memoryKeep();
+      const aimed = await aimedFlow(4);
+      const aimedPlay = await play(aimed, plan);
+      const afterAimed = await keep.load();
+      expect(aimedPlay.questions.length).toBe(plan.length);
+
+      store = memoryStore();
+      keep = memoryKeep();
+      const plain = await aimedFlow(undefined);
+      // a sitting plans other nodes too: the same plan goes to the times tables' questions, and any other is answered after a hint, which writes nothing of the table's
+      for (let step = 0, guard = 0; step < plan.length && guard < 40; guard += 1) {
+        const q = (await plain.question())!;
+        if (q.nodeId !== TT) {
+          await plain.answer(q.item.answer, { hinted: true });
+          continue;
+        }
+        expect(q.item.table).toBe(4);
+        const how = plan[step];
+        await plain.answer(how === 'wrong' ? wrongAnswerFor(q.item) : q.item.answer, { hinted: how === 'hinted' });
+        step += 1;
+      }
+      const afterPlain = await keep.load();
+      expect(afterAimed.tries[TT]).toEqual(afterPlain.tries[TT]); // the sitting's other nodes have tries of their own
+      expect(afterAimed.tableTries).toEqual(afterPlain.tableTries);
+      expect(afterAimed.tables).toEqual(afterPlain.tables);
+    }
+  });
+
+  it('with all but two of ×4\'s problems already in the seen ledger, four rights in an aimed round still make ×4 solid, and a problem of ×7 stays in the ledger', async () => {
+    const ledger = new MemoryFreshStore();
+    const fours = problemsOf(4);
+    const sevens = problemsOf(7).filter((p) => !fours.includes(p));
+    await ledger.putAsked(TT, [...fours.slice(0, fours.length - 2), sevens[0]]);
+    const flow = await aimedFlow(4, { fresh: ledger });
+    const { answers } = await play(flow, ['right', 'right', 'right', 'right']);
+    expect(answers.map((a) => a.verdict)).toEqual(['known', 'known', 'known', 'known']);
+    expect(answers[3]).toMatchObject({ tableSolid: true, toGo: 0 });
+    expect(await ledger.getAsked(TT)).toContain(sevens[0]);
+  });
+
+  it('does not reset the ledger when the table has as many fresh problems as the round needs', async () => {
+    const ledger = new MemoryFreshStore();
+    const fours = problemsOf(4);
+    await ledger.putAsked(TT, fours.slice(0, 3));
+    const flow = await aimedFlow(4, { fresh: ledger });
+    const q = (await flow.question())!;
+    expect(fours.slice(0, 3)).not.toContain(problemKey(q.item));
+    expect(await ledger.getAsked(TT)).toEqual(expect.arrayContaining(fours.slice(0, 3)));
+  });
+
+  it('every table of ×0 to ×12 can be aimed at', async () => {
+    for (const table of ALL_TABLES) {
+      store = memoryStore();
+      keep = memoryKeep();
+      const flow = await aimedFlow(table, {}, [table]);
+      const q = await flow.question();
+      expect(q?.item.table).toBe(table);
+    }
   });
 });
