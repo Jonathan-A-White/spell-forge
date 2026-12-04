@@ -6,6 +6,7 @@ import { afterAll, beforeAll, expect, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { describeFeature, loadFeature } from '@amiceli/vitest-cucumber';
 import { PrivateKey } from '@bsv/sdk';
+import type { DexieTalkStore } from 'voice-kit/talks/dexie';
 import { stop } from 'voice-kit/speech';
 import { installSpeech, type SpeechFake } from 'voice-kit/testing/speech';
 import { clips, installMic } from 'voice-kit/testing/mic';
@@ -30,6 +31,21 @@ vi.mock('../../src/grist/factory', async (original) => ({
   readAnswer: vi.fn(),
 }));
 
+// The front door opens its own connection to the talks database and never closes it; each one made is kept here so the reset can close it
+// before it deletes the database (an open connection makes Dexie print "Another connection wants to delete database" to stderr).
+const talkStores: DexieTalkStore[] = [];
+vi.mock('voice-kit/talks/dexie', async (original) => {
+  const kit = await original<typeof import('voice-kit/talks/dexie')>();
+  return {
+    ...kit,
+    createDexieStore: ((...args: Parameters<typeof kit.createDexieStore>) => {
+      const store = kit.createDexieStore(...args);
+      talkStores.push(store);
+      return store;
+    }) as typeof kit.createDexieStore,
+  };
+});
+
 const feature = await loadFeature('features/share-target.feature');
 
 let answer: Response | undefined;
@@ -53,6 +69,7 @@ const freshPhone = async (): Promise<void> => {
   mic = undefined;
   sent.mockReset();
   read.mockReset();
+  for (const store of talkStores.splice(0)) store.close();
   await indexedDB.deleteDatabase(FRONT_DOOR_TALKS_DB);
   window.history.replaceState(null, '', '/');
   localStorage.clear();
