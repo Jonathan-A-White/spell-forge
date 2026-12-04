@@ -230,6 +230,7 @@ So a table nobody has touched starts at Learn; Fill comes when most of a piece i
 - **Length.** At most `of` first askings (5). A problem answered wrong is put to him once more, as Math does today, and that second asking counts for nothing.
 - **Ends** at solid; after the last asking; or at the miss that leaves fewer askings in the round than he needs.
 - **The promise is true.** "5 questions. 4 right makes ×4 solid." Any four counted rights among the round's five askings make the table's last five tries hold four rights, whatever was there before. Both numbers are read from the node's rule.
+- **Every asking in the round can count.** A try counts only on a problem he has not been asked in Math before (learn-kit/fresh), a table has at most 26 problems (13 facts, each either way round, and n × n reads the same both ways), and every Math sitting uses some up. Today the flow starts a node's ledger over only when a whole batch has no fresh problem left, so a round could hold four problems on which a right answer counts for nothing: the promise would be false and the marks under the heading would not move. So before an aimed round, when fewer than `of` of the table's problems are fresh, that table's own problems are taken off the ledger (the other tables' stay). For a times fact this costs nothing: remembering the answer is the skill.
 - **Only an open table can be aimed at:** the try is the table's own only while the table is open (`maths-flow.ts`, `tabled`).
 - **The answer says more.** `MathsAnswer.solid` is the node's (all of ×1 to ×12). The answer gains the table's own state: solid or not, the steps left, and the table that opened if one did, so the screen can say "×4 is solid! ×6 is open now."
 - **It writes marks too,** and so does every other Math sitting that asks a times fact: the fact's row, in the table it was asked of, by the rule above.
@@ -412,7 +413,7 @@ Two rules hold across the table. The same thing that just went badly is never th
 
 ## Build stories
 
-Thirteen stories, each sized for one Sonnet session at high effort. Stories 1 to 3 touch no file that mw-g2cslw4.20 to .26 name or have changed (the docs aside, which union-merge) and can start now. The rest wait on the stories whose files they share, as the Land Rush overlap guard would hold them anyway. A new Playwright spec has to be added to `PHONE_SPECS` in `playwright.config.ts`, a file .20 and .22 both had to change, so every story here but the last puts its shots in `tests/e2e/times-tables.spec.ts`, which is already there. Every story that shows a child new words adds its file to the `SHOWN` list of `tests/unit/american-math.test.tsx`, and every story updates the section of `docs/maths-graph.md` it makes untrue.
+Thirteen stories, each sized for one Sonnet session at high effort. Stories 1 to 3 touch no file that mw-g2cslw4.20 to .26 name or have changed (the docs aside, which union-merge) and can start now. The rest wait on the stories whose files they share, as the Land Rush overlap guard would hold them anyway. A new Playwright spec has to be added to `PHONE_SPECS` in `playwright.config.ts`, a file .20 and .22 both had to change, so every story here but the last puts its shots in `tests/e2e/times-tables.spec.ts`, which is already there. Stories 4 and 9 are the heaviest: if one runs long, the part to hand back as a story of its own is the list's button and its scenario (Story 4) or the help card in the middle of a round (Story 9). Every story that shows a child new words adds its file to the `SHOWN` list of `tests/unit/american-math.test.tsx`, and every story updates the section of `docs/maths-graph.md` it makes untrue.
 
 | # | Story | Needs | Size |
 |---|---|---|---|
@@ -427,7 +428,7 @@ Thirteen stories, each sized for one Sonnet session at high effort. Stories 1 to
 | 9 | Drill's round end leads on, and help in the middle of a round | 5, 7, 8 | M |
 | 10 | Fill's round end, Learn's lit rows and its way on, Math's short ending | 6, 9 | M |
 | 11 | The path walked at phone size | 10 | S |
-| 12 | Later: twins from solid tables | 7 | S |
+| 12 | Later: twins from solid tables | 7, 9 | S |
 | 13 | Later: Grown-ups sees each table's strip | 7 | S |
 
 ### Story 1: The path's rules as pure code
@@ -442,7 +443,7 @@ Thirteen stories, each sized for one Sonnet session at high effort. Stories 1 to
 
 ### Story 2: The keep holds marks and held pieces; Math writes its marks
 
-`MathsKept.tablePath` as drawn under What is kept; `src/worlds/maths/table-path-store.ts` with the two writers and one reader; and in `maths-flow.ts`, every graded times fact that carries a table writes its row's mark (wrong: missed; right with no hint on a first asking: known; right after a hint or on the second asking: nearly), read off the problem by `factOf`. A trap: the flow holds its own copy of the keep for as long as it lives and saves that copy whole, so inside the flow the mark goes into the flow's own save (with Story 1's `raiseMark`), never through the store's writers, or the flow's next save would wipe it. The store's writers are for the practice screens, which hold no copy.
+`MathsKept.tablePath` as drawn under What is kept; `src/worlds/maths/table-path-store.ts` with the two writers and one reader; and in `maths-flow.ts`, every graded times fact that carries a table writes its row's mark (wrong: missed; right with no hint on a first asking: known; right after a hint or on the second asking: nearly), read off the problem by `factOf`. The mark is about the fact, so it does not wait on whether the try counted (a right answer on a problem he has seen is still known). A trap: the flow holds its own copy of the keep for as long as it lives and saves that copy whole, so inside the flow the mark goes into the flow's own save (with Story 1's `raiseMark`), never through the store's writers, or the flow's next save would wipe it. The store's writers are for the practice screens, which hold no copy.
 
 - Files: `src/worlds/maths/maths-store.ts`, `src/worlds/maths/table-path-store.ts`, `src/worlds/maths/maths-flow.ts`, `src/worlds/maths/index.ts`, `tests/unit/table-path-store.test.ts`, `tests/unit/maths-flow.test.ts`, `docs/maths-graph.md`
 - AC 1: `npx vitest run tests/unit/table-path-store.test.ts` passes, with tests for: a keep in today's shape (tables and tableTries, no tablePath) reads as every row new and nothing held, and its tables and tableTries are equal before and after a write; marks written for ×4 read back through a second `storageKeep` over the same Storage; a write for ×4 leaves ×3's entry as it was; two writes one after the other both land.
@@ -456,6 +457,7 @@ Thirteen stories, each sized for one Sonnet session at high effort. Stories 1 to
 - Files: `src/worlds/maths/maths-flow.ts`, `tests/unit/maths-flow.test.ts`, `docs/maths-graph.md`
 - AC 1: `npx vitest run tests/unit/maths-flow.test.ts` passes, the tests already there unedited, with new ones: with an aim at ×4 every question is a fact of ×4, none is a placement question, and a keep whose placement was null still has it null; four counted rights make ×4 solid, the answer says so with `toGo` 0 and names the table that opened; a right after a hint does not count; the round is over after `of` first askings, at solid, and at the miss that puts solid out of reach; with a rule of 3 of 4 given in the test the round is four askings long and `round()` gives 3 and 4; an aim at a table that is not open asks nothing; a flow with no aim has no round.
 - AC 2: in the same run, the keep's `tries` and `tableTries` after an aimed round equal those after the same answers to the same questions in a sitting with no aim.
+- AC 3: in the same run, with all but two of ×4's problems already in the seen ledger, four right answers in an aimed round still make ×4 solid (each first asking was fresh), and a problem of ×7 that was in the ledger is still in it.
 - Size: M. Order: after Story 2 (the same file).
 
 ### Story 4: "Make ×4 solid": the aimed round on the Math screen
@@ -499,7 +501,7 @@ Thirteen stories, each sized for one Sonnet session at high effort. Stories 1 to
 
 ### Story 8: The next step on the list, and Carry on
 
-Each open table that is not solid shows one primary button with `nextStep`'s words, which opens Learn, Fill or Drill on the piece (the held place of Story 5) or the aimed round (Story 4). Learn, Fill and Drill become the quiet buttons, their labels for a screen reader unchanged. Carry on, one button at the top of the list, is the next step of the open table, not yet solid, that comes last in the school order.
+Each open table that is not solid shows one primary button with `nextStep`'s words, which opens Learn, Fill or Drill on the piece (the held place of Story 5) or the aimed round (Story 4). Learn, Fill and Drill become the quiet buttons, their labels for a screen reader unchanged; when the next step is the aimed round, Story 4's quiet "Make ×4 solid" is not drawn a second time. Carry on, one button at the top of the list, is the next step of the open table, not yet solid, that comes last in the school order.
 
 - Files: `src/worlds/maths/TimesTables.tsx`, `src/worlds/maths/times-tables-list.ts`, `tests/unit/times-tables-place.test.tsx`, `features/times-tables.feature`, `features/steps/times-tables.steps.ts`, `tests/e2e/times-tables.spec.ts`, `docs/maths-graph.md`
 - AC 1: `npx vitest run tests/unit/times-tables-place.test.tsx` passes with new tests, one for each line of the table under The next step: the button's words, and where a tap lands (Learn, Fill or Drill on exactly the piece's rows, Drill on exactly the missed rows, the aimed round); Carry on names the right table when two are open and opens the same step as that table's own button; with every open table solid there is no Carry on.
@@ -542,7 +544,7 @@ Read, never stored: a row with no mark whose twin's table is solid (7 × 3 when 
 
 - Files: `src/learn/maths/times-table-path.ts`, `src/worlds/maths/table-strip.tsx`, `src/worlds/maths/path-words.ts`, `tests/unit/times-table-path.test.ts`, `tests/unit/table-strip.test.tsx`
 - AC 1: `npx vitest run tests/unit/times-table-path.test.ts tests/unit/table-strip.test.tsx` passes with new tests: with ×1, ×2, ×5 and ×10 solid, ×3's rows 1, 2, 5 and 10 read as twins and the words say 4; a row with a mark of its own never reads as a twin; the keep is equal before and after; `nextStep` gives the same step with and without twins.
-- Size: S. Order: any time after Story 7; not needed for the path.
+- Size: S. Order: any time after Stories 7 and 9 (it adds a line to `path-words.ts`); not needed for the path.
 
 ### Story 13: Later: Grown-ups sees each table's strip
 
