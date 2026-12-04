@@ -6,7 +6,8 @@
 //   - a touch drag sent through a CDP session (hasTouch on) moves the corner, scrolls nothing and meets no pointercancel (shots/playground-dragged.png);
 //   - no node is added to or taken from the board during the drags;
 //   - Escape closes it and the button has the focus again; no page error.
-//   - the rulers sit over their pegs (the top ruler number n within 2 px of column n), no ruler digit, gutter count or outline name is cut by the board's edge, at 390x844, 360x740 and 412x892 (shots/playground-rulers.png; mw-g2cslw4.93).
+//   - the rulers sit over their pegs (the top ruler number n within 2 px of column n), no ruler digit, gutter count or outline name is cut by the board's edge, at 390x844, 360x740 and 412x892 (shots/playground-rulers.png; mw-g2cslw4.93);
+//   - the outline's name is drawn after the pegs, with a halo, and the grip, held and let go, is whole inside the board at 12 x 12 (mw-g2cslw4.94).
 // A second run with less motion emulated finds no transition or animation of the playground longer than 1 ms and no transition delay (the way look.spec.ts reads them).
 //
 // Run: npm run test:phone -- times-tables-playground (it builds the app and serves it on this worktree's own port).
@@ -321,7 +322,21 @@ async function rulersMeasured(board: Locator) {
     const rows = [...svg.querySelectorAll('[data-ruler="left"]')].map((el) => ({ n: Number(text(el)), box: box(el), peg: box(svg.querySelector(`[data-peg][data-col="1"][data-row="${text(el)}"]`) ?? el) }));
     const gutter = [...svg.querySelectorAll('[data-gutter]')].map((el) => ({ n: text(el), on: el.getAttribute('data-on'), box: box(el) }));
     const name = svg.querySelector('[data-outline-name]');
-    return { edge, top, rows, gutter, name: name ? { text: text(name), visible: name.getAttribute('visibility'), box: box(name) } : null };
+    // the outline's name is drawn above every peg when no peg comes after it in the document, and it has a halo (a stroke painted first) to be read over a lit one
+    const pegs = [...svg.querySelectorAll('[data-peg]')];
+    const nameStyle = name ? getComputedStyle(name) : null;
+    const nameInfo = name
+      ? {
+          text: text(name),
+          visible: name.getAttribute('visibility'),
+          box: box(name),
+          pegsAfterIt: pegs.filter((peg) => (name.compareDocumentPosition(peg) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0).length,
+          stroke: nameStyle!.stroke,
+          paintOrder: nameStyle!.paintOrder,
+        }
+      : null;
+    const grip = svg.querySelector('[data-grip]');
+    return { edge, top, rows, gutter, name: nameInfo, grip: grip ? box(grip) : null, held: svg.getAttribute('data-held') };
   });
 }
 
@@ -342,11 +357,23 @@ test('the rulers sit over their pegs and nothing of the board is cut by its edge
     const far = await pegOn(page, { rows: 12, cols: 12 });
     await page.mouse.move(far.x, far.y, { steps: 10 });
     await expect(factShown(page)).toHaveText('12 × 12 = 144');
+    const where = `at ${size.width}x${size.height}`;
+    // the grip is whole inside the board's edge at 12 × 12 while he holds it (it is larger then) and once he lets go (mw-g2cslw4.94)
+    await expect(board).toHaveAttribute('data-held', 'true');
+    // the grip glides to its peg in the instant duration, so each is read once it has arrived
+    const inside = async (sides: 'bottom' | 'right') => {
+      const m = await rulersMeasured(board);
+      return m.edge[sides] - m.grip![sides];
+    };
+    await expect.poll(() => inside('bottom'), { message: `the held grip inside the board's bottom edge ${where}` }).toBeGreaterThanOrEqual(0.5);
+    await expect.poll(() => inside('right'), { message: `the held grip inside the board's right edge ${where}` }).toBeGreaterThanOrEqual(0.5);
     await page.mouse.up();
+    await expect(board).toHaveAttribute('data-held', 'false');
     if (size.width === 390) await shot(page, 'playground-rulers');
 
+    await expect.poll(() => inside('bottom'), { message: `the grip at rest inside the board's bottom edge ${where}` }).toBeGreaterThanOrEqual(0.5);
+    await expect.poll(() => inside('right'), { message: `the grip at rest inside the board's right edge ${where}` }).toBeGreaterThanOrEqual(0.5);
     const m = await rulersMeasured(board);
-    const where = `at ${size.width}x${size.height}`;
     for (const { n, box, peg } of m.top.filter((one) => one.n >= 1)) {
       expect(Math.abs(box.cx - peg.cx), `top ruler ${n} is over column ${n} ${where}`).toBeLessThanOrEqual(2);
     }
@@ -370,6 +397,9 @@ test('the rulers sit over their pegs and nothing of the board is cut by its edge
     expect(m.name!.text).toBe('2 × 4');
     expect(m.name!.box.left, `the outline's name inside the board ${where}`).toBeGreaterThanOrEqual(m.edge.left - 0.5);
     expect(m.name!.box.right, `the outline's name inside the board ${where}`).toBeLessThanOrEqual(m.edge.right + 0.5);
+    expect(m.name!.pegsAfterIt, `no peg is drawn over the outline's name ${where}`).toBe(0);
+    expect(m.name!.stroke, `the outline's name has a halo to be read over a lit peg ${where}`).not.toBe('none');
+    expect(m.name!.paintOrder, `the halo is painted under the letters ${where}`).toMatch(/^stroke/);
 
     await page.keyboard.press('Escape');
     await expect(page.getByRole('dialog')).toHaveCount(0);

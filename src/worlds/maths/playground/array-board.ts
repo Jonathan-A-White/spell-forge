@@ -19,12 +19,15 @@ export interface Point {
 /** The most rows, and the most dots in a row: the board is 12 by 12 pegs. */
 export const MAX_SIDE = 12;
 
-/** The board's fixed shape, in units of one peg: the left ruler, the top ruler, and the gutter at the right-hand end. */
-export const LAYOUT = { left: 1, top: 0.85, gutter: 1.7 } as const;
+/**
+ * The board's fixed shape, in units of one peg: the left ruler, the top ruler, the gutter at the right-hand end, and the room under the last row, which is
+ * what keeps the grip (a circle centred on the corner, so half of it lies below the 12th row at 12 × 12) whole inside the drawing.
+ */
+export const LAYOUT = { left: 1, top: 0.85, gutter: 1.7, bottom: 0.5 } as const;
 
 /** The width and the height of the whole drawing, in units. */
 export const VIEW_WIDTH = LAYOUT.left + MAX_SIDE + LAYOUT.gutter;
-export const VIEW_HEIGHT = LAYOUT.top + MAX_SIDE;
+export const VIEW_HEIGHT = LAYOUT.top + MAX_SIDE + LAYOUT.bottom;
 
 /** Pixels of give on each side of a line between two pegs, so that a finger at rest on a line does not make the picture flicker. */
 export const GIVE_PX = 4;
@@ -97,6 +100,6 @@ export function pegCenter(fact: Fact, pitch: number): Point {
  */
 export function boardPitch(width: number, height: number): number {
   const byWidth = Math.floor((width - SIDES_PX) / MAX_SIDE);
-  const byHeight = Math.floor((height - FLOOR_PX - OTHER_PARTS_PX) / (MAX_SIDE + LAYOUT.top));
+  const byHeight = Math.floor((height - FLOOR_PX - OTHER_PARTS_PX) / VIEW_HEIGHT);
   return Math.max(MIN_PITCH, Math.min(byWidth, byHeight));
 }

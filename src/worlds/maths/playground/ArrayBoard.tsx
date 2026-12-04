@@ -172,16 +172,6 @@ export function ArrayBoard({ fact, start, onChange, pitch = 24 }: ArrayBoardProp
         strokeWidth={0.06}
         style={{ fill: 'none', stroke: colorOf('text-muted') }}
       />
-      <text
-        data-outline-name
-        visibility={moved ? 'visible' : 'hidden'}
-        transform={placed(LAYOUT.left + Math.max(start.cols, 1) - 0.15, LAYOUT.top + Math.max(start.rows, 1) - 0.2, 0.42)}
-        textAnchor="end"
-        fontSize={TEXT_PX}
-        style={{ fill: colorOf('text-muted') }}
-      >
-        {factName(start)}
-      </text>
 
       {/* the 144 pegs, drawn once: a ring, or a dot when lit */}
       {PEGS.map(({ row, col }) => {
@@ -201,6 +191,21 @@ export function ArrayBoard({ fact, start, onChange, pitch = 24 }: ArrayBoardProp
           />
         );
       })}
+
+      {/* the name of where he started, drawn after the pegs so that no peg covers it, with a halo of the board's own colour to be read over a lit one */}
+      <text
+        data-outline-name
+        visibility={moved ? 'visible' : 'hidden'}
+        transform={placed(LAYOUT.left + Math.max(start.cols, 1) - 0.15, LAYOUT.top + Math.max(start.rows, 1) - 0.2, 0.42)}
+        textAnchor="end"
+        fontSize={TEXT_PX}
+        strokeWidth={5}
+        strokeLinejoin="round"
+        paintOrder="stroke"
+        style={{ fill: colorOf('text-secondary'), stroke: colorOf('surface') }}
+      >
+        {factName(start)}
+      </text>
 
       {/* the rulers: how many in a row along the top, how many rows down the left; the present number is bold in its colour */}
       {NUMBERS.map((n) => (
