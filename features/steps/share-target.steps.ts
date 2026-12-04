@@ -69,6 +69,8 @@ const freshPhone = async (): Promise<void> => {
   mic = undefined;
   sent.mockReset();
   read.mockReset();
+  // let the unmounted door's last read or write of the talk finish: a closed store refuses it with an unhandled DatabaseClosedError
+  await new Promise((resolve) => setTimeout(resolve, 50));
   for (const store of talkStores.splice(0)) store.close();
   await indexedDB.deleteDatabase(FRONT_DOOR_TALKS_DB);
   window.history.replaceState(null, '', '/');
