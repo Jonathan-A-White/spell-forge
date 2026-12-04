@@ -694,7 +694,7 @@ And it gives a solid table somewhere to go. A table is **fast** when at least 12
  Learn    Fill    Drill
 ```
 
-- **The square** is new: all his facts in one picture, the multiplication square every classroom has on its wall, with a mark in each cell where the wall chart has a product.
+- **The square** is new: all his facts in one picture, the multiplication square every classroom has on its wall, with a mark in each cell where the wall chart has a product. The notes on it follow the drawing.
 
 ```
       0  1  2  3  4  5  6  7  8  9 10 11 12
@@ -706,13 +706,13 @@ And it gives a solid table somewhere to go. A table is **fast** when at least 12
  You know 34 of the 91. 21 are fast.
 ```
 
-  - 13 rows and 13 columns, 0 to 12, and both halves drawn: the cell for 4 × 7 and the cell for 7 × 4 are the one fact and fill together, so he sees his knowledge double across the diagonal.
-  - A cell is the fact's level, by shape and sign: empty, a cross, full, full with a bolt. It shows no product. This is a picture of what he knows, not a study chart; the products are in Learn.
-  - The words under it count facts, not cells: "You know 34 of the 91. 21 are fast."
-  - The cells are not buttons: 14 columns in a phone's width leave a cell about 23 px, under the size a finger needs. The facts to look at are listed under the words instead, as buttons of full size, six at most ("Look again: 7 × 8, 6 × 9"). Each opens its table in Drill with the row ringed, as "Practice the x7 table" does today, when that table is open.
-  - It is reached from the Times tables list by one quiet button in the heading's row, "All my facts", and it is the picture on a set's end card, where the cells that changed in the set arrive one by one.
-  - For a screen reader it is one image with one label that says the same in words.
-  - It must fit 390 px: 14 columns, the heading column among them, in the 326 px a screen has inside its padding. A phone-width test measures it (Story 23).
+- 13 rows and 13 columns, 0 to 12, and both halves drawn: the cell for 4 × 7 and the cell for 7 × 4 are the one fact and fill together, so he sees his knowledge double across the diagonal.
+- A cell is the fact's level, by shape and sign: empty, a cross, full, full with a bolt. It shows no product. This is a picture of what he knows, not a study chart; the products are in Learn.
+- The words under it count facts, not cells: "You know 34 of the 91. 21 are fast."
+- The cells are not buttons: 14 columns in a phone's width leave a cell about 23 px, under the size a finger needs. The facts to look at are listed under the words instead, as buttons of full size, six at most ("Look again: 7 × 8, 6 × 9"). Each opens its table in Drill with the row ringed, as "Practice the x7 table" does today, when that table is open.
+- It is reached from the Times tables list by one quiet button in the heading's row, "All my facts", and it is the picture on a set's end card, where the cells that changed in the set arrive one by one.
+- For a screen reader it is one image with one label that says the same in words.
+- It must fit 390 px: 14 columns, the heading column among them, in the 326 px a screen has inside its padding. A phone-width test measures it (Story 23).
 
 ## Time me: timed rounds and best times
 
