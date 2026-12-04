@@ -376,3 +376,47 @@ test('the rulers sit over their pegs and nothing of the board is cut by its edge
   }
   expect(pageErrors).toEqual([]);
 });
+
+test('the playground opened from a missed row in Drill on ×4 fits the phone, and the round is as it was after Done (mw-g2cslw4.56)', async ({ page }) => {
+  const pageErrors: string[] = [];
+  page.on('pageerror', (error) => pageErrors.push(error.message));
+  await aWrongTwoByFour(page);
+
+  // "Practice the x4 table" lands in Drill on ×4; the row 4 × 2 is answered 9, which is missed, and the banner offers the picture
+  await page.getByRole('button', { name: 'Practice the x4 table' }).click();
+  const rows = page.getByRole('list', { name: 'Drill the 4 times table' });
+  await expect(rows.getByRole('listitem')).toHaveCount(13);
+  await rows.getByTestId('row-4 × 2').getByRole('button').click();
+  const asked = page.locator('form');
+  await expect(asked).toContainText('4 × 2 = ?');
+  await byTiles(asked, '9');
+  await asked.getByRole('button', { name: 'Check' }).click();
+  const note = page.getByTestId('drill-note');
+  await expect(note).toContainText('4 × 2 is missed');
+  const visualize = page.getByRole('button', { name: 'Visualize it' });
+  await expect(visualize).toBeVisible();
+  const where = (await visualize.boundingBox())!;
+  expect(where.x).toBeGreaterThanOrEqual(0);
+  expect(where.x + where.width).toBeLessThanOrEqual(390);
+  const before = await rows.innerText();
+
+  // opened: 4 × 2 is 4 rows of 2, inside the window with nothing to scroll, at 390x844 and at 360x740
+  await visualize.click();
+  const dialog = page.getByRole('dialog', { name: /Playground: 4 × 2/ });
+  await expect(dialog).toBeVisible();
+  await expect(dialog).toHaveAttribute('data-arrival', 'done');
+  await expect(factShown(page)).toHaveText('4 × 2 = 8');
+  await fitsTheWindow(page, dialog, { width: 390, height: 844 });
+  await shot(page, 'playground-drill');
+  await page.setViewportSize({ width: 360, height: 740 });
+  await fitsTheWindow(page, dialog, { width: 360, height: 740 });
+  await page.setViewportSize({ width: 390, height: 844 });
+
+  // Done: the round is as it was, the banner and its button are still there, and no row has taken a product
+  await dialog.getByRole('button', { name: 'Done' }).click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(visualize).toBeFocused();
+  await expect(note).toContainText('4 × 2 is missed');
+  expect(await rows.innerText()).toBe(before);
+  expect(pageErrors).toEqual([]);
+});
