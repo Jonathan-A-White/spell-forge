@@ -107,6 +107,68 @@ describe('Drill counts a miss once a run, and never a right', () => {
   });
 });
 
+describe('Drill makes right and wrong plain (mw-g2cslw4.21)', () => {
+  it('marks a missed row Missed and a right row Right, each unlike an untried row', async () => {
+    const keep = memoryKeep(kept());
+    render(createElement(TableDrill, { table: 4, keep }));
+    await answer('4 × 2', '9');
+    await answer('4 × 3', '12');
+    const missed = screen.getByTestId('row-4 × 2');
+    const right = screen.getByTestId('row-4 × 3');
+    const untried = screen.getByTestId('row-4 × 5');
+    expect(missed).toHaveTextContent('Missed');
+    expect(missed).not.toHaveTextContent('= ?');
+    expect(right).toHaveTextContent('Right');
+    expect(right).toHaveTextContent('= 12');
+    expect(untried).not.toHaveTextContent('Missed');
+    expect(untried).not.toHaveTextContent('Right');
+    expect(untried).toHaveTextContent('= ?');
+    expect(missed.textContent).not.toBe(untried.textContent?.replace('4 × 5', '4 × 2'));
+  });
+
+  it('says after a wrong answer which row it speaks of and what happens next, not "Right! Well done."', async () => {
+    const keep = memoryKeep(kept());
+    render(createElement(TableDrill, { table: 4, keep }));
+    await answer('4 × 3', '12');
+    expect(screen.getByTestId('drill-note')).toHaveTextContent('Right! 4 × 3 = 12');
+    await answer('4 × 2', '9');
+    const note = screen.getByTestId('drill-note');
+    expect(note).not.toHaveTextContent('Right! 4 × 3 = 12');
+    expect(note).toHaveTextContent('4 × 2');
+    expect(note).toHaveTextContent(/not quite/i);
+    expect(note).toHaveTextContent(/comes? back|again/i);
+    expect(note.textContent).not.toMatch(/\b8\b(?! ×)/);
+  });
+
+  it('names the row after a right answer too', async () => {
+    const keep = memoryKeep(kept());
+    render(createElement(TableDrill, { table: 4, keep }));
+    await answer('4 × 3', '12');
+    expect(screen.getByTestId('drill-note')).toHaveTextContent('4 × 3');
+  });
+
+  it('a tap on a missed row says in words why it does not open', async () => {
+    const keep = memoryKeep(kept());
+    render(createElement(TableDrill, { table: 4, keep }));
+    await answer('4 × 2', '9');
+    await click(within(screen.getByTestId('row-4 × 2')).getByRole('button'));
+    const note = screen.getByTestId('drill-note');
+    expect(note).toHaveTextContent('4 × 2');
+    expect(note).toHaveTextContent(/missed/i);
+    expect(note).toHaveTextContent(/closed|cannot|can't|can’t|not open/i);
+    expect(note).toHaveTextContent(/Drill the missed again/);
+    expect(screen.getByTestId('row-4 × 2')).toHaveAttribute('data-state', 'missed');
+  });
+
+  it('a tap on a right row says it is already right', async () => {
+    const keep = memoryKeep(kept());
+    render(createElement(TableDrill, { table: 4, keep }));
+    await answer('4 × 3', '12');
+    await click(within(screen.getByTestId('row-4 × 3')).getByRole('button'));
+    expect(screen.getByTestId('drill-note')).toHaveTextContent(/4 × 3.*right/i);
+  });
+});
+
 describe('Drill by voice', () => {
   let speech: SpeechFake;
   let mic: ReturnType<typeof installMic>;

@@ -26,7 +26,8 @@ export interface TableDrillProps {
 const TAP = { minHeight: 'var(--sf-tap-target-size)' } as const;
 const BUTTON = 'px-5 sf-control font-bold active:scale-[0.97] transition-transform disabled:opacity-50';
 
-type Note = { right: true } | { right: false; hint: string };
+/** What the status line says: the answer just given, or why a tapped row does not open. */
+type Note = { text: string };
 
 export function TableDrill({ table, keep, language = 'en', ringed, onDone }: TableDrillProps) {
   const grid = useMemo(() => timesTable(table), [table]);
@@ -45,6 +46,17 @@ export function TableDrill({ table, keep, language = 'en', ringed, onDone }: Tab
   const asked = drill.open === null ? null : grid.rows[places.indexOf(drill.open)];
 
   const tapRow = (place: string) => {
+    const state = stateOf(place);
+    const label = grid.rows[places.indexOf(place)].label;
+    // A row that cannot open says why in words: a refused tap is never only a shake.
+    if (state === 'missed') {
+      setNote({ text: `${label} was missed, so it stays closed for now. After the last row, "Drill the missed again" asks it once more.` });
+      return;
+    }
+    if (state === 'right') {
+      setNote({ text: `${label} is already right. It has its answer.` });
+      return;
+    }
     setValue('');
     setNote(null);
     setDrill((d) => revealCell(d, place));
@@ -63,7 +75,11 @@ export function TableDrill({ table, keep, language = 'en', ringed, onDone }: Tab
     }
     setDrill(next);
     setValue('');
-    setNote(right ? { right: true } : { right: false, hint: item.hint });
+    setNote({
+      text: right
+        ? `Right! ${grid.rows[other].label} = ${item.answer}. Well done.`
+        : `Not quite: ${grid.rows[other].label} is missed. A nudge: ${item.hint} It comes back when you drill the missed again.`,
+    });
   };
 
   const submit = (event: FormEvent) => {
@@ -77,11 +93,11 @@ export function TableDrill({ table, keep, language = 'en', ringed, onDone }: Tab
     setDrill(next);
   };
 
-  const stateOf = (place: string): 'right' | 'missed' | 'open' | 'blank' => {
+  function stateOf(place: string): 'right' | 'missed' | 'open' | 'blank' {
     if (drill.kept.has(place) || drill.graded.get(place) === true) return 'right';
     if (drill.graded.get(place) === false) return 'missed';
     return drill.open === place ? 'open' : 'blank';
-  };
+  }
 
   return (
     <div className="flex flex-col gap-3">
@@ -115,7 +131,7 @@ export function TableDrill({ table, keep, language = 'en', ringed, onDone }: Tab
 
       {note && (
         <p role="status" data-testid="drill-note" className="text-sf-text text-lg">
-          {note.right ? 'Right! Well done.' : `Not quite yet. A nudge: ${note.hint}`}
+          {note.text}
         </p>
       )}
 
@@ -145,21 +161,38 @@ export function TableDrill({ table, keep, language = 'en', ringed, onDone }: Tab
         {grid.rows.map((row, a) => {
           const place = places[a];
           const state = stateOf(place);
-          const tappable = state === 'blank' || state === 'open';
+          const closed = state === 'right' || state === 'missed';
           return (
             <li key={place} data-testid={`row-${row.label}`} data-state={state} {...(row.label === ringed ? { 'data-ringed': 'true' } : {})}>
               <button
                 type="button"
-                disabled={!tappable}
+                aria-disabled={closed ? 'true' : undefined}
                 aria-current={state === 'open' ? 'true' : undefined}
                 onClick={() => tapRow(place)}
                 style={TAP}
-                className={`w-full flex items-center justify-between gap-3 px-4 rounded-xl border text-sf-text active:scale-[0.99] transition-transform ${
-                  state === 'open' ? 'bg-sf-surface border-sf-primary border-2' : 'bg-sf-surface border-sf-border'
+                className={`w-full flex items-center justify-between gap-3 px-4 rounded-xl border text-sf-text ${closed ? '' : 'active:scale-[0.99] transition-transform'} ${
+                  state === 'open'
+                    ? 'bg-sf-surface border-sf-primary border-2'
+                    : state === 'right'
+                      ? 'bg-sf-surface border-green-600'
+                      : state === 'missed'
+                        ? 'bg-sf-surface border-red-600 border-2'
+                        : 'bg-sf-surface border-sf-border'
                 } ${row.label === ringed && state !== 'right' ? 'ring-4 ring-sf-primary' : ''}`}
               >
                 <span className="text-lg font-bold">{row.label}</span>
-                <span className="text-lg">{state === 'right' ? `= ${row.cells[0].form}` : '= ?'}</span>
+                {state === 'right' ? (
+                  <span className="text-lg font-bold text-green-600">
+                    <span aria-hidden="true">✓ </span>
+                    <span className="sr-only">Right: </span>= {row.cells[0].form}
+                  </span>
+                ) : state === 'missed' ? (
+                  <span className="text-lg font-bold text-red-600">
+                    <span aria-hidden="true">✗ </span>Missed
+                  </span>
+                ) : (
+                  <span className="text-lg">= ?</span>
+                )}
               </button>
             </li>
           );

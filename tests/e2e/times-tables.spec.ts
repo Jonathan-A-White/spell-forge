@@ -118,5 +118,26 @@ test('the Times tables screen: the list, its chips, a lock with its reason and L
   await page.getByRole('button', { name: 'Go back' }).click();
   await expect(page.getByRole('list', { name: 'Times tables' }).getByRole('listitem')).toHaveCount(13);
 
+  // --- Drill on x3: one row right, one missed, each plain on its row; a tap on the missed row says why it stays shut (mw-g2cslw4.21) ---
+  await page.getByRole('button', { name: 'Drill the ×3 table' }).click();
+  const drillRows = page.getByRole('list', { name: 'Drill the 3 times table' });
+  const answerRow = async (label: string, digits: string): Promise<void> => {
+    await drillRows.getByTestId(`row-${label}`).getByRole('button').click();
+    const form = page.locator('form', { has: page.getByTestId('answer-zone') });
+    for (const digit of digits) await form.getByRole('button', { name: digit, exact: true }).click();
+    await form.getByRole('button', { name: 'Check' }).click();
+  };
+  await answerRow('3 × 3', '9');
+  await answerRow('3 × 2', '5');
+  await expect(drillRows.getByTestId('row-3 × 3')).toContainText('= 9');
+  await expect(drillRows.getByTestId('row-3 × 2')).toContainText('Missed');
+  await expect(drillRows.getByTestId('row-3 × 5')).toContainText('= ?');
+  await expect(page.getByTestId('drill-note')).toContainText('3 × 2');
+  // aria-disabled: Playwright waits for such a button, a finger does not
+  await drillRows.getByTestId('row-3 × 2').getByRole('button').click({ force: true });
+  await expect(page.getByTestId('drill-note')).toContainText('stays closed');
+  await fitsThePhone(page);
+  await shot(page, 'times-tables-drill');
+
   expect(pageErrors).toEqual([]);
 });
