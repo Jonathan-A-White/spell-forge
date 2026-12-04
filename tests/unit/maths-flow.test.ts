@@ -12,12 +12,14 @@ import { installSpeech, type SpeechFake } from 'voice-kit/testing/speech';
 import { clips, installMic } from 'voice-kit/testing/mic';
 import { MemoryFreshStore, asked, isToConfirm, type FreshStore } from 'learn-kit/fresh';
 import { DAY, memoryStore, validate, type GraphStore } from 'learn-kit/graph';
-import { checkAnswer, mathsGraph, mathsNode, problemKey, wrongAnswerFor, type MathsItem, type MathsNode } from '../../src/learn/maths';
+import { checkAnswer, factOf, mathsGraph, mathsNode, problemKey, wrongAnswerFor, type MathsItem, type MathsNode } from '../../src/learn/maths';
 import { MathsWorld } from '../../src/worlds/maths/MathsWorld';
 import { MATHS_FORM_IDS, askForms, formFor, openForm, spokenAnswer, type AskProps } from '../../src/worlds/maths/drill-forms';
 import {
   createMathsFlow,
   memoryKeep,
+  placeAt,
+  setOpenTables,
   triesSolid,
   type MathsFlow,
   type MathsKeep,
@@ -620,5 +622,91 @@ describe('the hear, see and do forms', () => {
       await vi.waitFor(() => expect(speech.log.at(-1)?.lang).toBe('es-ES'));
       expect(speech.log.at(-1)?.text).toBe(ITEM.problem);
     });
+  });
+});
+
+// mw-g2cslw4.41, AC2: every graded times fact that carries a table writes its row's mark in the keep (MathsKept.tablePath), inside the flow's own save: wrong is missed,
+// right with no hint on a first asking is known, right after a hint or on the second asking is nearly. The mark is about the fact, so it does not wait on the try counting.
+describe('Math writes the marks of the times table rows', () => {
+  const rowOf = (q: MathsQuestion): number => {
+    const [a, b] = factOf(q.item.problem) as [number, number];
+    return a === q.item.table ? b : a;
+  };
+  const marksOf = async (table: number): Promise<Record<string, string>> => (await keep.load()).tablePath?.[String(table)]?.rows ?? {};
+
+  /** A flow over a child with only ×4 open, whose next times question asks `row`. Seeds differ in the order the facts come, so one is found that puts the row first. */
+  async function flowAskingRow(row: number): Promise<{ flow: MathsFlow; question: MathsQuestion }> {
+    for (let seed = 0; seed < 80; seed += 1) {
+      store = memoryStore();
+      keep = memoryKeep();
+      await placeAt({ store, keep, now: () => NOW }, 'times-tables');
+      await setOpenTables(keep, [4]);
+      const flow = flowOver({ seed });
+      const question = await flow.question();
+      if (question && question.nodeId === 'times-tables' && question.item.table === 4 && rowOf(question) === row) return { flow, question };
+    }
+    throw new Error(`no seed asks row ${row} of ×4 first`);
+  }
+
+  it('a right 3 × 4 asked of ×4 with no hint marks row 3 of ×4 known', async () => {
+    const { flow, question } = await flowAskingRow(3);
+    await flow.answer(question.item.answer);
+    expect(await marksOf(4)).toEqual({ '3': 'known' });
+  });
+
+  it('a wrong one marks it missed, and says nothing of the other rows', async () => {
+    const { flow, question } = await flowAskingRow(3);
+    await flow.answer(wrongAnswerFor(question.item));
+    expect(await marksOf(4)).toEqual({ '3': 'missed' });
+  });
+
+  it('a right after a hint marks it nearly', async () => {
+    const { flow, question } = await flowAskingRow(3);
+    await flow.answer(question.item.answer, { hinted: true });
+    expect(await marksOf(4)).toEqual({ '3': 'nearly' });
+  });
+
+  it('the second asking of a missed fact, answered right, marks it nearly and not known', async () => {
+    const { flow, question } = await flowAskingRow(3);
+    await flow.answer(wrongAnswerFor(question.item));
+    const again = (await flow.question()) as MathsQuestion;
+    expect(again.repeat).toBe(true);
+    expect(rowOf(again)).toBe(3);
+    await flow.answer(again.item.answer);
+    expect(await marksOf(4)).toEqual({ '3': 'nearly' });
+  });
+
+  it('a known row stays known after a hinted right', async () => {
+    const { flow, question } = await flowAskingRow(3);
+    await flow.answer(question.item.answer);
+    expect(await marksOf(4)).toEqual({ '3': 'known' });
+    // go on, with hints so that nothing counts and the table cannot go solid, until row 3 of ×4 comes round once more (the other order of the fact)
+    let again: MathsQuestion | null = null;
+    for (let i = 0; i < 60 && !again; i += 1) {
+      const q = (await flow.question()) as MathsQuestion;
+      if (q.nodeId === 'times-tables' && q.item.table === 4 && rowOf(q) === 3) again = q;
+      else await flow.answer(q.item.answer, { hinted: true });
+    }
+    expect(again).not.toBeNull();
+    await flow.answer(again!.item.answer, { hinted: true });
+    expect((await marksOf(4))['3']).toBe('known');
+  });
+
+  it('the flow\'s later saves keep the marks it wrote (the flow holds its own copy of the keep)', async () => {
+    const { flow, question } = await flowAskingRow(3);
+    await flow.answer(question.item.answer);
+    for (let i = 0; i < 4; i += 1) await flow.answer(((await flow.question()) as MathsQuestion).item.answer, { hinted: true });
+    expect((await marksOf(4))['3']).toBe('known');
+  });
+
+  it('a question that carries no table writes no mark', async () => {
+    await placeAt({ store, keep, now: () => NOW }, 'divide-equal-groups');
+    const flow = flowOver();
+    for (let i = 0; i < 12; i += 1) {
+      const q = (await flow.question()) as MathsQuestion;
+      expect(q.item.table).toBeUndefined();
+      await flow.answer(i % 2 === 0 ? q.item.answer : wrongAnswerFor(q.item));
+    }
+    expect((await keep.load()).tablePath).toBeUndefined();
   });
 });

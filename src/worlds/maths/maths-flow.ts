@@ -15,6 +15,7 @@ import {
   TIMES_TABLES,
   allTablesSolid,
   checkAnswer,
+  factOf,
   makeProblems,
   mathsGraph,
   openNext,
@@ -23,9 +24,11 @@ import {
   tidyTables,
   type MathsItem,
   type MathsNode,
+  type RowMark,
   type SolidRule,
 } from '../../learn/maths';
 import type { MathsKept, MathsKeep } from './maths-store';
+import { withMarks } from './table-path-store';
 
 export { memoryKeep, storageGraphStore, storageKeep } from './maths-store';
 export type { MathsKept, MathsKeep } from './maths-store';
@@ -270,6 +273,21 @@ export function createMathsFlow(deps: MathsFlowDeps): MathsFlow {
   }
 
   /**
+   * A graded times fact that carries a table writes its row's mark (docs/times-tables-path.md): wrong is look again, right with no hint on a first asking is know it, right
+   * after a hint or on the second asking is nearly. The mark is about the fact, so it does not wait on the try counting (a right answer on a problem he has seen is known
+   * too). It goes into the flow's own copy of the keep and its own save, never through table-path-store's writers: the flow saves its copy whole, which would wipe it.
+   */
+  async function markTableRow(question: MathsQuestion, right: boolean, hinted: boolean): Promise<void> {
+    const table = question.item.table;
+    const fact = table === undefined ? null : factOf(question.item.problem);
+    if (table === undefined || !fact) return;
+    const row = fact[0] === table ? fact[1] : fact[0];
+    if (fact[0] !== table && fact[1] !== table) return;
+    const answer: RowMark = !right ? 'missed' : hinted || question.repeat ? 'nearly' : 'known';
+    await save(withMarks(await load(), table, { [String(row)]: answer }));
+  }
+
+  /**
    * Grades a drill answer through learn-kit/fresh's recordAnswer, with `missedBefore` read from the node's review row. A right answer without a
    * hint on a fresh problem is 'known': the one try that counts, and the node can go solid on it. A right on a problem he has seen is 'to-confirm'
    * after a miss (the node is marked, nothing advances) and 'seen' otherwise (nothing counts, but a solid node whose review is due is answered).
@@ -288,6 +306,7 @@ export function createMathsFlow(deps: MathsFlowDeps): MathsFlow {
       verdict = await recordAnswer(fresh, node.id, key, right, { missedBefore });
     }
     const wasSolid = (await store.get(node.id))?.level === 'solid';
+    await markTableRow(question, right, hinted);
     if (verdict === 'missed' || verdict === 'known') {
       const k = await load();
       const counted = verdict === 'known';

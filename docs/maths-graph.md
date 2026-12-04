@@ -16,6 +16,7 @@ and the two share no code, so each can change on its own.
 - [Proving on a problem he has not met (Kestrel 20a)](#proving-on-a-problem-he-has-not-met-kestrel-20a)
 - [The times tables (mw-w87e3oc.2)](#the-times-tables-mw-w87e3oc2)
 - [The times table grid (mw-g2cslw4.3)](#the-times-table-grid-mw-g2cslw43)
+- [The keep's marks and held pieces (mw-g2cslw4.41)](#the-keeps-marks-and-held-pieces-mw-g2cslw441)
 - [The Times tables screen (mw-g2cslw4.4)](#the-times-tables-screen-mw-g2cslw44)
 - [Drill and Fill on a table (mw-g2cslw4.5)](#drill-and-fill-on-a-table-mw-g2cslw45)
 - [The times tables' path (mw-g2cslw4.40)](#the-times-tables-path-mw-g2cslw440)
@@ -159,6 +160,13 @@ open the node asks as it always did (2 to 10, mixed), and so does the placement 
   Tries are kept per table, not per fact (`tableTries`), so every row of a table shares one standing.
 - `factOf(problem)`: the two factors of a fact written as `timesFact` writes it (`'2 × 4 = ?'` gives `[2, 4]`), or `null`. `nodeForProblem` knows only a node's listed problems, so a
   homework problem that is a times fact is read here.
+
+## The keep's marks and held pieces (mw-g2cslw4.41)
+
+`MathsKept.tablePath` (`maths-store.ts`) holds each table's path by its number as text: `rows` (a row's last mark, `known`, `nearly` or `missed`, by the row's other factor as text) and `held` (the pieces he holds, largest only). A keep from before it reads as every row new and nothing held; there is no migration, and `tables`, `tableTries`, `tries` and `placement` are untouched. `table-path-store.ts` is the one place it is read and written: `readTablePath(keep, table)`, and for a screen that holds no copy of the keep the two writers `markRows` (through `raiseMark`) and `addHeldPieces`, each a load, a change to one table's entry and a save.
+
+- The flow holds its own copy of the keep and saves it whole, so inside `createMathsFlow` a mark goes in through the pure `withMarks` into the flow's own save (`markTableRow`), never through a writer, whose write the flow's next save would wipe.
+- In Math every graded fact that carries a table (`item.table`, read by `factOf`) writes its row: wrong is `missed`, right with no hint on a first asking is `known`, right after a hint or on the second asking (`question.repeat`) is `nearly`. It does not wait on the try counting, and `raiseMark` never lowers a row but for a miss. A question with no table writes no mark.
 
 ## The Times tables screen (mw-g2cslw4.4)
 

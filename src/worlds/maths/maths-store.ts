@@ -3,7 +3,15 @@
 // per child, in localStorage: a few hundred nodes at most, read and written whole, with no network and no Dexie version of its own.
 import type { GraphStore, NodeState } from 'learn-kit/graph';
 import type { PlacementState } from 'learn-kit/drill';
-import type { TableTries } from '../../learn/maths';
+import type { Piece, RowMark, TableTries } from '../../learn/maths';
+
+/** What practice and Math have shown of one table (docs/times-tables-path.md, What is kept). */
+export interface TablePath {
+  /** Each answered row's mark, by the row's other factor as text ('7' is 4 × 7 in the 4 times table). A row never answered has none. */
+  rows?: Record<string, RowMark>;
+  /** The pieces he holds, largest only, lowest first: [[0, 6], [11, 12]]. */
+  held?: Piece[];
+}
 
 /** What the flow keeps besides the graph's node states. */
 export interface MathsKept {
@@ -18,6 +26,11 @@ export interface MathsKept {
   tables?: number[];
   /** The last tries at each open table's own facts, by table number, true for a right answer that counted: what opens the next table. */
   tableTries?: TableTries;
+  /**
+   * The path of each table, by its number as text. Absent in a keep from before the path: every row new, nothing held. Written in Math by the flow's own save,
+   * and by the practice screens through table-path-store.ts.
+   */
+  tablePath?: Record<string, TablePath>;
 }
 
 export interface MathsKeep {
