@@ -3,8 +3,10 @@
 // solid; a table that is not open says what it waits for ("Opens when x3 is solid"). Tries are kept for a table, not a fact (maths-store.ts), so the chips
 // (Any, Solid and frontier, Solid only) work on the list of tables, and every row of a table shares its standing. Learn is a study chart: the 13 facts of a
 // table with their products, and a tap on a row says it out loud (the Governor's decision, 2026-12-03: Learn shows the products, and every tutor link lands in
-// Drill). The standing of a table is learn-kit/table's (standingOf over the levels tableLevels reads from the keep); nothing new is stored.
-import { useEffect, useMemo, useState } from 'react';
+// Drill). "Playground" at the end of the list's heading row is the second door into the playground (docs/times-tables-playground.md), with no miss to earn it.
+// The standing of a table is learn-kit/table's (standingOf over the levels tableLevels reads from the keep); nothing new is stored.
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { DEFAULT_EXTENT, type Extent, type Levels } from 'learn-kit/table';
 import { sayWord } from '../../audio/speech';
 import { useReportScreen } from '../../shell/report-screen';
@@ -14,7 +16,9 @@ import {
   CHIPS,
   CHIP_LABEL,
   TIMES_TABLES_SCREEN_NAME,
+  PLAYGROUND_LABEL,
   howSolid,
+  playgroundFact,
   needLine,
   opensWhen,
   say,
@@ -28,6 +32,7 @@ import { clearPlace, peekPlace, type TimesTablesMode } from './times-tables-plac
 import { makeSolidLabel } from './solid-round';
 import { TableDrill } from './times-table-drill';
 import { TableFill } from './times-table-fill';
+import { Playground, type Fact } from './playground';
 
 export interface TimesTablesProps {
   /** The child whose place in the tables is shown; needed when no `keep` is given. */
@@ -106,6 +111,8 @@ export function TimesTables({ profileId, keep: givenKeep, speak, onMakeSolid, on
             &larr;
           </button>
           <h1 className="text-sf-heading text-xl font-bold">{at === null ? TIMES_TABLES_SCREEN_NAME : `The ${at.table} times table`}</h1>
+          {/* the second door: always on the list, in the heading's row (a strip above the screen would make the Shell's box scroll), and nowhere else */}
+          {at === null && levels !== null && <PlaygroundDoor fact={playgroundFact(levels)} />}
         </div>
 
         {levels === null && <p className="text-sf-muted">One moment...</p>}
@@ -133,6 +140,26 @@ export function TimesTables({ profileId, keep: givenKeep, speak, onMakeSolid, on
         {levels !== null && at?.mode === 'fill' && <TableFill table={at.table} keep={keep} onDone={leave} onDrilling={setMissedDrill} />}
       </div>
     </div>
+  );
+}
+
+/** "Playground": the button and the playground it opens, drawn into the page's body (as VisualizeIt does). It writes nothing and asks nothing. */
+function PlaygroundDoor({ fact }: { fact: Fact }) {
+  const [open, setOpen] = useState(false);
+  const button = useRef<HTMLButtonElement>(null);
+  const wasOpen = useRef(false);
+  // the playground has shut itself before it was taken out; the focus goes back to the button
+  useEffect(() => {
+    if (wasOpen.current && !open) button.current?.focus();
+    wasOpen.current = open;
+  }, [open]);
+  return (
+    <>
+      <button ref={button} type="button" onClick={() => setOpen(true)} style={TAP} className={`${BUTTON} ml-auto border border-sf-border bg-sf-surface text-sf-text`}>
+        {PLAYGROUND_LABEL}
+      </button>
+      {open && createPortal(<Playground fact={fact} onClose={() => setOpen(false)} />, document.body)}
+    </>
   );
 }
 

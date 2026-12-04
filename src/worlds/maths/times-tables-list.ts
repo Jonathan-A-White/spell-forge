@@ -3,6 +3,7 @@
 
 import { rightsInWindow } from '../../learn/solid-rule';
 import type { TablePath } from './maths-store';
+import type { Fact } from './playground/array-board.ts';
 import { EXTENTS, standingOf, type Extent, type Levels, type Standing } from 'learn-kit/table';
 import {
   ALL_TABLES,
@@ -11,6 +12,7 @@ import {
   TIMES_TABLES,
   markCounts,
   mathsGraph,
+  newestTable,
   rightsToSolid,
   tableNeed,
   timesFact,
@@ -133,4 +135,16 @@ export function drillItem(table: number, other: number): MathsItem {
     if (fact.problem === `${table} × ${other} = ?`) return fact;
   }
   return { problem: `${table} × ${other} = ?`, answer: String(table * other), hint: 'Skip count by the table, as many jumps as the other number says.', table };
+}
+
+/** The words on the list's second door into the playground. */
+export const PLAYGROUND_LABEL = 'Playground';
+
+/** The fact that door opens on: 2 rows of the newest open table (2 × 5 when ×5 is the newest), or 2 × 3 when no table is open. A chip does not hide an open table from it. */
+export function playgroundFact(levels: Levels): Fact {
+  const open = ALL_TABLES.filter((table) => {
+    const level = levels.get(tableNeed(table));
+    return level !== undefined && level !== 'notYet';
+  });
+  return { rows: 2, cols: newestTable(open) ?? 3 };
 }

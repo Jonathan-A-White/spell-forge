@@ -238,3 +238,14 @@ Feature: The Times tables screen
     Then the screen "Make ×4 solid" is shown
     And the first problem is a fact of x4
     And the promise "5 questions. 4 right makes ×4 solid." is shown
+
+  # The second door (docs/times-tables-playground.md, Story 6, mw-g2cslw4.58): the playground is there with no miss and no question first.
+
+  Scenario: AC2 (mw-g2cslw4.58): The child opens the playground from the list with no question asked
+    Given a child whose grown-up has opened the tables "1, 2 and 5"
+    When the Times tables screen opens
+    And the button "Playground" is tapped
+    Then the playground shows "2 × 5 = 10"
+    And no question is asked
+    When Done is tapped in the playground
+    Then the Times tables list is shown again
