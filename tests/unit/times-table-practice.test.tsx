@@ -30,6 +30,21 @@ const answer = async (label: string, digits: string): Promise<void> => {
   await click(within(pad).getByText('Check', { selector: 'button' }));
 };
 
+/** Waits for a check to hold by running short acts (after an optional first move), so the state a timer changes meanwhile is wrapped in act. */
+const actUntil = async (check: () => void, first?: () => void, timeoutMs = 8000): Promise<void> => {
+  const end = Date.now() + timeoutMs;
+  await act(async () => void first?.());
+  for (;;) {
+    try {
+      check();
+      return;
+    } catch (error) {
+      if (Date.now() > end) throw error;
+    }
+    await act(async () => void (await new Promise((resolve) => setTimeout(resolve, 10))));
+  }
+};
+
 beforeEach(() => {
   cleanup();
 });
@@ -192,13 +207,9 @@ describe('Drill by voice', () => {
     render(createElement(TableDrill, { table: 4, keep }));
     await click(within(screen.getByTestId('row-4 × 3')).getByRole('button'));
     const bar = await screen.findByRole('button', { name: 'Hold to say it' });
-    fireEvent.pointerDown(bar, { pointerId: 1 });
-    await screen.findByTestId('live-transcript');
-    await vi.waitFor(() => expect(screen.getByTestId('live-transcript').textContent).toBe('twelve'), { timeout: 8000 });
-    await act(async () => {
-      fireEvent.pointerUp(bar, { pointerId: 1 });
-    });
-    await vi.waitFor(() => expect(screen.getByTestId('row-4 × 3')).toHaveAttribute('data-state', 'right'));
+    // The fake mic and the Composer change state on their own timers: each wait is a run of short acts, so every update lands inside one and stderr stays empty.
+    await actUntil(() => expect(screen.getByTestId('live-transcript').textContent).toBe('twelve'), () => fireEvent.pointerDown(bar, { pointerId: 1 }));
+    await actUntil(() => expect(screen.getByTestId('row-4 × 3')).toHaveAttribute('data-state', 'right'), () => fireEvent.pointerUp(bar, { pointerId: 1 }));
     expect((await keep.load()).tableTries).toBeUndefined();
   });
 });
