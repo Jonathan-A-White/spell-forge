@@ -20,6 +20,7 @@ and the two share no code, so each can change on its own.
 - [The Times tables screen (mw-g2cslw4.4)](#the-times-tables-screen-mw-g2cslw44)
 - [Drill and Fill on a table (mw-g2cslw4.5)](#drill-and-fill-on-a-table-mw-g2cslw45)
 - [The times tables' path (mw-g2cslw4.40)](#the-times-tables-path-mw-g2cslw440)
+- [A Math round aimed at one table (mw-g2cslw4.42)](#a-math-round-aimed-at-one-table-mw-g2cslw442)
 - [What the maths loop handles today](#what-the-maths-loop-handles-today)
 - [The SAT Math domains](#the-sat-math-domains)
 - [The competition tier](#the-competition-tier)
@@ -203,6 +204,15 @@ An open table has three buttons on the list, **Learn**, **Drill** and **Fill**, 
 - `nextOnLadder(held)` and `nextStep(state)`: the step of the table (none, Math, or Learn, Fill or Drill on a piece's rows, or Drill on the rows to mend). A solid table's unmarked rows count as known (`markCounts` and `nextStep` both read it so).
 - `rightsToSolid(tries, rule)`: the fewest right answers in a row that make the table solid; 0 exactly when `right` of the last `of` are right, a counted right lowers it by one, a miss never lowers it. Both numbers come from the rule given.
 - `markCounts(state)`: rows known, nearly, look again, new, and held, for the words.
+
+## A Math round aimed at one table (mw-g2cslw4.42)
+
+`createMathsFlow({ ..., aim: { table } })` (design: `docs/times-tables-path.md`, The Math round aimed at one table) is a narrower door to the one counting rule, `answerDrill`, which it does not touch. With an aim the flow runs no placement (the keep's stays as it was, null or not) and plans no other node: it makes `of` problems of `times-tables` with only that table open (`makeProblems(node, { open: [table] })`) and asks them as stage `frontier`.
+
+- **Ends.** `question()` is null at solid (`rightsToSolid` is 0), after `of` first askings, and at the miss that leaves fewer askings than the steps left. A problem answered wrong is put once more, and that second asking is not one of the `of` and counts for nothing. An aim at a table that is not in `MathsKept.tables` asks nothing and writes nothing.
+- **Every asking can count.** When fewer than `of` of the table's 26 problems (`timesFact(table, 0..25)`) are off the seen ledger, the table's own problems are taken off the ledger before the round; other tables' stay (a problem two tables share, such as 3 × 4, goes with it).
+- **The answer** gains `table`, `tableSolid` (`solid` stays the node's), `toGo` and `opened` (the first table newly open after this answer). Only an aimed flow sets them.
+- **`round()`** gives `{ table, right, of, toGo, asked }`, read from the node's rule, so the screen writes no number of its own; null with no aim. It is optional on the `MathsFlow` type only so a test's stand-in flow need not have it.
 
 ## What the maths loop handles today
 
