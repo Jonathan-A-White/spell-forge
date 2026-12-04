@@ -1,5 +1,12 @@
 [
   {
+    "version": "0.2.53",
+    "date": "2026-12-04",
+    "story": "mw-g2cslw4.69",
+    "kind": "new",
+    "text": "Math can now ask only times tables, ten questions at a time, with a switch at the top of the screen and a card before and after each set."
+  },
+  {
     "version": "0.2.52",
     "date": "2026-12-04",
     "story": "mw-g2cslw4.70",
