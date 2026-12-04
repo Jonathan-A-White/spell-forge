@@ -8,7 +8,7 @@ import { LIST_PLACE, clearPlace, holdPlace, peekPlace, takePlace, tidyPlace } fr
 import { TimesTables } from '../../src/worlds/maths/TimesTables';
 import { howSolid, needLine, opensWhen, timesTablesRule } from '../../src/worlds/maths/times-tables-list';
 import { memoryKeep } from '../../src/worlds/maths/maths-store';
-import { memoryFactStore, type FactsKept } from '../../src/worlds/maths/fact-store';
+import { memoryFactStore, noteAnswers, type FactsKept } from '../../src/worlds/maths/fact-store';
 import { bestWords } from '../../src/worlds/maths/times-tables-list';
 import { rightsToSolid } from '../../src/learn/maths';
 import { currentScreen } from '../../src/shell/report-screen';
@@ -685,5 +685,78 @@ describe('the held place of Time me', () => {
 
   it('carries no ring and no lit rows', () => {
     expect(tidyPlace({ mode: 'time', table: 4, ring: '4 × 2', lit: [2] })).toEqual({ mode: 'time', table: 4 });
+  });
+});
+
+describe('the held place of the square', () => {
+  it('keeps the mode facts with no table, and carries no table, ring or lit rows', () => {
+    expect(tidyPlace({ mode: 'facts' })).toEqual({ mode: 'facts' });
+    expect(tidyPlace({ mode: 'facts', table: 4, ring: '4 × 2', lit: [2] })).toEqual({ mode: 'facts' });
+  });
+});
+
+// "All my facts" on the list (mw-g2cslw4.74): the quiet button in the heading's row opens the square of his facts, and Back returns to the list.
+describe('"All my facts" on the list (mw-g2cslw4.74)', () => {
+  const click = async (element: HTMLElement): Promise<void> => {
+    await act(async () => void fireEvent.click(element));
+  };
+  const T0 = Date.UTC(2026, 11, 4, 9, 0, 0);
+  const KEEP = { placement: null, tries: {}, tables: [1, 2, 7, 8] };
+  const ALL_MY_FACTS = { name: 'All my facts' };
+  const listWith = async (facts = memoryFactStore()): Promise<void> => {
+    render(createElement(TimesTables, { keep: memoryKeep(KEEP), facts }));
+    await screen.findByRole('list', { name: 'Times tables' });
+  };
+
+  it('is in the heading row of the list, after the name, and not in the heading of a table', async () => {
+    await listWith();
+    const button = screen.getByRole('button', ALL_MY_FACTS);
+    const heading = screen.getByRole('heading', { name: 'Times tables' });
+    expect(button.parentElement).toBe(heading.parentElement);
+    expect(heading.compareDocumentPosition(button) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    await click(screen.getByRole('button', { name: 'Learn the ×7 table' }));
+    expect(screen.queryByRole('button', ALL_MY_FACTS)).toBeNull();
+  });
+
+  it('opens the square, drawn from the fact store, and Back returns to the list', async () => {
+    const facts = memoryFactStore();
+    await noteAnswers(facts, [{ fact: '4x7', right: false, how: 'recalled' }, { fact: '2x3', right: true, how: 'recalled' }], T0);
+    await listWith(facts);
+    await click(screen.getByRole('button', ALL_MY_FACTS));
+    expect(screen.queryByRole('list', { name: 'Times tables' })).toBeNull();
+    expect(screen.getByRole('heading', { name: 'All my facts' })).toBeInTheDocument();
+    expect(screen.getByTestId('square-words')).toHaveTextContent('You know 1 of the 91.');
+    const square = screen.getByTestId('fact-square');
+    expect(square.querySelectorAll('[data-cell]')).toHaveLength(169);
+    expect(square.querySelector('[data-cell][data-row="7"][data-col="4"]')).toHaveAttribute('data-state', 'look-again');
+    await click(screen.getByRole('button', { name: 'Go back' }));
+    expect(screen.getByRole('list', { name: 'Times tables' })).toBeInTheDocument();
+    expect(screen.queryByTestId('fact-square')).toBeNull();
+  });
+
+  it('lists a fact to look at only when one of its tables is open, and opens that table in Drill with the row ringed', async () => {
+    const facts = memoryFactStore();
+    // 7 × 8 has two open tables (×7, ×8); 4 × 6 has none of the open ones (×1, ×2, ×7, ×8)
+    await noteAnswers(facts, [{ fact: '7x8', right: false, how: 'recalled' }, { fact: '4x6', right: false, how: 'recalled' }], T0);
+    await listWith(facts);
+    await click(screen.getByRole('button', ALL_MY_FACTS));
+    const group = screen.getByRole('group', { name: 'Look again' });
+    expect(within(group).getAllByRole('button').map((b) => b.textContent)).toEqual(['7 × 8']);
+    await click(within(group).getByRole('button'));
+    expect(screen.getByRole('heading', { name: 'The 8 times table' })).toBeInTheDocument();
+    expect(screen.getByTestId('row-8 × 7')).toHaveAttribute('data-ringed', 'true');
+  });
+
+  it('tells the tutor he is looking at his facts, with no product', async () => {
+    await listWith();
+    await click(screen.getByRole('button', ALL_MY_FACTS));
+    expect(currentScreen()?.facts).toEqual(['Looking at all his facts']);
+  });
+
+  it('a held place of the facts opens the square', async () => {
+    holdPlace({ mode: 'facts' });
+    render(createElement(TimesTables, { keep: memoryKeep(KEEP), facts: memoryFactStore() }));
+    expect(await screen.findByTestId('fact-square')).toBeInTheDocument();
+    expect(screen.queryByRole('list', { name: 'Times tables' })).toBeNull();
   });
 });

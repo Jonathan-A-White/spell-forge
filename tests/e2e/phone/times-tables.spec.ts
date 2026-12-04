@@ -306,6 +306,100 @@ async function questionFits(page: Page): Promise<void> {
   await pageIsTheWindowHeight(page);
 }
 
+/** ×1 to ×3 solid, and a mix of what he has shown of the 91 facts (new, look again, know it, fast), where the Maths keep and the facts keep put them. */
+async function keepTheFacts(page: Page): Promise<void> {
+  await page.evaluate(async () => {
+    const profileId = await new Promise<string>((resolve, reject) => {
+      const open = indexedDB.open('SpellForgeDB');
+      open.onerror = () => reject(open.error);
+      open.onsuccess = () => {
+        const all = open.result.transaction('profiles').objectStore('profiles').getAll();
+        all.onerror = () => reject(all.error);
+        all.onsuccess = () => resolve((all.result[0] as { id: string }).id);
+      };
+    });
+    const solid = Array.from({ length: 5 }, () => true);
+    const keep = { placement: null, tries: {}, tables: [1, 2, 3, 7, 8], tableTries: { '1': solid, '2': solid, '3': solid } };
+    localStorage.setItem(`sf-maths-keep:${profileId}`, JSON.stringify(keep));
+    const review = { step: 1, due: Date.now() + 86400000, lastWhen: Date.now(), lapses: 0, rights: 0 };
+    const facts: Record<string, unknown> = {};
+    for (let a = 0; a <= 12; a += 1) {
+      for (let b = a; b <= 12; b += 1) {
+        const kind = (a * 3 + b * 5) % 7;
+        if (kind < 2) continue;
+        facts[`${a}x${b}`] = kind === 2 ? { last: [false], review } : kind < 5 ? { last: [true], review } : { last: [true, true], review, ms: [1000, 1000], fast: true };
+      }
+    }
+    localStorage.setItem(`sf-maths-facts:${profileId}`, JSON.stringify({ facts, times: {} }));
+  });
+}
+
+/** The square's box is inside the window's width with nothing to scroll sideways, and every one of its 169 cells is at least 20 px wide (and square, and inside the box). */
+async function squareFits(page: Page): Promise<void> {
+  // the cells that changed arrive with a pop (a scale), which a measure would catch part way: wait until each has landed
+  await page.waitForFunction(() => document.getAnimations().every((animation) => (animation as CSSAnimation).animationName !== 'sf-arrive' || animation.playState === 'finished'));
+  await fitsThePhone(page);
+  const box = (await page.getByTestId('fact-square').boundingBox())!;
+  expect(box.x).toBeGreaterThanOrEqual(0);
+  expect(box.x + box.width).toBeLessThanOrEqual(390);
+  const cells = await page.getByTestId('fact-square').locator('[data-cell]').evaluateAll((els) => els.map((el) => el.getBoundingClientRect()).map(({ x, width, height }) => ({ x, width, height })));
+  expect(cells).toHaveLength(169);
+  for (const cell of cells) {
+    expect(cell.width).toBeGreaterThanOrEqual(20);
+    expect(cell.height).toBeGreaterThanOrEqual(20);
+    expect(cell.x + cell.width).toBeLessThanOrEqual(box.x + box.width + 0.5);
+  }
+}
+
+test('"All my facts": the square of every fact, its words and the facts to look at, at 390x844', async ({ page }) => {
+  const pageErrors: string[] = [];
+  page.on('pageerror', (error) => pageErrors.push(error.message));
+  await noTapGuard(page);
+
+  await page.goto('/spell-forge/');
+  await expect(page.getByRole('heading', { name: 'Welcome to Kestrel!' })).toBeVisible();
+  await page.getByPlaceholder('Enter your name').fill('Rowan');
+  await page.getByRole('button', { name: 'Next' }).click();
+  await page.getByRole('button', { name: 'Start Forging!' }).click();
+  await leaveTheDoor(page);
+  await expect(page.getByRole('heading', { name: 'Hey, Rowan!' })).toBeVisible();
+  await keepTheFacts(page);
+
+  // --- The list: the name, "Playground" and "All my facts" share the heading's row, inside the window ---
+  await page.getByRole('button', { name: /^Math/ }).click();
+  await page.getByRole('button', { name: 'Times tables' }).click();
+  await page.getByRole('button', { name: 'See the tables' }).click();
+  const heading = (await page.getByRole('heading', { name: 'Times tables' }).boundingBox())!;
+  for (const name of ['Playground', 'All my facts']) {
+    const box = (await page.getByRole('button', { name, exact: true }).boundingBox())!;
+    expect(box.y + box.height / 2, name).toBeGreaterThanOrEqual(heading.y);
+    expect(box.y + box.height / 2, name).toBeLessThanOrEqual(heading.y + heading.height);
+    expect(box.x + box.width, name).toBeLessThanOrEqual(390 - 16);
+  }
+  await fitsThePhone(page);
+  await pageIsTheWindowHeight(page);
+
+  // --- The square: 13 by 13, no sideways scroll, every cell at least 20 px, the words and the facts to look at ---
+  await page.getByRole('button', { name: 'All my facts', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'All my facts' })).toBeVisible();
+  await expect(page.getByRole('img', { name: /^Your times facts/ })).toBeVisible();
+  await expect(page.getByTestId('square-words')).toContainText(/^You know \d+ of the 91\./);
+  await expect(page.getByRole('group', { name: 'Look again' }).getByRole('button')).not.toHaveCount(0);
+  await squareFits(page);
+  await pageIsTheWindowHeight(page);
+  await shot(page, 'times-tables-fact-square');
+
+  // --- Back returns to the list; a fact to look at opens its table in Drill with the row ringed ---
+  await page.getByRole('button', { name: 'Go back' }).click();
+  await expect(page.getByRole('list', { name: 'Times tables' })).toBeVisible();
+  await page.getByRole('button', { name: 'All my facts', exact: true }).click();
+  await page.getByRole('group', { name: 'Look again' }).getByRole('button').first().click();
+  await expect(page.getByRole('heading', { name: /^The \d+ times table$/ })).toBeVisible();
+  await expect(page.locator('[data-ringed="true"]')).toHaveCount(1);
+
+  expect(pageErrors).toEqual([]);
+});
+
 test('A set of 10: the start card, ten questions with their place in the heading, and the end card, at 390x844', async ({ page }) => {
   const pageErrors: string[] = [];
   page.on('pageerror', (error) => pageErrors.push(error.message));
@@ -346,7 +440,9 @@ test('A set of 10: the start card, ten questions with their place in the heading
   await expect(page.getByRole('img', { name: '0 of 10 right' })).toBeVisible();
   await expect(page.getByRole('button', { name: '10 more' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Done' })).toBeVisible();
-  await fitsThePhone(page);
+  // the square of his facts is under the line, with the facts of the set arriving: every first asking was a miss, so each is look again
+  await expect(page.locator('[data-cell][data-changed="true"]').first()).toBeVisible();
+  await squareFits(page);
   await pageIsTheWindowHeight(page);
   await shot(page, 'times-tables-set-end');
 

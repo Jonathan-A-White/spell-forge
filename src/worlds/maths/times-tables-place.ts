@@ -5,8 +5,8 @@
 
 import { ALL_TABLES } from '../../learn/maths';
 
-/** What the screen shows: the list of tables, or Learn, Drill, Fill or Time me on one table. */
-export type TimesTablesMode = 'list' | 'learn' | 'drill' | 'fill' | 'time';
+/** What the screen shows: the list of tables, the square of all his facts, or Learn, Drill, Fill or Time me on one table. */
+export type TimesTablesMode = 'list' | 'facts' | 'learn' | 'drill' | 'fill' | 'time';
 
 /** The modes that are about one table. */
 export const TABLE_MODES: readonly TimesTablesMode[] = ['learn', 'drill', 'fill', 'time'];
@@ -24,6 +24,9 @@ export interface TimesTablesPlace {
 /** The list: where the screen opens when nothing is held. */
 export const LIST_PLACE: TimesTablesPlace = { mode: 'list' };
 
+/** The square of all his facts ("All my facts"): it is about no one table. */
+export const FACTS_PLACE: TimesTablesPlace = { mode: 'facts' };
+
 let held: TimesTablesPlace | undefined;
 
 /** Is this the label of a row of the table ('4 × 2' of the 4 times table)? */
@@ -33,10 +36,11 @@ const isRowOf = (ring: string | undefined, table: number): boolean => ring !== u
 const litRows = (lit: readonly number[] | undefined): number[] => ALL_TABLES.filter((a) => lit?.includes(a));
 
 /**
- * A place made safe to open at: Learn, Drill, Fill or Time me only with a whole table from ×0 to ×12, else the list; a ring only in Drill and only on a row of the table;
+ * A place made safe to open at: the square of his facts, with no table; Learn, Drill, Fill or Time me only with a whole table from ×0 to ×12, else the list; a ring only in Drill and only on a row of the table;
  * lit rows only in Learn and only rows of the table (a row that is not one is dropped, and with none left the place carries no `lit`).
  */
 export function tidyPlace(place: TimesTablesPlace): TimesTablesPlace {
+  if (place.mode === 'facts') return FACTS_PLACE;
   if (TABLE_MODES.includes(place.mode) && place.table !== undefined && ALL_TABLES.includes(place.table)) {
     if (place.mode === 'drill' && isRowOf(place.ring, place.table)) return { mode: place.mode, table: place.table, ring: place.ring };
     const lit = place.mode === 'learn' ? litRows(place.lit) : [];
