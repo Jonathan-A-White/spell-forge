@@ -15,10 +15,13 @@ import { openTablesOf, practiceFor, practiceLabel, type LookUp, type PracticeTab
 import { VisualizeIt, factFrom } from './playground';
 import { MarkIcon } from './table-marks';
 import { storageFactStore } from './fact-store';
-import { createMathsFlow, storageGraphStore, storageKeep, type MathsAnswer, type MathsKeep, type MathsFlow, type MathsQuestion, type MathsRound } from './maths-flow';
+import { createMathsFlow, storageGraphStore, storageKeep, type MathsAnswer, type MathsKeep, type MathsFlow, type MathsQuestion, type MathsRound, type MathsSetRound } from './maths-flow';
 import { IDLE_LOOK_MS, MATHS_SCREEN_NAME, screenReport, type ScreenReport } from './maths-report';
 import { SolidEnd, SolidMarks, SolidPromise } from './solid-round-view';
 import { endLineOf, lastStepLine, makeSolidLabel, openedLabel, promiseLine, stepLine, type SolidAim } from './solid-round';
+
+/** The table's round, from what a flow's `round()` says: a round of a set has no table, and this screen draws only the table's. */
+const tableRound = (round: MathsRound | MathsSetRound | null | undefined): MathsRound | null => (round && 'table' in round ? round : null);
 
 export interface MathsWorldProps {
   /** The flow to ask questions of; one over the child's own place on the phone when absent (needs `profileId`). */
@@ -101,7 +104,7 @@ export function MathsWorld({ flow: given, profileId, report, language = 'en', pi
     let current = true;
     void (async () => {
       const next = await flow.question();
-      const numbers = aim ? ((await flow.round?.()) ?? null) : null;
+      const numbers = aim ? tableRound(await flow.round?.()) : null;
       if (!current) return;
       setQuestion(next);
       setAimed(numbers);
@@ -150,7 +153,7 @@ export function MathsWorld({ flow: given, profileId, report, language = 'en', pi
       if (made.counted && !question.repeat) setGot((n) => n + 1);
       setPromised(false);
       setLast(made);
-      setAimed((await flow.round?.()) ?? null);
+      setAimed(tableRound(await flow.round?.()));
     }
   };
 

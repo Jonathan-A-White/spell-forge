@@ -13,14 +13,21 @@ import { clips, installMic } from 'voice-kit/testing/mic';
 import { actUntil } from '../support/act-until';
 import { MemoryFreshStore, asked, isToConfirm, type FreshStore } from 'learn-kit/fresh';
 import { DAY, memoryStore, validate, type GraphStore } from 'learn-kit/graph';
-import { ALL_TABLES, checkAnswer, factOf, mathsGraph, mathsNode, problemKey, timesFact, wrongAnswerFor, type MathsItem, type MathsNode } from '../../src/learn/maths';
+import { ALL_TABLES, checkAnswer, factOf, mathsGraph, mathsNode, problemKey, timesFact, wrongAnswerFor, type MathsItem, type MathsNode, type SetPool } from '../../src/learn/maths';
 import { MathsWorld } from '../../src/worlds/maths/MathsWorld';
 import { MATHS_FORM_IDS, askForms, formFor, openForm, spokenAnswer, type AskProps } from '../../src/worlds/maths/drill-forms';
 import {
   createMathsFlow,
+  focusOf,
   memoryKeep,
   placeAt,
+  setFocus,
   setOpenTables,
+  setPoolOf,
+  setSetPool,
+  setTiming,
+  storageKeep,
+  timingOn,
   triesSolid,
   type MathsFlow,
   type MathsKeep,
@@ -1039,3 +1046,245 @@ function factKeyOf(q: MathsQuestion): string {
   const [a, b] = factOf(q.item.problem) as [number, number];
   return `${Math.min(a, b)}x${Math.max(a, b)}`;
 }
+
+// mw-g2cslw4.68 (docs/times-tables-path.md, Part 2, Story 17): a Math round of a set. The aim widens from a table to { set: pool }: ten questions from pickSet, the one counting
+// rule (answerDrill) with a guard for a table that is not open, round() says the pool, the size and the tally; and the keep gains focus, sets, timing and focusSince.
+describe('a Math round of a set', () => {
+  const TT = 'times-tables';
+  const problemsOfTable = (table: number): string[] => [...new Set(Array.from({ length: 26 }, (_, k) => problemKey(timesFact(table, k))))];
+
+  /** A child with only `open` tables open, a flow aimed at the set `pool` (of `size` questions when given). The keep's placement is left null: a set needs none. */
+  async function setFlow(pool: SetPool, open: number[], over: Partial<Parameters<typeof createMathsFlow>[0]> = {}, size?: number): Promise<MathsFlow> {
+    if (open.length > 0) await setOpenTables(keep, open);
+    return flowOver({ aim: { set: pool, ...(size === undefined ? {} : { size }) }, ...over });
+  }
+
+  /** Answers the questions the way `plan` says, one entry each, stopping when nothing is asked. */
+  async function play(flow: MathsFlow, plan: readonly ('right' | 'wrong' | 'hinted')[]): Promise<{ questions: MathsQuestion[]; answers: Awaited<ReturnType<MathsFlow['answer']>>[] }> {
+    const questions: MathsQuestion[] = [];
+    const answers: Awaited<ReturnType<MathsFlow['answer']>>[] = [];
+    for (const how of plan) {
+      const q = await flow.question();
+      if (!q) break;
+      questions.push(q);
+      answers.push(await flow.answer(how === 'wrong' ? wrongAnswerFor(q.item) : q.item.answer, { hinted: how === 'hinted' }));
+    }
+    return { questions, answers };
+  }
+
+  const rights = (n: number): 'right'[] => Array.from({ length: n }, () => 'right' as const);
+
+  it('asks times facts only, no placement question, and leaves a null placement null', async () => {
+    const flow = await setFlow('solid+frontier', [1, 2, 3]);
+    const { questions } = await play(flow, rights(10));
+    expect(questions.length).toBe(10);
+    for (const q of questions) {
+      expect(q.stage).not.toBe('placement');
+      expect(q.nodeId).toBe(TT);
+      expect(factOf(q.item.problem)).not.toBeNull();
+    }
+    expect((await keep.load()).placement).toBeNull();
+  });
+
+  it('is over after ten first askings, and a question answered wrong is put once more and is not one of the ten', async () => {
+    const flow = await setFlow('solid+frontier', [1, 2, 3]);
+    const first = await play(flow, ['right', 'wrong']);
+    const again = (await flow.question())!;
+    expect(again.repeat).toBe(true);
+    expect(problemKey(again.item)).toBe(problemKey(first.questions[1].item));
+    await flow.answer(again.item.answer);
+    expect(await flow.round!()).toMatchObject({ asked: 2 });
+    const rest = await play(flow, rights(20));
+    expect(rest.questions.length).toBe(8);
+    expect(await flow.question()).toBeNull();
+    expect(await flow.round!()).toMatchObject({ asked: 10, size: 10 });
+  });
+
+  it('the tenth question answered wrong is not put once more: the ten first askings are done', async () => {
+    const flow = await setFlow('solid+frontier', [1, 2, 3]);
+    await play(flow, [...rights(9), 'wrong']);
+    expect(await flow.question()).toBeNull();
+  });
+
+  it('four counted rights to a frontier table\'s facts inside a set make that table solid, and the answer names it and the table that opened', async () => {
+    // only ×4 is open and nothing is solid: every fact the set asks is a frontier fact of ×4
+    const flow = await setFlow('frontier', [4]);
+    const { questions, answers } = await play(flow, rights(4));
+    for (const q of questions) expect(q.item.table).toBe(4);
+    expect(answers.map((a) => a.toGo)).toEqual([3, 2, 1, 0]);
+    expect(answers.map((a) => a.tableSolid)).toEqual([false, false, false, true]);
+    expect(answers[0].opened).toBeUndefined();
+    expect(answers[3]).toMatchObject({ table: 4, opened: 1 });
+    expect((await keep.load()).tables).toContain(1);
+  });
+
+  it('with every problem of the pool already in the seen ledger, a right first asking still counts', async () => {
+    const ledger = new MemoryFreshStore();
+    await ledger.putAsked(TT, ALL_TABLES.flatMap((t) => problemsOfTable(t)));
+    const flow = await setFlow('frontier', [4], { fresh: ledger });
+    const { answers } = await play(flow, rights(4));
+    expect(answers.map((a) => a.verdict)).toEqual(['known', 'known', 'known', 'known']);
+    expect(answers[3]).toMatchObject({ tableSolid: true, toGo: 0 });
+  });
+
+  it('takes only the set\'s own problems off the ledger: another problem of the ledger stays', async () => {
+    const ledger = new MemoryFreshStore();
+    const flow0 = await setFlow('frontier', [4], { fresh: ledger });
+    const q = (await flow0.question())!;
+    // a problem no question of a set of ×4 asks: 12 × 12 shares neither table
+    await ledger.putAsked(TT, ['12 × 12 = ?', problemKey(q.item)]);
+    const flow = flowOver({ aim: { set: 'frontier' }, fresh: ledger, seed: 7 });
+    await flow.question();
+    expect(await ledger.getAsked(TT)).toContain('12 × 12 = ?');
+  });
+
+  it('round() gives the pool, the size and the tally, and a size of 6 makes the round six long', async () => {
+    const flow = await setFlow('solid+frontier', [1, 2, 3], {}, 6);
+    expect(await flow.round!()).toEqual({ pool: 'solid+frontier', size: 6, asked: 0, right: 0 });
+    await play(flow, ['right', 'hinted', 'wrong']);
+    expect(await flow.round!()).toEqual({ pool: 'solid+frontier', size: 6, asked: 3, right: 1 });
+    const again = (await flow.question())!; // the miss, once more: not a first asking
+    expect(again.repeat).toBe(true);
+    await flow.answer(again.item.answer);
+    expect(await flow.round!()).toMatchObject({ asked: 3, right: 1 });
+    const rest = await play(flow, rights(10));
+    expect(rest.questions.length).toBe(3);
+    expect(await flow.question()).toBeNull();
+    expect(await flow.round!()).toEqual({ pool: 'solid+frontier', size: 6, asked: 6, right: 4 });
+  });
+
+  it('a set with nothing to draw on asks nothing', async () => {
+    const flow = await setFlow('solid', [4]);
+    expect(await flow.question()).toBeNull();
+    expect(await flow.round!()).toEqual({ pool: 'solid', size: 0, asked: 0, right: 0 });
+  });
+
+  it('a flow aimed at a set writes each fact\'s record', async () => {
+    const facts = memoryFactStore();
+    const flow = await setFlow('frontier', [4], { facts });
+    const { questions } = await play(flow, rights(3));
+    const written = Object.keys((await facts.load()).facts).sort();
+    expect(written).toEqual(questions.map(factKeyOf).sort());
+  });
+
+  describe('under Any, a fact whose two tables are both closed', () => {
+    it('leaves tries, tableTries, tables and the node\'s level equal, and gives the fact a record', async () => {
+      const facts = memoryFactStore();
+      await placeAt({ store, keep, now: () => NOW }, TT); // the node being learned, so its level can be compared
+      await setOpenTables(keep, [4]);
+      const flow = flowOver({ aim: { set: 'any' }, facts, seed: 3 });
+      // find the first closed-table question and answer it right; every question before it is answered after a hint, which counts for nothing
+      let closed: MathsQuestion | undefined;
+      for (let i = 0; i < 10 && !closed; i += 1) {
+        const q = (await flow.question())!;
+        const [a, b] = factOf(q.item.problem) as [number, number];
+        if (a !== 4 && b !== 4) closed = q;
+        else await flow.answer(q.item.answer, { hinted: true });
+      }
+      expect(closed).toBeDefined();
+      const before = await keep.load();
+      const levelBefore = (await store.get(TT))?.level;
+      const answer = await flow.answer(closed!.item.answer);
+      expect(answer.right).toBe(true);
+      const after = await keep.load();
+      expect(after.tries).toEqual(before.tries);
+      expect(after.tableTries).toEqual(before.tableTries);
+      expect(after.tables).toEqual(before.tables);
+      expect((await store.get(TT))?.level).toBe(levelBefore);
+      expect((await facts.load()).facts[factKeyOf(closed!)]).toBeDefined();
+    });
+
+    it('puts no review to the node, even when the node is solid and the answer is right', async () => {
+      await setOpenTables(keep, [4]);
+      await store.put(TT, { level: 'solid', review: { step: 2, due: NOW + DAY, lastWhen: NOW - DAY, source: 'drill' } } as never);
+      const flow = flowOver({ aim: { set: 'any' }, seed: 3 });
+      let closed: MathsQuestion | undefined;
+      for (let i = 0; i < 10 && !closed; i += 1) {
+        const q = (await flow.question())!;
+        const [a, b] = factOf(q.item.problem) as [number, number];
+        if (a !== 4 && b !== 4) closed = q;
+        else await flow.answer(q.item.answer, { hinted: true });
+      }
+      const before = JSON.stringify(await store.get(TT));
+      await flow.answer(closed!.item.answer);
+      expect(JSON.stringify(await store.get(TT))).toBe(before);
+    });
+  });
+
+  it('the same answers in a set and in the aimed round of a table leave the same tries and tableTries when every question is of that table', async () => {
+    const aimedKeep = memoryKeep();
+    await setOpenTables(aimedKeep, [4]);
+    const aimed = createMathsFlow({ store: memoryStore(), keep: aimedKeep, now: () => NOW, seed: 7, aim: { table: 4 } });
+    await play(aimed, ['right', 'wrong', 'right', 'right', 'right']);
+    const setKeep = memoryKeep();
+    await setOpenTables(setKeep, [4]);
+    const inSet = createMathsFlow({ store: memoryStore(), keep: setKeep, now: () => NOW, seed: 7, aim: { set: 'frontier' } });
+    await play(inSet, ['right', 'wrong', 'right', 'right', 'right']);
+    const [a, b] = [await aimedKeep.load(), await setKeep.load()];
+    expect(b.tableTries).toEqual(a.tableTries);
+    expect(b.tries).toEqual(a.tries);
+  });
+});
+
+describe('the settings in the keep', () => {
+  it('a keep in today\'s shape reads as no focus, the default pool and Time me on', async () => {
+    const kept = await memoryKeep().load();
+    expect(focusOf(kept)).toBeNull();
+    expect(setPoolOf(kept)).toBe('solid+frontier');
+    expect(timingOn(kept)).toBe(true);
+    expect(kept).toEqual({ placement: null, tries: {} });
+  });
+
+  /** A keep with every other field set, so a writer that touches one touches only that one. */
+  async function fullKeep(): Promise<MathsKeep> {
+    const k = memoryKeep({ placement: null, tries: { 'times-tables': [true, false] }, tables: [1, 2], tableTries: { '1': [true] }, tablePath: { '1': { rows: { '3': 'known' } } } });
+    return k;
+  }
+
+  it('setSetPool changes `sets` and nothing else', async () => {
+    const k = await fullKeep();
+    const before = await k.load();
+    await setSetPool(k, 'any');
+    expect(await k.load()).toEqual({ ...before, sets: 'any' });
+    expect(setPoolOf(await k.load())).toBe('any');
+  });
+
+  it('setTiming off writes timing false, on removes it, and nothing else changes', async () => {
+    const k = await fullKeep();
+    const before = await k.load();
+    await setTiming(k, false);
+    expect(await k.load()).toEqual({ ...before, timing: false });
+    expect(timingOn(await k.load())).toBe(false);
+    await setTiming(k, true);
+    expect(await k.load()).toEqual(before);
+  });
+
+  it('setFocus on sets focusSince from the clock given, and off removes both, and nothing else changes', async () => {
+    const k = await fullKeep();
+    const before = await k.load();
+    await setFocus(k, 'times-tables', () => NOW);
+    expect(await k.load()).toEqual({ ...before, focus: 'times-tables', focusSince: NOW });
+    expect(focusOf(await k.load())).toBe('times-tables');
+    await setFocus(k, null);
+    expect(await k.load()).toEqual(before);
+    expect(focusOf(await k.load())).toBeNull();
+  });
+
+  it('setFocus on again while it is on keeps the day it was turned on', async () => {
+    const k = await fullKeep();
+    await setFocus(k, 'times-tables', () => NOW);
+    await setFocus(k, 'times-tables', () => NOW + DAY);
+    expect((await k.load()).focusSince).toBe(NOW);
+  });
+
+  it('the three settings survive a storage keep and are read back', async () => {
+    const storage = new Map<string, string>();
+    const fake = { getItem: (key: string) => storage.get(key) ?? null, setItem: (key: string, value: string) => void storage.set(key, value) } as unknown as Storage;
+    const k = storageKeep('child', fake);
+    await setSetPool(k, 'frontier');
+    await setTiming(k, false);
+    await setFocus(k, 'times-tables', () => NOW);
+    const kept = await storageKeep('child', fake).load();
+    expect([focusOf(kept), setPoolOf(kept), timingOn(kept), kept.focusSince]).toEqual(['times-tables', 'frontier', false, NOW]);
+  });
+});

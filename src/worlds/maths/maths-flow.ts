@@ -20,21 +20,25 @@ import {
   factOf,
   makeProblems,
   mathsGraph,
+  SET_RULES,
   openNext,
+  pickSet,
   problemKey,
   recordTableTry,
   rightsToSolid,
+  tableLevels,
   tidyTables,
   timesFact,
   type MathsItem,
   type MathsNode,
   type RowMark,
+  type SetPool,
 } from '../../learn/maths';
 import { memoryFactStore, noteAnswers, type FactStore } from './fact-store';
 import type { MathsKept, MathsKeep } from './maths-store';
 import { withMarks } from './table-path-store';
 
-export { memoryKeep, storageGraphStore, storageKeep } from './maths-store';
+export { DEFAULT_SET_POOL, focusOf, memoryKeep, setPoolOf, storageGraphStore, storageKeep, timingOn } from './maths-store';
 export type { MathsKept, MathsKeep } from './maths-store';
 
 /** The form every item of this story is put in: a problem and a box for the answer. The hear, see and do forms (19b) register beside it. */
@@ -76,7 +80,8 @@ export interface MathsAnswer {
   /**
    * An aimed round only (`MathsFlowDeps.aim`): the table's own state after this answer, as the screen says it ("×4 is solid! ×6 is open now."). `solid` above is the node's
    * (all of ×1 to ×12), this is the table's: `tableSolid`, the steps left (`toGo`, 0 at solid: docs/times-tables-path.md, The steps left to solid), and the table that
-   * opened with this answer, if one did (the first of the newly open, when a solid table's next was already solid too).
+   * opened with this answer, if one did (the first of the newly open, when a solid table's next was already solid too). In a round of a set `table` is the table the
+   * question was asked of (a table that is not open has no tries: it is not solid, with all its steps to go).
    */
   table?: number;
   tableSolid?: boolean;
@@ -96,13 +101,28 @@ export interface MathsRound {
   asked: number;
 }
 
+/** What a round of a set is (`MathsFlowDeps.aim` of `{ set }`), read from the picked set and the rules, so that the screen writes no number of its own. */
+export interface MathsSetRound {
+  /** What the set draws on. */
+  pool: SetPool;
+  /** How many first askings the round has: the rules' size, or fewer when the pool has fewer facts (0 when it has none). */
+  size: number;
+  /** First askings so far: a problem put once more after a miss is not one. */
+  asked: number;
+  /** First askings answered right with no hint, so far: the score ("9 of 10"). */
+  right: number;
+}
+
 export interface MathsFlow {
   /** The question to ask now (the same one until it is answered), or null when there is nothing to ask until a review comes due. */
   question(): Promise<MathsQuestion | null>;
   /** The child's answer to the question being asked, checked here. */
   answer(given: string, options?: { hinted?: boolean }): Promise<MathsAnswer>;
-  /** What the aimed round is, now; null when the flow has no aim. Optional only so that a stand-in flow (a test's fake) need not have one: createMathsFlow always does. */
-  round?(): Promise<MathsRound | null>;
+  /**
+   * What the aimed round is, now: a table's (`MathsRound`, has `table`) or a set's (`MathsSetRound`, has `pool`); null when the flow has no aim. Optional only so that a stand-in
+   * flow (a test's fake) need not have one: createMathsFlow always does.
+   */
+  round?(): Promise<MathsRound | MathsSetRound | null>;
 }
 
 export interface MathsFlowDeps {
@@ -124,8 +144,12 @@ export interface MathsFlowDeps {
    * A round aimed at one times table (docs/times-tables-path.md, The Math round aimed at one table): no placement, no other node, only that table open for the maker, the
    * counting the same `answerDrill` as any sitting. At most `of` first askings; it is over at solid, after the last asking, or at the miss that leaves fewer askings than
    * he needs, and `question()` is then null. A table that is not open is asked nothing.
+   *
+   * Or a round of a set (docs/times-tables-path.md, Part 2, Sets of 10 questions): `{ set: pool }` asks the questions `pickSet` picks (`size` of them, `SET_RULES.size` when
+   * absent), no placement and no other node, each counted through the same `answerDrill`, but a question whose table is not open writes no try and puts no review to the node.
+   * It is over after the picked set's first askings, and `question()` is then null.
    */
-  aim?: { table: number };
+  aim?: { table: number } | { set: SetPool; size?: number };
 }
 
 /** What a grown-up placement needs: the child's graph store and keep, the graph and the clock (Date.now when absent). */
@@ -173,6 +197,38 @@ export async function setOpenTables(keep: MathsKeep, tables: readonly number[]):
   const next: MathsKept = { ...kept };
   if (open.length > 0) next.tables = open;
   else delete next.tables;
+  await keep.save(next);
+}
+
+/** Which tables a set of 10 draws on (Grown-ups > Math: Sets of 10 draw on, and the start card): loads the keep, changes `sets` and saves. The default is `DEFAULT_SET_POOL`, read by `setPoolOf`. */
+export async function setSetPool(keep: MathsKeep, pool: SetPool): Promise<void> {
+  const kept = await keep.load();
+  await keep.save({ ...kept, sets: pool });
+}
+
+/** Time me on or off (a grown-up's switch): off writes `timing: false`, on removes it, so a keep from before reads as on. Loads the keep, changes `timing` and saves. */
+export async function setTiming(keep: MathsKeep, on: boolean): Promise<void> {
+  const kept = await keep.load();
+  const next: MathsKept = { ...kept };
+  if (on) delete next.timing;
+  else next.timing = false;
+  await keep.save(next);
+}
+
+/**
+ * The focus (the Math screen's selector, and Grown-ups > Math: Only times tables in Math): 'times-tables' asks only sets of times facts, null is all of Math. Turning it on notes the
+ * day from `now` as `focusSince` (a focus already on keeps the day it was turned on); turning it off removes both. Loads the keep, changes its own two fields and saves.
+ */
+export async function setFocus(keep: MathsKeep, focus: 'times-tables' | null, now: () => number = Date.now): Promise<void> {
+  const kept = await keep.load();
+  const next: MathsKept = { ...kept };
+  if (focus === null) {
+    delete next.focus;
+    delete next.focusSince;
+  } else {
+    next.focus = focus;
+    if (kept.focus === undefined || kept.focusSince === undefined) next.focusSince = now();
+  }
   await keep.save(next);
 }
 
@@ -275,10 +331,15 @@ export function createMathsFlow(deps: MathsFlowDeps): MathsFlow {
   }
 
   // The aimed round (deps.aim): its first askings so far, and whether its queue of problems has been made
-  const aim = deps.aim;
+  const aim = deps.aim && 'table' in deps.aim ? deps.aim : undefined;
+  const setAim = deps.aim && 'set' in deps.aim ? deps.aim : undefined;
   const timesNode = graph.byId.get(TIMES_TABLES) as MathsNode | undefined;
   let aimAsked = 0;
   let aimMade = false;
+  // The round of a set: the picked questions' count, its first askings that went right, and whether its questions have been picked
+  let setSize = 0;
+  let setRight = 0;
+  let setMade = false;
 
   const aimOpen = async (): Promise<boolean> => !!aim && (await load()).tables?.includes(aim.table) === true;
   const aimTries = async (): Promise<boolean[]> => (aim ? (await load()).tableTries?.[String(aim.table)] ?? [] : []);
@@ -316,7 +377,33 @@ export function createMathsFlow(deps: MathsFlowDeps): MathsFlow {
     return next ? questionOf('frontier', next.entry.key, next.entry.payload, next.entry.nodeId, next.repeat) : null;
   }
 
+  /**
+   * The round's ten questions, picked from the levels of the tables, the facts' records and the day (`pickSet`), and taken off the seen ledger: a try counts only on a problem
+   * he has not been asked in Math before, and a focused child uses a table's problems up in days. Only these problems leave the ledger (remembering the answer is the skill of
+   * a times fact). Picked once, at the first call.
+   */
+  async function makeSetQueue(): Promise<void> {
+    if (setMade || !setAim) return;
+    setMade = true;
+    const node = timesNode as MathsNode;
+    const rules = { ...SET_RULES, ...(setAim.size === undefined ? {} : { size: setAim.size }) };
+    const picks = pickSet({ pool: setAim.set, levels: tableLevels(await load()), facts: (await facts.load()).facts, now: now(), seed: seedOf(), rules });
+    const taken = new Set(picks.map((pick) => problemKey(pick.item)));
+    const asked = [...(await fresh.getAsked(node.id))];
+    if (asked.some((key) => taken.has(key))) await fresh.putAsked(node.id, asked.filter((key) => !taken.has(key)));
+    setSize = picks.length;
+    queue = picks.map((pick, i) => ({ role: 'frontier' as const, entry: { key: `${node.id}:set${i}:${pick.fact}:t${pick.table}`, form: TYPE_FORM, payload: pick.item, nodeId: node.id } }));
+  }
+
+  async function setQuestion(): Promise<MathsQuestion | null> {
+    await makeSetQueue();
+    if (aimAsked >= setSize) return null;
+    const next = queue.shift();
+    return next ? questionOf('frontier', next.entry.key, next.entry.payload, next.entry.nodeId, next.repeat) : null;
+  }
+
   async function nextQuestion(): Promise<MathsQuestion | null> {
+    if (setAim) return setQuestion();
     if (aim) return aimedQuestion();
     const k = await load();
     if (k.placement === null) {
@@ -398,9 +485,12 @@ export function createMathsFlow(deps: MathsFlowDeps): MathsFlow {
       verdict = await recordAnswer(fresh, node.id, key, right, { missedBefore });
     }
     const wasSolid = (await store.get(node.id))?.level === 'solid';
-    await markTableRow(question, right, hinted);
+    // In a round of a set a question may be asked of a table that is not open (Any asks facts of two closed tables): it is the fact's answer and nothing else. What is open stays the
+    // grown-up's, so no try is written for the table or the node, no table opens from it and the node is put to no review; its row's mark is not written either.
+    const closed = !!setAim && question.item.table !== undefined && !((await load()).tables ?? []).includes(question.item.table);
+    if (!closed) await markTableRow(question, right, hinted);
     await noteTimesFact(question, right, hinted);
-    if (verdict === 'missed' || verdict === 'known') {
+    if (!closed && (verdict === 'missed' || verdict === 'known')) {
       const k = await load();
       const counted = verdict === 'known';
       const tries = [...(k.tries[node.id] ?? []), counted].slice(-node.solid.of);
@@ -422,7 +512,7 @@ export function createMathsFlow(deps: MathsFlowDeps): MathsFlow {
       if (counted && nodeSolid && (await store.get(node.id))?.level !== 'solid') {
         await setLevel(store, graph, node.id, 'solid', 'drill', now());
       }
-    } else if (verdict === 'seen' && wasSolid) {
+    } else if (!closed && verdict === 'seen' && wasSolid) {
       await review(store, graph, node.id, true, now());
     }
     if (!right && !hinted && !question.repeat && question.stage !== 'placement') {
@@ -431,11 +521,13 @@ export function createMathsFlow(deps: MathsFlowDeps): MathsFlow {
     return verdict;
   }
 
-  /** The table's own state after an answer of the aimed round; a problem put once more is not a first asking. */
-  async function aimedState(question: MathsQuestion, tablesBefore: readonly number[]): Promise<Pick<MathsAnswer, 'table' | 'tableSolid' | 'toGo' | 'opened'>> {
-    const table = (aim as { table: number }).table;
+  /** The table's own state after an answer of the aimed round (of a table, or of the table a set's question was asked of); a problem put once more is not a first asking. */
+  async function aimedState(question: MathsQuestion, tablesBefore: readonly number[], counted: boolean): Promise<Pick<MathsAnswer, 'table' | 'tableSolid' | 'toGo' | 'opened'>> {
+    const table = aim ? aim.table : (question.item.table as number);
     if (!question.repeat) aimAsked += 1;
-    const toGo = rightsToSolid(await aimTries(), (timesNode as MathsNode).solid);
+    if (setAim && !question.repeat && counted) setRight += 1;
+    const tries = aim ? await aimTries() : (await load()).tableTries?.[String(table)] ?? [];
+    const toGo = rightsToSolid(tries, (timesNode as MathsNode).solid);
     const opened = ((await load()).tables ?? []).find((t) => !tablesBefore.includes(t));
     return { table, tableSolid: toGo === 0, toGo, ...(opened === undefined ? {} : { opened }) };
   }
@@ -457,14 +549,18 @@ export function createMathsFlow(deps: MathsFlowDeps): MathsFlow {
         const placing = question.stage === 'placement';
         const placementOver = placing ? await placementAnswered(counted) : false;
         if (placing) await markAsked(fresh, question.nodeId, problemKey(question.item));
-        const before = aim ? [...((await load()).tables ?? [])] : [];
+        const before = aim || setAim ? [...((await load()).tables ?? [])] : [];
         const verdict = placing ? undefined : await answerDrill(question, right, !counted && right);
         const solid = placing ? false : (await store.get(question.nodeId))?.level === 'solid';
-        const tableState = aim ? await aimedState(question, before) : {};
+        const tableState = aim || setAim ? await aimedState(question, before, counted) : {};
         return { right, counted, nodeId: question.nodeId, stage: question.stage, solid, ...(verdict ? { verdict } : {}), placementOver, ...tableState };
       }),
     round: () =>
       serial(async () => {
+        if (setAim) {
+          await makeSetQueue();
+          return { pool: setAim.set, size: setSize, asked: aimAsked, right: setRight };
+        }
         if (!aim || !timesNode) return null;
         const { right, of } = timesNode.solid;
         return { table: aim.table, right, of, toGo: rightsToSolid(await aimTries(), timesNode.solid), asked: aimAsked };

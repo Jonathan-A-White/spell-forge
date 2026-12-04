@@ -3,7 +3,7 @@
 // per child, in localStorage: a few hundred nodes at most, read and written whole, with no network and no Dexie version of its own.
 import type { GraphStore, NodeState } from 'learn-kit/graph';
 import type { PlacementState } from 'learn-kit/drill';
-import type { Piece, RowMark, TableTries } from '../../learn/maths';
+import type { Piece, RowMark, SetPool, TableTries } from '../../learn/maths';
 
 /** What practice and Math have shown of one table (docs/times-tables-path.md, What is kept). */
 export interface TablePath {
@@ -31,7 +31,27 @@ export interface MathsKept {
    * and by the practice screens through table-path-store.ts.
    */
   tablePath?: Record<string, TablePath>;
+  /** The one topic Math asks while this is set; absent is all of Math (docs/times-tables-path.md, Part 2). Read with `focusOf`. */
+  focus?: 'times-tables';
+  /** What a set of 10 draws on; absent is 'solid+frontier'. Read with `setPoolOf`. */
+  sets?: SetPool;
+  /** false when a grown-up has switched Time me off; absent is on. Read with `timingOn`. */
+  timing?: false;
+  /** The day the focus was last turned on (ms since the epoch), for the line in Grown-ups; present only while `focus` is. */
+  focusSince?: number;
 }
+
+/** The pool a set draws on when none is kept: the list's own default (learn-kit/table's DEFAULT_EXTENT). */
+export const DEFAULT_SET_POOL: SetPool = 'solid+frontier';
+
+/** The focus a keep holds: null for all of Math. */
+export const focusOf = (kept: MathsKept): 'times-tables' | null => kept.focus ?? null;
+
+/** What a set of 10 draws on, the default when none is kept. */
+export const setPoolOf = (kept: MathsKept): SetPool => kept.sets ?? DEFAULT_SET_POOL;
+
+/** Is Time me on? It is, unless a grown-up has switched it off. */
+export const timingOn = (kept: MathsKept): boolean => kept.timing !== false;
 
 export interface MathsKeep {
   load(): Promise<MathsKept>;

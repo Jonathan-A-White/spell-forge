@@ -24,6 +24,7 @@ and the two share no code, so each can change on its own.
 - [The facts are kept (mw-g2cslw4.66)](#the-facts-are-kept-mw-g2cslw466)
 - [The set of 10 (mw-g2cslw4.67)](#the-set-of-10-mw-g2cslw467)
 - [A Math round aimed at one table (mw-g2cslw4.42)](#a-math-round-aimed-at-one-table-mw-g2cslw442)
+- [A Math round of a set, and the three settings (mw-g2cslw4.68)](#a-math-round-of-a-set-and-the-three-settings-mw-g2cslw468)
 - ["Make ×4 solid": the aimed round on the Math screen (mw-g2cslw4.43)](#make-4-solid-the-aimed-round-on-the-math-screen-mw-g2cslw443)
 - [What the maths loop handles today](#what-the-maths-loop-handles-today)
 - [The SAT Math domains](#the-sat-math-domains)
@@ -247,6 +248,16 @@ An open table has three buttons on the list, **Learn**, **Drill** and **Fill**, 
 - **Every asking can count.** When fewer than `of` of the table's 26 problems (`timesFact(table, 0..25)`) are off the seen ledger, the table's own problems are taken off the ledger before the round; other tables' stay (a problem two tables share, such as 3 × 4, goes with it).
 - **The answer** gains `table`, `tableSolid` (`solid` stays the node's), `toGo` and `opened` (the first table newly open after this answer). Only an aimed flow sets them.
 - **`round()`** gives `{ table, right, of, toGo, asked }`, read from the node's rule, so the screen writes no number of its own; null with no aim. It is optional on the `MathsFlow` type only so a test's stand-in flow need not have it.
+
+## A Math round of a set, and the three settings (mw-g2cslw4.68)
+
+`createMathsFlow({ ..., aim: { set: pool, size? } })` widens the aim above from a table to a set of 10 (design: `docs/times-tables-path.md`, Sets of 10 questions). No placement, no other node: the flow takes its questions from `pickSet` (the levels from `tableLevels` of the keep, the records from the fact store, the day from its clock, its seed; `size` replaces `SET_RULES.size`), takes those problems off the seen ledger (only those: the rest of the ledger stays), and counts each through the same `answerDrill`.
+
+- **The guard.** A question whose table is not in `MathsKept.tables` (Any asks facts of two closed tables) writes the fact's record and nothing else: no try for the table or the node, no table opened, no review put to the node, no row mark. It applies only to a flow with a set aim; a sitting or a table's round is as it was.
+- **Ends.** `question()` is null once the picked set's first askings are done (10, or fewer when the pool has fewer facts, none when it has none). A miss is put once more and that second asking is not one of them; the miss that is the last asking is not put again.
+- **The answer** carries the table the question was asked of (`table`, `tableSolid`, `toGo`, `opened`), as the table's round does.
+- **`round()`** gives `{ pool, size, asked, right }` (`MathsSetRound`; `right` is first askings right with no hint); a table's round still gives `{ table, right, of, toGo, asked }`, so a screen tells them apart by `'table' in round` (`MathsWorld` draws only the table's).
+- **The keep** gains `focus` (`'times-tables'`, absent is all of Math), `sets` (a `SetPool`, absent is `solid+frontier`), `timing` (`false`, absent is on) and `focusSince` (ms; present only while the focus is on), read by `focusOf`, `setPoolOf`, `timingOn` and written by `setFocus(keep, focus | null, now)` (on notes `focusSince` from `now` unless it was already on; off removes both), `setSetPool` and `setTiming` beside `setOpenTables`. Each loads, changes its own field and saves; as with the marks, a living flow saves its old copy whole, so a screen that changes one remounts its flow.
 
 ## "Make ×4 solid": the aimed round on the Math screen (mw-g2cslw4.43)
 
