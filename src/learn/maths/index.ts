@@ -71,3 +71,5 @@ export {
   tableFastCount,
 } from './times-facts.ts';
 export type { FactAnswer, FactHow, FactKnown, FactLevel, FactRecords, FactRules } from './times-facts.ts';
+export { SET_POOLS, SET_RULES, factItem, pickSet, poolOf } from './times-sets.ts';
+export type { FactPool, SetOptions, SetPick, SetPool, SetRules } from './times-sets.ts';
