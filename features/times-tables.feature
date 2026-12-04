@@ -114,13 +114,13 @@ Feature: The Times tables screen
     Then the hint "Skip count by either number" is shown
     And the row "4 × 7" is not marked right and shows no product
 
-  Scenario: AC2: Drill scores N of M, and Drill the missed again asks only the missed rows
+  Scenario: AC2: Drill counts right and missed, and Drill the ones I missed asks only the missed rows
     Given a child whose grown-up has opened the tables "1, 2, 3 and 4"
     When the Times tables screen opens
     And Drill is tapped on x4
     And every row is answered, getting "4 × 3" and "4 × 5" wrong
-    Then the score reads "11 of 13"
-    When Drill the missed again is tapped
+    Then the score reads "11 right, 2 missed"
+    When Drill the ones I missed is tapped
     Then only the rows "4 × 3" and "4 × 5" are asked
     And every other row shows its product
 
@@ -129,8 +129,8 @@ Feature: The Times tables screen
     When the Times tables screen opens
     And Drill is tapped on x4
     And every row is answered, getting no row wrong
-    Then the score reads "13 of 13"
-    And Drill the missed again is not offered
+    Then the score reads "All done!"
+    And Drill the ones I missed is not offered
 
   Scenario: AC3: Drill tells the tutor where the child is, and never the products
     Given a child whose grown-up has opened the tables "1, 2, 3 and 4"
@@ -139,17 +139,18 @@ Feature: The Times tables screen
     Then the tutor is told the child is on "Times tables" drilling the 4 times table
     And the tutor is not told a product
 
-  Scenario: AC3: Fill lays the products as tiles, and a wrong tile goes back while a right one stays in its row
+  Scenario: AC3: Fill lays the products as tiles, and a wrong tile goes back while a right one stays in its row, and a wrong row is missed for the round
     Given a child whose grown-up has opened the tables "1, 2, 3 and 4"
     When the Times tables screen opens
     And Fill is tapped on x4
     And the tile "28" is tapped
     And the row "4 × 6" is tapped
-    Then the row "4 × 6" is still empty and the tile "28" is still on the tray
-    When the tile "24" is tapped instead
-    And the row "4 × 6" is tapped with it
-    Then the row "4 × 6" shows 24 and stays filled
+    Then the row "4 × 6" is missed and shows 24 and the tile "28" is still on the tray
     And the tray has 12 tiles
+    When the tile "20" is tapped instead
+    And the row "4 × 5" is tapped with it
+    Then the row "4 × 5" shows 20 and stays filled
+    And the tray is down to 11 tiles
 
   # Ways in (mw-g2cslw4.6): a Times tables tile on Home, and, after a wrong times fact in Math or in a homework probe, a button that opens that table in
   # Drill with the row of the fact ringed. Drill, never Learn: it shows no product. A fact is a row of its table, either way round: the fact

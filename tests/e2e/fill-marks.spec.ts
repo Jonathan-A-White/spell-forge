@@ -1,6 +1,7 @@
 // tests/e2e/fill-marks.spec.ts: Fill on the 1 times table (mw-g2cslw4.24) at a phone's 390x844, in a real browser, on the built app (the config's preview, the phone project).
-// A wrong tile on a row marks the row and the tile with a cross (a shot just after it), a right one marks the row with a tick (a shot just after it), and the last row of
-// the list sits fully inside the scroll box and above the Ask button, with the tray of tiles still there and again once every row is filled.
+// A wrong tile on a row marks the row missed (mw-g2cslw4.25: it shows its product, takes no second tile) and the tile with a cross (a shot just after it), a right one marks
+// another row with a tick (a shot just after it), and the last row of the list sits fully inside the scroll box and above the Ask button, with the tray of tiles still there and
+// again once every row is right or missed. The round then ends with the count and 'Drill the ones I missed (1)' (a shot of the round end).
 //
 // Run: npx playwright test tests/e2e/fill-marks.spec.ts --project=phone (npm run test:phone -- tests/e2e/fill-marks.spec.ts; it builds the app and serves it on this worktree's own port).
 import { expect, test, type Locator, type Page } from '@playwright/test';
@@ -91,20 +92,26 @@ test('Fill marks a wrong tile with a cross and a right one with a tick, and the 
   await expect(rowFor(4)).not.toHaveAttribute('data-mark', /.+/);
   await shot(page, 'fill-marks-wrong');
 
-  // --- A right tile: the row is marked with a tick; a shot just after ---
-  await tileFor('5').click();
-  await rowFor(5).getByRole('button').click();
-  await expect(rowFor(5)).toHaveAttribute('data-mark', 'right');
-  await expect(rowFor(5).locator('[data-mark-icon="right"]')).toContainText('✓');
+  // --- The row is closed (it shows its own product) and takes no second tile ---
+  await expect(rowFor(5)).toHaveAttribute('data-state', 'missed');
+  await expect(rowFor(5)).toContainText('= 5');
+  await expect(rowFor(5).getByRole('button')).toBeDisabled();
+
+  // --- A right tile on another row: that row is marked with a tick; a shot just after ---
+  await tileFor('4').click();
+  await rowFor(4).getByRole('button').click();
+  await expect(rowFor(4)).toHaveAttribute('data-mark', 'right');
+  await expect(rowFor(4).locator('[data-mark-icon="right"]')).toContainText('✓');
   await expect(tileFor('6')).not.toHaveAttribute('data-mark', /.+/);
+  await expect(rowFor(5)).toHaveAttribute('data-mark', 'wrong');
   await shot(page, 'fill-marks-right');
 
   // --- The last row is whole and clear of Ask, with the tray still there ---
   await lastRowClearOfAsk(page, rowFor(12));
 
-  // --- And once every row is filled, the tray is gone and the last row is still clear of Ask ---
+  // --- And once every row is right or missed, the tray is gone and the last row is still clear of Ask ---
   for (let a = 0; a <= 12; a += 1) {
-    if (a === 5) continue;
+    if (a === 5 || a === 4) continue;
     await rowFor(a).scrollIntoViewIfNeeded();
     await tileFor(String(a)).click();
     await rowFor(a).getByRole('button').click();
@@ -113,6 +120,17 @@ test('Fill marks a wrong tile with a cross and a right one with a tick, and the 
   await expect(page.getByTestId('fill-done')).toBeVisible();
   await lastRowClearOfAsk(page, rowFor(12));
   await shot(page, 'fill-marks-done');
+
+  // --- The round's end: the count and the button that drills only the missed row; a shot of it ---
+  await page.getByTestId('fill-done').scrollIntoViewIfNeeded();
+  await expect(page.getByTestId('fill-round-end')).toHaveText('12 right, 1 missed');
+  const again = page.getByRole('button', { name: 'Drill the ones I missed (1)' });
+  await expect(again).toBeVisible();
+  await shot(page, 'fill-round-end');
+  await again.click();
+  await expect(page.getByRole('list', { name: 'Drill the 1 times table' }).getByRole('listitem')).toHaveCount(13);
+  await expect(page.locator('li[data-state="blank"]')).toHaveCount(1);
+  await expect(page.getByTestId('row-1 × 5')).toHaveAttribute('data-state', 'blank');
 
   expect(pageErrors).toEqual([]);
 });

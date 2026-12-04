@@ -451,15 +451,15 @@ describeFeature(feature, ({ Scenario, BeforeEachScenario }) => {
     });
   });
 
-  Scenario('AC2: Drill scores N of M, and Drill the missed again asks only the missed rows', ({ Given, When, And, Then }) => {
+  Scenario('AC2: Drill counts right and missed, and Drill the ones I missed asks only the missed rows', ({ Given, When, And, Then }) => {
     Given('a child whose grown-up has opened the tables {string}', opened);
     When('the Times tables screen opens', screenOpens);
     And('Drill is tapped on x4', async () => practiceTapped('Drill', 4));
     And('every row is answered, getting {string} and {string} wrong', async (_ctx, a: string, b: string) => everyRowAnswered(4, [a, b]));
     Then('the score reads {string}', (_ctx, score: string) => {
-      expect(screen.getByTestId('score')).toHaveTextContent(new RegExp(`^${score}$`));
+      expect(screen.getByTestId('drill-round-end')).toHaveTextContent(new RegExp(`^${score}$`));
     });
-    When('Drill the missed again is tapped', async () => tap('Drill the missed again'));
+    When('Drill the ones I missed is tapped', async () => tap(/^Drill the ones I missed/));
     Then('only the rows {string} and {string} are asked', (_ctx, a: string, b: string) => {
       const asked = within(screen.getByRole('list', { name: 'Drill the 4 times table' }))
         .getAllByRole('listitem')
@@ -482,10 +482,10 @@ describeFeature(feature, ({ Scenario, BeforeEachScenario }) => {
     And('Drill is tapped on x4', async () => practiceTapped('Drill', 4));
     And('every row is answered, getting no row wrong', async () => everyRowAnswered(4, []));
     Then('the score reads {string}', (_ctx, score: string) => {
-      expect(screen.getByTestId('score')).toHaveTextContent(new RegExp(`^${score}$`));
+      expect(screen.getByTestId('drill-round-end')).toHaveTextContent(new RegExp(`^${score}$`));
     });
-    And('Drill the missed again is not offered', () => {
-      expect(screen.queryByRole('button', { name: 'Drill the missed again' })).toBeNull();
+    And('Drill the ones I missed is not offered', () => {
+      expect(screen.queryByRole('button', { name: /^Drill the ones I missed/ })).toBeNull();
     });
   });
 
@@ -504,7 +504,7 @@ describeFeature(feature, ({ Scenario, BeforeEachScenario }) => {
     });
   });
 
-  Scenario('AC3: Fill lays the products as tiles, and a wrong tile goes back while a right one stays in its row', ({ Given, When, And, Then }) => {
+  Scenario('AC3: Fill lays the products as tiles, and a wrong tile goes back while a right one stays in its row, and a wrong row is missed for the round', ({ Given, When, And, Then }) => {
     Given('a child whose grown-up has opened the tables {string}', opened);
     When('the Times tables screen opens', screenOpens);
     And('Fill is tapped on x4', async () => practiceTapped('Fill', 4));
@@ -513,9 +513,13 @@ describeFeature(feature, ({ Scenario, BeforeEachScenario }) => {
       await act(async () => void fireEvent.click(within(tray).getAllByRole('button', { name: form })[0]));
     });
     And('the row {string} is tapped', practiceRowTapped);
-    Then('the row {string} is still empty and the tile {string} is still on the tray', (_ctx, label: string, form: string) => {
-      expect(practiceRow(label)).toHaveAttribute('data-state', 'empty');
+    Then('the row {string} is missed and shows 24 and the tile {string} is still on the tray', (_ctx, label: string, form: string) => {
+      expect(practiceRow(label)).toHaveAttribute('data-state', 'missed');
+      expect(practiceRow(label)).toHaveTextContent('24');
       expect(within(screen.getByRole('list', { name: 'Tiles' })).getAllByRole('button', { name: form })).toHaveLength(1);
+    });
+    And('the tray has {number} tiles', (_ctx, count: number) => {
+      expect(within(screen.getByRole('list', { name: 'Tiles' })).queryAllByRole('button')).toHaveLength(count);
     });
     When('the tile {string} is tapped instead', async (_ctx, form: string) => {
       const tray = screen.getByRole('list', { name: 'Tiles' });
@@ -526,7 +530,7 @@ describeFeature(feature, ({ Scenario, BeforeEachScenario }) => {
       expect(practiceRow(label)).toHaveAttribute('data-state', 'filled');
       expect(practiceRow(label)).toHaveTextContent(String(product));
     });
-    And('the tray has {number} tiles', (_ctx, count: number) => {
+    And('the tray is down to {number} tiles', (_ctx, count: number) => {
       expect(within(screen.getByRole('list', { name: 'Tiles' })).queryAllByRole('button')).toHaveLength(count);
     });
   });

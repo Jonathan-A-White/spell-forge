@@ -178,9 +178,11 @@ Math reaches it by the Times tables button above its own screen and Home by its 
 An open table has three buttons on the list, **Learn**, **Drill** and **Fill**, and the held place takes `mode: 'drill'` or `'fill'` as it takes `'learn'`.
 
 - Drill (`times-table-drill.tsx`, learn-kit/table's `startRun`, `gradeCell`, `scoreOf`, `drillMissed`): the 13 rows with their products blank. He taps a row and answers by the number tiles or by voice (`DoForm`, ask-forms.tsx);
-  the phone checks it with `checkAnswer`, never self-graded. A right answer fills the row with its product; a wrong one, or **Not sure**, shows the hint and leaves the row blank (the product is never shown for a miss).
-  When every row is graded the score reads `N of M`, **Drill the missed again** asks only the missed rows (the rows he had stay shown), and **Start again** asks all 13.
-- Fill (`times-table-fill.tsx`, `startFill`, `placeTile`, `showTheRest`): the products as shuffled tiles; a tile and a row (either first) place it. A right tile stays in its row, a wrong one goes back to the tiles. **Show me** fills the rest.
+  the phone checks it with `checkAnswer`, never self-graded. A right answer fills the row with its product; a wrong one, or **Not sure**, shows the hint and marks the row Missed for the round (no second try; the product is never shown for a miss).
+  When every row is graded the round reads `9 right, 3 missed` and **Drill the ones I missed (3)** asks only the missed rows (the rows he had stay shown), again and again until none is missed (`All done!`); **Start again** asks all 13.
+- Fill (`times-table-fill.tsx`, `startFill`, `placeTile`, `showTheRest`): the products as shuffled tiles; a tile and a row (either first) place it. A right tile stays in its row; a wrong one goes back to the tiles and marks that row Missed for the round
+  (it shows its right product, its own tile leaves the tray, and it takes no second tile). **Show me** fills the rest, and those rows are missed too. When every row is right or missed the round reads `9 right, 3 missed` (or `All done!`) and
+  **Drill the ones I missed (3)** runs a Drill of only those rows (`TableDrill`'s `only`). The round logic is pure, in `table-round.ts` (`missRow`, `missedInFill`, `missedRun`, `roundEnd`) over learn-kit/table's runs.
 - Counting (design decision 4, option A, still to be confirmed): a run's first miss (Drill) or first slip (Fill, **Show me** with rows left counts as one) writes one uncounted try for the table, `recordTableMiss` in maths-flow.ts; the missed-again run is a run of its own.
   Rights here write nothing, so practice never makes a table solid and never opens the next one: that is still Math's, as before. The tutor is told "Drilling the 4 times table", never a product.
 
