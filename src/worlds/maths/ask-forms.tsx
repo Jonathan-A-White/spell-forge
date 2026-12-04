@@ -2,7 +2,7 @@
 // and a box), hear (the problem spoken through voice-kit, and a box), see (the problem drawn as a picture, and a box) and do (number tiles to
 // drag or tap, or the answer said to the Composer, with no keyboard). Each only shows the problem and takes the answer as words: the world
 // holds the answer so far, the Check, Hint and Not sure buttons, and the check itself (maths-flow.ts, on the phone). drill-forms.ts registers them.
-import { useEffect, useRef, useState, type ReactElement } from 'react';
+import { useEffect, useRef, useState, type ReactElement, type ReactNode } from 'react';
 import { Composer } from 'voice-kit/composer';
 import type { ComposerLabels, ComposerSettings } from 'voice-kit/composer';
 import 'voice-kit/composer/styles.css';
@@ -22,6 +22,8 @@ export interface AskProps {
   onSpoken: (said: string) => void;
   /** An answer is in: the form takes no more. */
   disabled?: boolean;
+  /** The buttons that answer (Check, Hint, Not sure): drawn right under the answer, above the tiles and the voice bar, so a phone answers with no scrolling. */
+  actions?: ReactNode;
 }
 
 const TAP = { minHeight: 'var(--sf-tap-target-size)' } as const;
@@ -57,6 +59,7 @@ export function TypeForm(props: AskProps): ReactElement {
     <>
       <Problem item={props.item} />
       <AnswerBox {...props} />
+      {props.actions}
     </>
   );
 }
@@ -77,6 +80,7 @@ export function HearForm(props: AskProps): ReactElement {
         Hear it again
       </button>
       <AnswerBox {...props} />
+      {props.actions}
     </>
   );
 }
@@ -128,6 +132,7 @@ export function SeeForm(props: AskProps): ReactElement {
         ))}
       </svg>
       <AnswerBox {...props} />
+      {props.actions}
     </>
   );
 }
@@ -149,7 +154,7 @@ const DO_LABELS: Partial<ComposerLabels> = {
 /** A click this soon after a tile was dropped in the answer is the same touch: it places nothing more. */
 const DROP_CLICK_MS = 80;
 
-export function DoForm({ item, value, onChange, onSpoken, disabled }: AskProps): ReactElement {
+export function DoForm({ item, value, onChange, onSpoken, disabled, actions }: AskProps): ReactElement {
   const zone = useRef<HTMLDivElement>(null);
   const droppedAt = useRef(-Infinity);
   const [dragging, setDragging] = useState<{ tile: string; x: number; y: number } | null>(null);
@@ -192,6 +197,7 @@ export function DoForm({ item, value, onChange, onSpoken, disabled }: AskProps):
       >
         {value !== '' ? value : <span className="text-sf-muted text-base">Drag the numbers here</span>}
       </div>
+      {actions}
       <div className="flex flex-wrap gap-2" style={{ touchAction: 'none', userSelect: 'none' }}>
         {DO_TILES.map((tile) => (
           <button

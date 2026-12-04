@@ -3,7 +3,7 @@
 // product; a wrong one (or "Not sure") shows the hint and leaves the row blank; when every row is graded the score reads "N of M" and "Drill the missed again"
 // asks only the missed rows. The run is learn-kit/table's (startRun, gradeCell, scoreOf, drillMissed). Counting (design decision 4, option A, still to be confirmed by the Governor): a run's first
 // miss writes one uncounted try for the table (recordTableMiss, maths-flow.ts) and rights here never count, so practice cannot make a table solid.
-import { useMemo, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { cellName, drillMissed, gradeCell, markMissWritten, revealCell, scoreOf, startRun, type Drill } from 'learn-kit/table';
 import { checkAnswer, timesTable } from '../../learn/maths';
 import { DoForm } from './ask-forms';
@@ -34,6 +34,12 @@ export function TableDrill({ table, keep, language = 'en', ringed, onDone }: Tab
   const [drill, setDrill] = useState<Drill>(() => startRun(places));
   const [value, setValue] = useState('');
   const [note, setNote] = useState<Note | null>(null);
+
+  // Opening a row brings its form to the top of the screen, so the question, the answer and Check are all in view.
+  const formRef = useRef<HTMLFormElement>(null);
+  useEffect(() => {
+    if (drill.open !== null) formRef.current?.scrollIntoView?.({ block: 'start' });
+  }, [drill.open]);
 
   const score = scoreOf(drill);
   const asked = drill.open === null ? null : grid.rows[places.indexOf(drill.open)];
@@ -82,26 +88,28 @@ export function TableDrill({ table, keep, language = 'en', ringed, onDone }: Tab
       <p className="text-sf-muted text-sm">Tap a row, then give the answer with the number tiles or say it.</p>
 
       {asked && drill.open !== null && (
-        <form onSubmit={submit} className="sf-turn flex flex-col gap-3 p-3 rounded-xl bg-sf-surface border border-sf-border">
+        <form ref={formRef} onSubmit={submit} className="sf-turn flex flex-col gap-3 p-3 rounded-xl bg-sf-surface border border-sf-border">
           <DoForm
             key={drill.open}
             item={drillItem(table, places.indexOf(drill.open))}
             language={language}
             value={value}
             onChange={setValue}
+            actions={
+              <div className="flex flex-wrap gap-2">
+                <button type="submit" disabled={value.trim() === ''} style={TAP} className={`${BUTTON} bg-sf-primary text-sf-primary-text`}>
+                  Check
+                </button>
+                <button type="button" onClick={() => grade('')} style={TAP} className={`${BUTTON} bg-sf-surface border border-sf-border text-sf-text`}>
+                  Not sure
+                </button>
+              </div>
+            }
             onSpoken={(said) => {
               setValue(said);
               if (said !== '') grade(said);
             }}
           />
-          <div className="flex flex-wrap gap-2">
-            <button type="submit" disabled={value.trim() === ''} style={TAP} className={`${BUTTON} bg-sf-primary text-sf-primary-text`}>
-              Check
-            </button>
-            <button type="button" onClick={() => grade('')} style={TAP} className={`${BUTTON} bg-sf-surface border border-sf-border text-sf-text`}>
-              Not sure
-            </button>
-          </div>
         </form>
       )}
 
