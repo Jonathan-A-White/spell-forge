@@ -16,6 +16,7 @@ and the two share no code, so each can change on its own.
 - [Proving on a problem he has not met (Kestrel 20a)](#proving-on-a-problem-he-has-not-met-kestrel-20a)
 - [The times tables (mw-w87e3oc.2)](#the-times-tables-mw-w87e3oc2)
 - [The times table grid (mw-g2cslw4.3)](#the-times-table-grid-mw-g2cslw43)
+- [The keep's marks and held pieces (mw-g2cslw4.41)](#the-keeps-marks-and-held-pieces-mw-g2cslw441)
 - [The Times tables screen (mw-g2cslw4.4)](#the-times-tables-screen-mw-g2cslw44)
 - [Drill and Fill on a table (mw-g2cslw4.5)](#drill-and-fill-on-a-table-mw-g2cslw45)
 - [The times tables' path (mw-g2cslw4.40)](#the-times-tables-path-mw-g2cslw440)
