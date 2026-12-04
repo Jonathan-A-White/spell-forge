@@ -1,5 +1,19 @@
 [
   {
+    "version": "0.2.34",
+    "date": "2026-12-04",
+    "story": "mw-g2cslw4.21",
+    "kind": "fixed",
+    "text": "In the times-tables Drill, right answers now show a tick and missed ones a cross and \"Missed\", and tapping a missed row says why it stays closed."
+  },
+  {
+    "version": "0.2.34",
+    "date": "2026-12-04",
+    "story": "mw-g2cslw4.23",
+    "kind": "new",
+    "text": "In Fill you can now drag a product onto its row with your finger, as well as tap it and then tap the row."
+  },
+  {
     "version": "0.2.33",
     "date": "2026-12-04",
     "story": "mw-g2cslw4.22",
