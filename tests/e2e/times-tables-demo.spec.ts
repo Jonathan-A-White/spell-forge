@@ -155,7 +155,7 @@ test('the times tables demo: tick, tile, list, Learn, Drill, Fill, a wrong 2 × 
   await expect(asked).toContainText('4 × 3 = ?');
   await byTiles(asked, '12');
   await asked.getByRole('button', { name: 'Check' }).click();
-  await expect(page.getByTestId('drill-note')).toHaveText('Right! Well done.');
+  await expect(page.getByTestId('drill-note')).toHaveText('Right! 4 × 3 = 12. Well done.');
   await expect(drillRows.getByTestId('row-4 × 3')).toContainText('= 12');
   await step(page, '5-drill');
   await page.getByRole('button', { name: 'Go back' }).click();
