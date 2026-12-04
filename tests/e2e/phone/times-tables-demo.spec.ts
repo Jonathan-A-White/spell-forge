@@ -1,4 +1,4 @@
-// tests/e2e/times-tables-demo.spec.ts: the times tables demo (mw-g2cslw4.8) walked at a phone's 390x844, in a real browser, on the built app (the config's preview,
+// tests/e2e/phone/times-tables-demo.spec.ts: the times tables demo (mw-g2cslw4.8) walked at a phone's 390x844, in a real browser, on the built app (the config's preview,
 // the phone project). The walk is the taps docs/demo-times-tables.md lists for kestrel.allmymind.org, in order, with a shot of each step in shots/:
 //   1 tick   Grown-ups > Math: where to start (Times tables), then Math: Times tables, tick x4            shots/demo-times-tables-1-tick.png
 //   2 tile   Home > the Times tables tile                                                                  shots/demo-times-tables-2-tile.png
@@ -12,12 +12,12 @@
 // Math asks the times tables a fact at a time from a seed, so the walk answers each question that is not 2 × 4 with "Not sure" and goes on until 2 × 4 comes (every fact of x4
 // is asked once before one is repeated, so it comes within 26 questions).
 //
-// Run: npx playwright test tests/e2e/times-tables-demo.spec.ts --project=phone (npm run test:phone -- tests/e2e/times-tables-demo.spec.ts; it builds the app and serves it on this worktree's own port).
+// Run: npx playwright test tests/e2e/phone/times-tables-demo.spec.ts --project=phone (npm run test:phone -- tests/e2e/phone/times-tables-demo.spec.ts; it builds the app and serves it on this worktree's own port).
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { shot } from './shot';
-import { leaveTheDoor } from './door';
-import { noTapGuard } from './tap-guard';
-import { TIMES_TABLES, mathsGraph } from '../../src/learn/maths';
+import { shot } from '../shot';
+import { leaveTheDoor } from '../door';
+import { noTapGuard } from '../tap-guard';
+import { TIMES_TABLES, mathsGraph } from '../../../src/learn/maths';
 
 test.use({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block' });
 

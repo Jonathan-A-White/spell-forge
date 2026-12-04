@@ -7,7 +7,12 @@ import { describe, expect, it } from 'vitest';
 
 const root = join(__dirname, '..', '..');
 const read = (path: string): string => readFileSync(join(root, path), 'utf-8');
-const SPECS = readdirSync(join(root, 'tests', 'e2e')).filter((name) => name.endsWith('.spec.ts'));
+// A spec is a path under tests/e2e/: the phone project's specs live in tests/e2e/phone/ (mw-g2cslw4.34), the rest beside it.
+const specsIn = (dir: string): string[] =>
+  readdirSync(join(root, 'tests', 'e2e', dir))
+    .filter((name) => name.endsWith('.spec.ts'))
+    .map((name) => (dir === '' ? name : `${dir}/${name}`));
+const SPECS = [...specsIn(''), ...specsIn('phone')];
 // worlds.spec.ts serves the app with vite (dev) on a port of its own, because it needs the app's live modules; spelling-world.spec.ts serves the app with vite for the same reason as worlds.spec.ts
 // (the app's live modules put pictures, words and a coin in Dexie); grown-ups.spec.ts does too, to import the spelling graph's
 // node ids and put a learner's progress in localStorage for How is it going; maths-world.spec.ts does too, to keep a picture for every concept and a homework problem.
@@ -37,7 +42,7 @@ describe('the e2e specs and the Playwright config (mw-79en7t.66)', () => {
   });
 
   it.each(SPECS)('%s sets the tap-guard seam through the shared helper', (name) => {
-    expect(read(`tests/e2e/${name}`)).toMatch(/from '\.\/tap-guard'/);
+    expect(read(`tests/e2e/${name}`)).toMatch(/from '\.\.?\/(\.\.\/)?tap-guard'/);
   });
 
   it.each(CONFIG_SERVER)('%s uses the config\'s server: no build, no preview, no port of its own', (name) => {

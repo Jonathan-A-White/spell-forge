@@ -1,12 +1,12 @@
-// tests/e2e/fill-drag.spec.ts: Fill on a times table (mw-g2cslw4.23) at a phone's 390x844, in a real browser, on the built app (the config's preview, the phone project).
+// tests/e2e/phone/fill-drag.spec.ts: Fill on a times table (mw-g2cslw4.23) at a phone's 390x844, in a real browser, on the built app (the config's preview, the phone project).
 // A product tile can be dragged (page.mouse down, move, up: the same pointer events a finger sends) onto an open row: it fills the row, the row under the pointer is lit
 // while it moves, and a drop on no row sends the tile back to the tray. x0's products are all 0, so any tile fits any row (the wrong drop is the unit test's).
 //
-// Run: npx playwright test tests/e2e/fill-drag.spec.ts --project=phone (npm run test:phone -- tests/e2e/fill-drag.spec.ts; it builds the app and serves it on this worktree's own port).
+// Run: npx playwright test tests/e2e/phone/fill-drag.spec.ts --project=phone (npm run test:phone -- tests/e2e/phone/fill-drag.spec.ts; it builds the app and serves it on this worktree's own port).
 import { expect, test, type Page } from '@playwright/test';
-import { shot } from './shot';
-import { leaveTheDoor } from './door';
-import { noTapGuard } from './tap-guard';
+import { shot } from '../shot';
+import { leaveTheDoor } from '../door';
+import { noTapGuard } from '../tap-guard';
 
 test.use({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block' });
 

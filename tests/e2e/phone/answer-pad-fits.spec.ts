@@ -1,13 +1,13 @@
-// tests/e2e/answer-pad-fits.spec.ts: the answer pad (mw-g2cslw4.20) at a phone's 390x844, in a real browser, on the built app. Check sits right under the answer, above the tiles,
+// tests/e2e/phone/answer-pad-fits.spec.ts: the answer pad (mw-g2cslw4.20) at a phone's 390x844, in a real browser, on the built app. Check sits right under the answer, above the tiles,
 // Undo, Clear and the voice bar, so a row is answered with no scrolling: in Times tables Drill with a row open, the question, the answer box, every number tile and Check each lie
 // inside the window; in Math with a times question open, Check does (the question is in any of Math's forms, so only Check is held for every one of them).
 //
-// Run: npx playwright test tests/e2e/answer-pad-fits.spec.ts --project=phone (npm run test:phone -- tests/e2e/answer-pad-fits.spec.ts; it builds the app and serves it on this worktree's own port).
+// Run: npx playwright test tests/e2e/phone/answer-pad-fits.spec.ts --project=phone (npm run test:phone -- tests/e2e/phone/answer-pad-fits.spec.ts; it builds the app and serves it on this worktree's own port).
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { shot } from './shot';
-import { leaveTheDoor } from './door';
-import { noTapGuard } from './tap-guard';
-import { TIMES_TABLES, mathsGraph } from '../../src/learn/maths';
+import { shot } from '../shot';
+import { leaveTheDoor } from '../door';
+import { noTapGuard } from '../tap-guard';
+import { TIMES_TABLES, mathsGraph } from '../../../src/learn/maths';
 
 test.use({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block' });
 
