@@ -31,6 +31,14 @@ const colorOf = (name: string): string => `var(--sf-color-${name})`;
 /** Where a ruler's number n stands along its ruler, in units: 0 sits in the corner cell, n at the middle of the nth peg. */
 const along = (n: number, edge: number): number => (n === 0 ? edge / 2 : edge + n - 0.5);
 
+/**
+ * Text is laid out at a whole-pixel size and scaled down into the board's units. A font size of 0.5 straight in the viewBox's units makes the browser measure
+ * the text at half a pixel (its advances rounded), so a centred or right-hand anchor was worked out from the wrong width: the top ruler stood left of its
+ * column and the digits at the edges were cut. placed() scales the TEXT_PX-pixel text to the size in units (half a peg by default).
+ */
+const TEXT_PX = 16;
+const placed = (x: number, y: number, size = 0.5): string => `translate(${x} ${y}) scale(${size / TEXT_PX})`;
+
 const quick: CSSProperties = { transitionProperty: 'fill, stroke, opacity', transitionDuration: `${DURATION.quick}ms` };
 const instant: CSSProperties = { transitionProperty: 'transform', transitionDuration: `${DURATION.instant}ms` };
 
@@ -167,10 +175,9 @@ export function ArrayBoard({ fact, start, onChange, pitch = 24 }: ArrayBoardProp
       <text
         data-outline-name
         visibility={moved ? 'visible' : 'hidden'}
-        x={LAYOUT.left + Math.max(start.cols, 1) - 0.15}
-        y={LAYOUT.top + Math.max(start.rows, 1) - 0.2}
+        transform={placed(LAYOUT.left + Math.max(start.cols, 1) - 0.15, LAYOUT.top + Math.max(start.rows, 1) - 0.2, 0.42)}
         textAnchor="end"
-        fontSize={0.42}
+        fontSize={TEXT_PX}
         style={{ fill: colorOf('text-muted') }}
       >
         {factName(start)}
@@ -201,11 +208,10 @@ export function ArrayBoard({ fact, start, onChange, pitch = 24 }: ArrayBoardProp
           key={`top${n}`}
           data-ruler="top"
           data-on={n === fact.cols}
-          x={along(n, LAYOUT.left)}
-          y={LAYOUT.top / 2}
+          transform={placed(along(n, LAYOUT.left), LAYOUT.top / 2)}
           textAnchor="middle"
           dominantBaseline="central"
-          fontSize={0.5}
+          fontSize={TEXT_PX}
           fontWeight={n === fact.cols ? 800 : 400}
           style={{ fill: n === fact.cols ? colorOf('primary') : colorOf('text-muted') }}
         >
@@ -217,11 +223,10 @@ export function ArrayBoard({ fact, start, onChange, pitch = 24 }: ArrayBoardProp
           key={`left${n}`}
           data-ruler="left"
           data-on={n === fact.rows}
-          x={LAYOUT.left / 2}
-          y={along(n, LAYOUT.top)}
+          transform={placed(LAYOUT.left / 2, along(n, LAYOUT.top))}
           textAnchor="middle"
           dominantBaseline="central"
-          fontSize={0.5}
+          fontSize={TEXT_PX}
           fontWeight={n === fact.rows ? 800 : 400}
           style={{ fill: n === fact.rows ? colorOf('secondary') : colorOf('text-muted') }}
         >
@@ -239,10 +244,9 @@ export function ArrayBoard({ fact, start, onChange, pitch = 24 }: ArrayBoardProp
             data-gutter={row}
             data-on={on}
             visibility={on ? 'visible' : 'hidden'}
-            x={LAYOUT.left + MAX_SIDE + 0.3}
-            y={LAYOUT.top + row - 0.5}
+            transform={placed(LAYOUT.left + MAX_SIDE + 0.3, LAYOUT.top + row - 0.5)}
             dominantBaseline="central"
-            fontSize={0.5}
+            fontSize={TEXT_PX}
             fontWeight={last ? 800 : 400}
             style={{ fill: last ? colorOf('text-heading') : colorOf('text-secondary') }}
           >

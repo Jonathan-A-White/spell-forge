@@ -6,6 +6,7 @@
 //   - a touch drag sent through a CDP session (hasTouch on) moves the corner, scrolls nothing and meets no pointercancel (shots/playground-dragged.png);
 //   - no node is added to or taken from the board during the drags;
 //   - Escape closes it and the button has the focus again; no page error.
+//   - the rulers sit over their pegs (the top ruler number n within 2 px of column n), no ruler digit, gutter count or outline name is cut by the board's edge, at 390x844, 360x740 and 412x892 (shots/playground-rulers.png; mw-g2cslw4.93).
 // A second run with less motion emulated finds no transition or animation of the playground longer than 1 ms and no transition delay (the way look.spec.ts reads them).
 //
 // Run: npm run test:phone -- times-tables-playground (it builds the app and serves it on this worktree's own port).
@@ -304,5 +305,74 @@ test('with less motion the playground has no transition or animation longer than
   expect(worst.longest, 'the longest transition or animation, in ms').toBeLessThanOrEqual(1);
   expect(worst.delays, 'no transition delay').toEqual([]);
 
+  expect(pageErrors).toEqual([]);
+});
+
+/** The rulers, the gutter and the outline's name measured on the screen against the pegs of the same board (mw-g2cslw4.93). */
+async function rulersMeasured(board: Locator) {
+  return board.evaluate((svg) => {
+    const box = (el: Element) => {
+      const r = el.getBoundingClientRect();
+      return { left: r.left, right: r.right, top: r.top, bottom: r.bottom, cx: (r.left + r.right) / 2, cy: (r.top + r.bottom) / 2 };
+    };
+    const edge = box(svg);
+    const text = (el: Element) => (el.textContent ?? '').trim();
+    const top = [...svg.querySelectorAll('[data-ruler="top"]')].map((el) => ({ n: Number(text(el)), box: box(el), peg: box(svg.querySelector(`[data-peg][data-row="1"][data-col="${text(el)}"]`) ?? el) }));
+    const rows = [...svg.querySelectorAll('[data-ruler="left"]')].map((el) => ({ n: Number(text(el)), box: box(el), peg: box(svg.querySelector(`[data-peg][data-col="1"][data-row="${text(el)}"]`) ?? el) }));
+    const gutter = [...svg.querySelectorAll('[data-gutter]')].map((el) => ({ n: text(el), on: el.getAttribute('data-on'), box: box(el) }));
+    const name = svg.querySelector('[data-outline-name]');
+    return { edge, top, rows, gutter, name: name ? { text: text(name), visible: name.getAttribute('visibility'), box: box(name) } : null };
+  });
+}
+
+test('the rulers sit over their pegs and nothing of the board is cut by its edge, at 390x844, 360x740 and 412x892', async ({ page }) => {
+  const pageErrors: string[] = [];
+  page.on('pageerror', (error) => pageErrors.push(error.message));
+  await aWrongTwoByFour(page);
+
+  for (const size of [{ width: 390, height: 844 }, { width: 360, height: 740 }, { width: 412, height: 892 }]) {
+    await page.setViewportSize(size);
+    const dialog = await opened(page);
+    const board = dialog.getByRole('img').first();
+
+    // a drag from 2 × 4 to the 12 × 12 corner shows the widest numbers and, the picture being another fact, the outline of where he started
+    const corner = await pegOn(page, { rows: 2, cols: 4 });
+    await page.mouse.move(corner.x, corner.y);
+    await page.mouse.down();
+    const far = await pegOn(page, { rows: 12, cols: 12 });
+    await page.mouse.move(far.x, far.y, { steps: 10 });
+    await expect(factShown(page)).toHaveText('12 × 12 = 144');
+    await page.mouse.up();
+    if (size.width === 390) await shot(page, 'playground-rulers');
+
+    const m = await rulersMeasured(board);
+    const where = `at ${size.width}x${size.height}`;
+    for (const { n, box, peg } of m.top.filter((one) => one.n >= 1)) {
+      expect(Math.abs(box.cx - peg.cx), `top ruler ${n} is over column ${n} ${where}`).toBeLessThanOrEqual(2);
+    }
+    for (const { n, box, peg } of m.rows.filter((one) => one.n >= 1)) {
+      expect(Math.abs(box.cy - peg.cy), `left ruler ${n} is level with row ${n} ${where}`).toBeLessThanOrEqual(2);
+    }
+    for (const { n, box } of [...m.top, ...m.rows]) {
+      expect(box.left, `ruler ${n} inside the board's left edge ${where}`).toBeGreaterThanOrEqual(m.edge.left - 0.5);
+      expect(box.right, `ruler ${n} inside the board's right edge ${where}`).toBeLessThanOrEqual(m.edge.right + 0.5);
+      expect(box.top, `ruler ${n} inside the board's top edge ${where}`).toBeGreaterThanOrEqual(m.edge.top - 0.5);
+    }
+    // each ruler digit is read whole: the left ruler's 10, 11 and 12 are as wide as two digits
+    const wide = m.rows.find((one) => one.n === 12)!;
+    const narrow = m.rows.find((one) => one.n === 2)!;
+    expect(wide.box.right - wide.box.left, `left ruler 12 is two digits wide ${where}`).toBeGreaterThan((narrow.box.right - narrow.box.left) * 1.5);
+    for (const { n, box, on } of m.gutter.filter((one) => one.on === 'true')) {
+      expect(box.right, `gutter ${n} inside the board's right edge ${where}`).toBeLessThanOrEqual(m.edge.right + 0.5);
+      expect(on).toBe('true');
+    }
+    expect(m.name?.visible, 'the outline shows its name').toBe('visible');
+    expect(m.name!.text).toBe('2 × 4');
+    expect(m.name!.box.left, `the outline's name inside the board ${where}`).toBeGreaterThanOrEqual(m.edge.left - 0.5);
+    expect(m.name!.box.right, `the outline's name inside the board ${where}`).toBeLessThanOrEqual(m.edge.right + 0.5);
+
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+  }
   expect(pageErrors).toEqual([]);
 });
