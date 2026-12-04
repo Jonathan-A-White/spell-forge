@@ -406,6 +406,14 @@ html, body, #root {
   80% { transform: translateX(6px); }
 }
 
+/* A row of a times table made right (src/worlds/maths/table-marks.tsx): a green flash that settles to the row's own light green. */
+
+@keyframes sf-mark-right {
+  0% { background-color: rgb(22 163 74 / 0.5); }
+}
+
+@utility animate-sf-mark-right { animation: sf-mark-right var(--sf-duration-slow) var(--ease-sf-out); }
+
 @utility animate-sf-shake { animation: sf-shake var(--sf-duration-deliberate) var(--ease-sf-in-out); }
 
 /* pwa-kit's What's new sheet and Check for updates button take the theme's colours (mw-vmx5cb.3). */

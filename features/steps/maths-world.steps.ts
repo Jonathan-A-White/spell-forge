@@ -233,7 +233,9 @@ describeFeature(feature, ({ Scenario, BeforeEachScenario }) => {
       await answerOnScreen(wrongAnswerFor((await flow.question())!.item));
     });
     Then('Maths says "Not quite yet"', async () => {
-      expect(await screen.findByRole('status')).toHaveTextContent('Not quite yet');
+      const status = await screen.findByRole('status');
+      expect(status).toHaveTextContent('Not quite yet');
+      expect(status.querySelector('[data-mark-icon="wrong"]')).toHaveTextContent('✗');
     });
     When('"Next" is tapped', nextTapped);
     When('the child goes on with "Next"', nextTapped);
@@ -266,7 +268,9 @@ describeFeature(feature, ({ Scenario, BeforeEachScenario }) => {
       expect(screen.queryByText(/You have got this one/)).toBeNull();
     });
     Then('Maths says "Right! Well done."', async () => {
-      expect(await screen.findByRole('status')).toHaveTextContent('Right! Well done.');
+      const status = await screen.findByRole('status');
+      expect(status).toHaveTextContent('Right! Well done.');
+      expect(status.querySelector('[data-mark-icon="right"]')).toHaveTextContent('✓');
     });
     Then('Maths says "You have got this one"', async () => {
       expect(await screen.findByRole('status')).toHaveTextContent('You have got this one');

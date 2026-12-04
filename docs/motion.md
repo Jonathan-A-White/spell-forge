@@ -23,6 +23,7 @@ Motion tells the child something happened; it never decorates a wait or hides on
 - A press: colour and a small scale (`active:scale-[0.97]`), `instant`.
 - A fill (progress bar, the volcano, the relay track): grows to its new width, `base` for a bar, `slow` for a result, `slower` for the volcano.
 - A wrong PIN shakes the boxes (`animate-sf-shake`, `deliberate`); a right answer flashes a tick (`animate-sf-success-flash`, `second`).
+- A times-table row made right flashes green once (`animate-sf-mark-right`, `slow`) and settles to a light green; a wrong one, and its Fill tile, shakes as the PIN does. Always with a tick or a cross (`src/worlds/maths/table-marks.tsx`), so reduced motion still shows the colour and the symbol.
 - Waiting: a spinner (`animate-sf-spin`) or a pulse (`animate-sf-pulse`). Nothing loops longer than the thing it waits for.
 - The games' own scenery (Letter Invasion's stars, ship and beam) drifts and breathes (`drift`, `breath`); it is scenery, so it stops first.
 - Nothing moves for the first time on a screen after a tap the child has not made: no auto-playing motion on entry beyond a fade.

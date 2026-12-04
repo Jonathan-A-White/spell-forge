@@ -10,6 +10,7 @@ import { useVisibleInterval } from '../../shell/visible-interval';
 import { ConceptPicture } from './ConceptPicture';
 import { MATHS_FORM_IDS, formFor, openForm, type MathsFormId } from './drill-forms';
 import { practiceFor, practiceLabel, type PracticeTable } from './practice-table';
+import { MarkIcon } from './table-marks';
 import { createMathsFlow, storageGraphStore, storageKeep, type MathsAnswer, type MathsFlow, type MathsQuestion } from './maths-flow';
 import { IDLE_LOOK_MS, MATHS_SCREEN_NAME, screenReport, type ScreenReport } from './maths-report';
 
@@ -184,7 +185,7 @@ function Feedback({ result, question }: { result: { answer: MathsAnswer; given: 
   else line = result.given.trim() === '' ? `That's okay. A nudge: ${question.item.hint}` : `Not quite yet. A nudge: ${question.item.hint}`;
   return (
     <p role="status" className="text-sf-text text-lg">
-      {line}
+      <MarkIcon mark={answer.right ? 'right' : 'wrong'} /> {line}
     </p>
   );
 }
