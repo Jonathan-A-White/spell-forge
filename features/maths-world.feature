@@ -55,3 +55,14 @@ Feature: The Maths world
     Then Maths does not say "You have got this one"
     When the child answers one more different problem right
     Then Maths says "You have got this one"
+
+  Scenario: AC2 (mw-g2cslw4.55): A child who answers 2 × 4 wrongly taps Visualize it, sees 2 rows of 4, and comes back to his question
+    Given a Maths world asking "2 × 4 = ?"
+    When the child answers it with "9"
+    And the child taps "Visualize it"
+    Then the picture is named "2 rows of 4 dots, 8 in all"
+    And the fact reads "2 × 4 = 8"
+    When the child closes the picture with "Done"
+    Then the picture is gone and Maths still says "Not quite yet"
+    When the child goes on to the next question with "Next"
+    Then "2 × 4 = ?" is asked again

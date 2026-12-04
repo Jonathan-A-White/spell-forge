@@ -10,6 +10,7 @@ import { useVisibleInterval } from '../../shell/visible-interval';
 import { ConceptPicture } from './ConceptPicture';
 import { MATHS_FORM_IDS, formFor, openForm, type MathsFormId } from './drill-forms';
 import { practiceFor, practiceLabel, type PracticeTable } from './practice-table';
+import { VisualizeIt, factFrom } from './playground';
 import { MarkIcon } from './table-marks';
 import { createMathsFlow, storageGraphStore, storageKeep, type MathsAnswer, type MathsFlow, type MathsQuestion } from './maths-flow';
 import { IDLE_LOOK_MS, MATHS_SCREEN_NAME, screenReport, type ScreenReport } from './maths-report';
@@ -97,7 +98,10 @@ export function MathsWorld({ flow: given, profileId, report, language = 'en', pi
     if (text.trim() !== '') void check(text, hint);
   };
 
-  const practice = onPractice && question && result && !result.answer.right ? practiceFor(question.item.problem, question.item.table) : null;
+  const missed = question !== null && result !== null && !result.answer.right;
+  const practice = onPractice && missed ? practiceFor(question.item.problem, question.item.table) : null;
+  // a wrong or unsure times fact can be looked at as dots, whether or not its table is open (never in the question's own screen, never in homework)
+  const look = missed ? factFrom(question.item.problem) : null;
 
   return (
     <div className="min-h-screen bg-sf-bg p-4">
@@ -160,11 +164,16 @@ export function MathsWorld({ flow: given, profileId, report, language = 'en', pi
             {result && (
               <>
                 <Feedback result={result} question={question} />
-                {/* a wrong times fact: its table in Drill, which shows no product (the fact is read from the problem; the table it was asked of is the first choice) */}
-                {onPractice && practice && (
-                  <button type="button" onClick={() => onPractice(practice)} style={TAP} className={`${BUTTON} bg-sf-surface border border-sf-border text-sf-text`}>
-                    {practiceLabel(practice.table)}
-                  </button>
+                {/* a wrong times fact: the picture of it first, then its table in Drill, which shows no product (the fact is read from the problem; the table it was asked of is the first choice) */}
+                {(look || practice) && (
+                  <div className="flex flex-wrap gap-2">
+                    {look && <VisualizeIt fact={look} className={`${BUTTON} grow`} />}
+                    {onPractice && practice && (
+                      <button type="button" onClick={() => onPractice(practice)} style={TAP} className={`${BUTTON} grow bg-sf-surface border border-sf-border text-sf-text`}>
+                        {practiceLabel(practice.table)}
+                      </button>
+                    )}
+                  </div>
                 )}
                 <button type="button" onClick={next} style={TAP} className={`${BUTTON} bg-sf-primary text-sf-primary-text`}>
                   Next

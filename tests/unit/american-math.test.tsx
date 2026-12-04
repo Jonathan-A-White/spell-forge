@@ -127,6 +127,7 @@ describe('the shown text is American', () => {
     'src/worlds/maths/playground/playground-words.ts',
     'src/worlds/maths/playground/ArrayBoard.tsx',
     'src/worlds/maths/playground/Playground.tsx',
+    'src/worlds/maths/playground/VisualizeIt.tsx',
     'src/features/about/about-screen.tsx',
     'src/features/device-key/device-key-section.tsx',
     'src/features/settings/settings-registry.ts',
