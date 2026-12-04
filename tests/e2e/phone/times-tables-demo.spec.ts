@@ -128,7 +128,7 @@ test('the times tables demo: tick, tile, list, Learn, Drill, Fill, a wrong 2 × 
   const list = page.getByRole('list', { name: 'Times tables' });
   await expect(list.getByRole('listitem')).toHaveCount(13);
   await expect(page.getByTestId('table-4')).toContainText('Learning');
-  await expect(page.getByTestId('table-4')).toContainText('Solid at 4 of 5 right in Math: 0 so far');
+  await expect(page.getByTestId('table-4')).toContainText('You know 0 of 13. 4 more right in Math.');
   await expect(page.getByTestId('table-5')).toContainText('Locked');
   await expect(page.getByTestId('table-5')).toContainText('Opens when x2 is solid');
   await expect(page.getByTestId('table-5').getByRole('button')).toHaveCount(0);

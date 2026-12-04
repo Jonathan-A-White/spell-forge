@@ -123,6 +123,7 @@ describe('the shown text is American', () => {
     'src/worlds/grown-ups/times-tables-row.tsx',
     'src/worlds/maths/TimesTables.tsx',
     'src/worlds/maths/times-tables-list.ts',
+    'src/worlds/maths/table-strip.tsx',
     'src/worlds/maths/playground/playground-words.ts',
     'src/worlds/maths/playground/ArrayBoard.tsx',
     'src/worlds/maths/playground/Playground.tsx',
