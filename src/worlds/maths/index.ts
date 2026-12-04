@@ -7,6 +7,7 @@ export type { ScreenReport } from './maths-report.ts';
 export { GROWN_UP, TYPE_FORM, createMathsFlow, mathsForms, placeAt, redoPlacement, setOpenTables, triesSolid } from './maths-flow.ts';
 export type { PlaceAtDeps, MathsAnswer, MathsFlow, MathsFlowDeps, MathsQuestion, MathsStage } from './maths-flow.ts';
 export { memoryKeep, storageGraphStore, storageKeep } from './maths-store.ts';
-export type { MathsKept, MathsKeep } from './maths-store.ts';
+export type { MathsKept, MathsKeep, TablePath } from './maths-store.ts';
+export { addHeldPieces, markRows, readTablePath, tablePathOf, withHeld, withMarks } from './table-path-store.ts';
 export { MATHS_FORM_IDS, askForms, canDo, formFor, openForm, spokenAnswer } from './drill-forms.ts';
 export type { AskForm, AskProps, MathsFormId } from './drill-forms.ts';

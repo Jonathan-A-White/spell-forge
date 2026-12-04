@@ -160,6 +160,13 @@ open the node asks as it always did (2 to 10, mixed), and so does the placement 
 - `factOf(problem)`: the two factors of a fact written as `timesFact` writes it (`'2 × 4 = ?'` gives `[2, 4]`), or `null`. `nodeForProblem` knows only a node's listed problems, so a
   homework problem that is a times fact is read here.
 
+## The keep's marks and held pieces (mw-g2cslw4.41)
+
+`MathsKept.tablePath` (`maths-store.ts`) holds each table's path by its number as text: `rows` (a row's last mark, `known`, `nearly` or `missed`, by the row's other factor as text) and `held` (the pieces he holds, largest only). A keep from before it reads as every row new and nothing held; there is no migration, and `tables`, `tableTries`, `tries` and `placement` are untouched. `table-path-store.ts` is the one place it is read and written: `readTablePath(keep, table)`, and for a screen that holds no copy of the keep the two writers `markRows` (through `raiseMark`) and `addHeldPieces`, each a load, a change to one table's entry and a save.
+
+- The flow holds its own copy of the keep and saves it whole, so inside `createMathsFlow` a mark goes in through the pure `withMarks` into the flow's own save (`markTableRow`), never through a writer, whose write the flow's next save would wipe.
+- In Math every graded fact that carries a table (`item.table`, read by `factOf`) writes its row: wrong is `missed`, right with no hint on a first asking is `known`, right after a hint or on the second asking (`question.repeat`) is `nearly`. It does not wait on the try counting, and `raiseMark` never lowers a row but for a miss. A question with no table writes no mark.
+
 ## The Times tables screen (mw-g2cslw4.4)
 
 `src/worlds/maths/TimesTables.tsx` is the screen over the grid (`times-tables-list.ts` holds what it reads off the levels as pure code: the chips, the standings, the lock reason), the view `times-tables` of the Maths world (`src/shell/worlds.ts`, drawn by `src/shell/screens/maths.tsx`;
