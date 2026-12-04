@@ -126,4 +126,40 @@ test.describe('a long problem stays readable while he holds (mw-kuy7rx.6)', () =
 
     expect(pageErrors, `page-level errors: ${JSON.stringify(pageErrors)}`).toEqual([]);
   });
+
+  // mw-g2cslw4.82: the footer was `sticky bottom-0` inside a parent that ends above 'Stop for now', so at the end of the Shell
+  // scroll box it let go into its place in the flow and the button sat 81px higher than at the top.
+  test('the Read it button holds still between the top and the end of the Shell scroll box', async ({ page }) => {
+    test.setTimeout(180_000);
+    await noTapGuard(page);
+
+    const pageErrors: string[] = [];
+    page.on('pageerror', (error) => pageErrors.push(error.message));
+
+    await completeOnboarding(page, 'Long Kid');
+    await seedLongProblemSession(page, PROBLEM);
+    await page.reload();
+    await page.getByRole('button', { name: /Tutor/ }).click();
+
+    const button = page.getByRole('button', { name: 'Read it' });
+    await expect(button).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByTestId('reading-text')).toContainText('Line 1:');
+
+    const box = page.locator('[data-scroll-box]');
+    /** Scrolls the Shell's scroll box to `to` (a number or 'end'), waits for it to settle, and returns the button's y. */
+    const buttonYAt = async (to: number | 'end') => {
+      await box.evaluate((el, at) => {
+        el.style.scrollBehavior = 'auto';
+        el.scrollTop = at === 'end' ? el.scrollHeight : at;
+      }, to);
+      await page.waitForTimeout(150);
+      await expect(button).toBeInViewport({ ratio: 1 });
+      return (await button.boundingBox())!.y;
+    };
+
+    const top = await buttonYAt(0);
+    const end = await buttonYAt('end');
+    expect(Math.abs(top - end), `Read it is at y ${top} at the top of the scroll box and ${end} at its end`).toBeLessThanOrEqual(1);
+    expect(pageErrors, `page-level errors: ${JSON.stringify(pageErrors)}`).toEqual([]);
+  });
 });

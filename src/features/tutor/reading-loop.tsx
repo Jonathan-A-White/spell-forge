@@ -57,8 +57,11 @@ const HOLD_BAR = BUTTON.replace('rounded-xl', 'rounded-3xl');
 const PRIMARY = `${BUTTON} bg-sf-primary text-sf-primary-text hover:bg-sf-primary-hover`;
 const SECONDARY = `${BUTTON} bg-sf-surface border border-sf-border text-sf-heading hover:border-sf-border-strong`;
 const TEXT_AREA = { overflowY: 'auto', touchAction: 'pan-y' } as const;
-/** Classes, not inline styles: the text area is capped to what is left of the screen above the pinned button, and the footer clears the phone's bottom edge. */
-const TEXT_AREA_CLASS = 'max-h-[max(8rem,calc(100dvh-22rem))] overscroll-contain';
+/** Classes, not inline styles: the text area is capped to what is left of the screen above the pinned button, and the footer clears the phone's bottom edge.
+ * The 28rem is everything else on the Tutor screen (its header, the speech bar and button, 'Stop for now' below, the paddings): with the text capped
+ * that far the Shell's scroll box has nothing to scroll, so the footer, which is sticky inside a parent that ends above 'Stop for now', never lets go into
+ * its place in the flow at the scroll's end and jump (mw-g2cslw4.82). */
+const TEXT_AREA_CLASS = 'max-h-[max(8rem,calc(100dvh-28rem))] overscroll-contain';
 const FOOTER_CLASS = 'sticky bottom-0 z-10 bg-sf-bg pt-2 pb-[max(0.75rem,env(safe-area-inset-bottom))]';
 const MARK = 'bg-yellow-200 text-black rounded px-1';
 
