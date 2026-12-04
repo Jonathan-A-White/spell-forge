@@ -24,8 +24,8 @@ const browserEnv = existsSync(extraLibDir)
   : undefined;
 
 // The phone project's specs: the first screen, and the Times tables screen (mw-g2cslw4.4) and its demo walk (mw-g2cslw4.19), all against the built app.
-const PHONE_SPECS = ['**/phone-width.spec.ts', '**/times-tables.spec.ts', '**/times-tables-demo.spec.ts'];
-const NOT_PHONE_SPEC = '**/!(phone-width|times-tables|times-tables-demo).spec.ts';
+const PHONE_SPECS = ['**/phone-width.spec.ts', '**/times-tables.spec.ts', '**/times-tables-demo.spec.ts', '**/fill-tray-pinned.spec.ts'];
+const NOT_PHONE_SPEC = '**/!(phone-width|times-tables|times-tables-demo|fill-tray-pinned).spec.ts';
 const DEFAULT_TEST_MATCH = '**/*.@(spec|test).?(c|m)[jt]s?(x)';
 
 export default defineConfig({
