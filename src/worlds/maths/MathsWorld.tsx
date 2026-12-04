@@ -10,11 +10,12 @@ import type { MnemonicNode } from '../../learn/mnemonic-pictures';
 import { useVisibleInterval } from '../../shell/visible-interval';
 import { ConceptPicture } from './ConceptPicture';
 import { MATHS_FORM_IDS, formFor, openForm, type MathsFormId } from './drill-forms';
-import { practiceFor, practiceLabel, type PracticeTable } from './practice-table';
+import { tableLevels } from '../../learn/maths';
+import { openTablesOf, practiceFor, practiceLabel, type LookUp, type PracticeTable } from './practice-table';
 import { VisualizeIt, factFrom } from './playground';
 import { MarkIcon } from './table-marks';
 import { storageFactStore } from './fact-store';
-import { createMathsFlow, storageGraphStore, storageKeep, type MathsAnswer, type MathsFlow, type MathsQuestion, type MathsRound } from './maths-flow';
+import { createMathsFlow, storageGraphStore, storageKeep, type MathsAnswer, type MathsKeep, type MathsFlow, type MathsQuestion, type MathsRound } from './maths-flow';
 import { IDLE_LOOK_MS, MATHS_SCREEN_NAME, screenReport, type ScreenReport } from './maths-report';
 import { SolidEnd, SolidMarks, SolidPromise } from './solid-round-view';
 import { endLineOf, lastStepLine, makeSolidLabel, openedLabel, promiseLine, stepLine, type SolidAim } from './solid-round';
@@ -33,6 +34,10 @@ export interface MathsWorldProps {
   forms?: readonly MathsFormId[];
   /** Opens a table in Drill with a row ringed: "Practice the x4 table", offered after a wrong times fact (practice-table.ts). No button when absent. */
   onPractice?: (place: PracticeTable) => void;
+  /** Where the tables open for him are read, for "Find it in the x4 table" (the child's own keep when absent; needs `profileId`). Made into the flow too when no flow is given. */
+  keep?: MathsKeep;
+  /** Opens Learn on a table with the fact's row lit: "Find it in the x4 table", offered in the playground after a wrong times fact (practice-table.ts). No such button when absent. */
+  onLookUp?: (place: LookUp) => void;
   /**
    * A round aimed at one table: "Make ×4 solid" (docs/times-tables-path.md, The Math round aimed at one table). The heading names the table, the promise is shown and spoken once, the steps to
    * solid sit under the heading and fill, and the round's end is a panel. Without a `flow` the world makes one with this aim; a given flow is the one that carries it (its `round()` gives the numbers).
@@ -51,19 +56,20 @@ const TAP = { minHeight: 'var(--sf-tap-target-size)' } as const;
 
 const BUTTON = 'px-5 sf-control font-bold active:scale-[0.97] transition-transform';
 
-export function MathsWorld({ flow: given, profileId, report, language = 'en', picture, forms = MATHS_FORM_IDS, onPractice, aim, speak, onOpenTable, onBack, action }: MathsWorldProps) {
+export function MathsWorld({ flow: given, profileId, report, language = 'en', picture, forms = MATHS_FORM_IDS, onPractice, keep: givenKeep, onLookUp, aim, speak, onOpenTable, onBack, action }: MathsWorldProps) {
   const aimTable = aim?.table;
+  const keep = useMemo(() => givenKeep ?? storageKeep(profileId ?? 'learner'), [givenKeep, profileId]);
   const flow = useMemo(
     () =>
       given ??
       createMathsFlow({
         store: storageGraphStore(profileId ?? 'learner'),
-        keep: storageKeep(profileId ?? 'learner'),
+        keep,
         facts: storageFactStore(profileId ?? 'learner'),
         fresh: storageFreshStore('maths', profileId ?? 'learner'),
         ...(aimTable === undefined ? {} : { aim: { table: aimTable } }),
       }),
-    [given, profileId, aimTable],
+    [given, profileId, aimTable, keep],
   );
   const [round, setRound] = useState(0);
   const [loaded, setLoaded] = useState(false);
@@ -166,6 +172,19 @@ export function MathsWorld({ flow: given, profileId, report, language = 'en', pi
   const practice = onPractice && missed ? practiceFor(question.item.problem, question.item.table) : null;
   // a wrong or unsure times fact can be looked at as dots, whether or not its table is open (never in the question's own screen, never in homework)
   const look = missed ? factFrom(question.item.problem) : null;
+  // the tables open for him, read when a miss shows (the keep he has just been graded into), so that the playground can find a fact's table
+  const [openTables, setOpenTables] = useState<readonly number[]>([]);
+  const lookable = look !== null && onLookUp !== undefined;
+  useEffect(() => {
+    if (!lookable) return undefined;
+    let alive = true;
+    void keep.load().then((kept) => {
+      if (alive) setOpenTables(openTablesOf(tableLevels(kept)));
+    });
+    return () => {
+      alive = false;
+    };
+  }, [lookable, keep, result]);
 
   return (
     <div className="min-h-screen bg-sf-bg p-4">
@@ -249,7 +268,7 @@ export function MathsWorld({ flow: given, profileId, report, language = 'en', pi
                 {/* a wrong times fact: the picture of it first, then its table in Drill, which shows no product (the fact is read from the problem; the table it was asked of is the first choice) */}
                 {(look || practice) && (
                   <div className="flex flex-wrap gap-2">
-                    {look && <VisualizeIt fact={look} className={`${BUTTON} grow`} />}
+                    {look && <VisualizeIt fact={look} className={`${BUTTON} grow`} onLookUp={onLookUp} openTables={openTables} asked={question.item.table} />}
                     {onPractice && practice && (
                       <button type="button" onClick={() => onPractice(practice)} style={TAP} className={`${BUTTON} grow bg-sf-surface border border-sf-border text-sf-text`}>
                         {practiceLabel(practice.table)}

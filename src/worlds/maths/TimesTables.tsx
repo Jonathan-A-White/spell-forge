@@ -33,6 +33,7 @@ import { makeSolidLabel } from './solid-round';
 import { TableDrill } from './times-table-drill';
 import { TableFill } from './times-table-fill';
 import { Playground, type Fact } from './playground';
+import { openTablesOf, type LookUp } from './practice-table';
 
 export interface TimesTablesProps {
   /** The child whose place in the tables is shown; needed when no `keep` is given. */
@@ -58,9 +59,11 @@ export function TimesTables({ profileId, keep: givenKeep, speak, onMakeSolid, on
   const [paths, setPaths] = useState<NonNullable<MathsKept['tablePath']>>({});
   const [extent, setExtent] = useState<Extent>(DEFAULT_EXTENT);
   // A place held for this screen (a tutor's "go" to one table) opens it on Learn, Drill or Fill; a screen opened by hand shows the list.
-  const [at, setAt] = useState<{ mode: Exclude<TimesTablesMode, 'list'>; table: number; ring?: string } | null>(() => {
+  const [at, setAt] = useState<{ mode: Exclude<TimesTablesMode, 'list'>; table: number; ring?: string; lit?: number[] } | null>(() => {
     const place = peekPlace();
-    return place.mode !== 'list' && place.table !== undefined ? { mode: place.mode, table: place.table, ...(place.ring ? { ring: place.ring } : {}) } : null;
+    return place.mode !== 'list' && place.table !== undefined
+      ? { mode: place.mode, table: place.table, ...(place.ring ? { ring: place.ring } : {}), ...(place.lit ? { lit: place.lit } : {}) }
+      : null;
   });
   // Practice can take a solid table back to learning (a miss is a try), so the list reads the keep again when it comes back.
   const [reads, setReads] = useState(0);
@@ -112,7 +115,16 @@ export function TimesTables({ profileId, keep: givenKeep, speak, onMakeSolid, on
           </button>
           <h1 className="text-sf-heading text-xl font-bold">{at === null ? TIMES_TABLES_SCREEN_NAME : `The ${at.table} times table`}</h1>
           {/* the second door: always on the list, in the heading's row (a strip above the screen would make the Shell's box scroll), and nowhere else */}
-          {at === null && levels !== null && <PlaygroundDoor fact={playgroundFact(levels)} />}
+          {at === null && levels !== null && (
+            <PlaygroundDoor
+              fact={playgroundFact(levels)}
+              openTables={openTablesOf(levels)}
+              onLookUp={(place) => {
+                setMissedDrill(false);
+                setAt({ mode: 'learn', table: place.table, lit: [place.row] });
+              }}
+            />
+          )}
         </div>
 
         {levels === null && <p className="text-sf-muted">One moment...</p>}
@@ -135,7 +147,7 @@ export function TimesTables({ profileId, keep: givenKeep, speak, onMakeSolid, on
             {levels.get(tableNeed(at.table)) === 'solid' ? 'Solid' : needLine(tries[String(at.table)] ?? [])}
           </p>
         )}
-        {levels !== null && at?.mode === 'learn' && <Learn table={at.table} speak={speak} />}
+        {levels !== null && at?.mode === 'learn' && <Learn table={at.table} lit={at.lit} speak={speak} />}
         {levels !== null && at?.mode === 'drill' && <TableDrill table={at.table} keep={keep} ringed={at.ring} onDone={leave} />}
         {levels !== null && at?.mode === 'fill' && <TableFill table={at.table} keep={keep} onDone={leave} onDrilling={setMissedDrill} />}
       </div>
@@ -144,7 +156,7 @@ export function TimesTables({ profileId, keep: givenKeep, speak, onMakeSolid, on
 }
 
 /** "Playground": the button and the playground it opens, drawn into the page's body (as VisualizeIt does). It writes nothing and asks nothing. */
-function PlaygroundDoor({ fact }: { fact: Fact }) {
+function PlaygroundDoor({ fact, openTables, onLookUp }: { fact: Fact; openTables: readonly number[]; onLookUp: (place: LookUp) => void }) {
   const [open, setOpen] = useState(false);
   const button = useRef<HTMLButtonElement>(null);
   const wasOpen = useRef(false);
@@ -158,7 +170,19 @@ function PlaygroundDoor({ fact }: { fact: Fact }) {
       <button ref={button} type="button" onClick={() => setOpen(true)} style={TAP} className={`${BUTTON} ml-auto border border-sf-border bg-sf-surface text-sf-text`}>
         {PLAYGROUND_LABEL}
       </button>
-      {open && createPortal(<Playground fact={fact} onClose={() => setOpen(false)} />, document.body)}
+      {open &&
+        createPortal(
+          <Playground
+            fact={fact}
+            onClose={() => setOpen(false)}
+            openTables={openTables}
+            onLookUp={(place) => {
+              setOpen(false);
+              onLookUp(place);
+            }}
+          />,
+          document.body,
+        )}
     </>
   );
 }
@@ -272,22 +296,32 @@ function TableList({ levels, tries, paths, extent, onExtent, onLearn, onDrill, o
   );
 }
 
-function Learn({ table, speak }: { table: number; speak?: (text: string) => Promise<void> }) {
+/** Learn: the 13 rows of a table with their products. The `lit` rows (a row is the number its table is multiplied by) are marked and the first is brought into view; the rest stay in place, plain. */
+function Learn({ table, lit = [], speak }: { table: number; lit?: readonly number[]; speak?: (text: string) => Promise<void> }) {
   const rows = useMemo(() => timesTable(table).rows, [table]);
   const sayIt = speak ?? ((text: string) => sayWord(text, 'en'));
+  const first = useRef<HTMLLIElement>(null);
+  const firstLit = rows.findIndex((_, a) => lit.includes(a));
+  useEffect(() => {
+    first.current?.scrollIntoView?.({ block: 'center' });
+  }, [table, firstLit]);
   return (
     <div className="flex flex-col gap-3">
       <p className="text-sf-muted text-sm">Tap a row to hear it.</p>
       <ul aria-label={`The ${table} times table`} className="flex flex-col gap-2">
-        {rows.map((row) => {
+        {rows.map((row, a) => {
           const product = row.cells[0].form;
+          const marked = lit.includes(a);
           return (
-            <li key={row.label}>
+            <li key={row.label} ref={a === firstLit ? first : undefined} data-lit={marked ? 'true' : undefined} className="scroll-my-4">
               <button
                 type="button"
                 onClick={() => void sayIt(say(row.label, product))}
+                aria-current={marked ? 'true' : undefined}
                 style={TAP}
-                className="w-full flex items-center justify-between gap-3 px-4 rounded-xl bg-sf-surface border border-sf-border text-sf-text active:scale-[0.99] transition-transform"
+                className={`w-full flex items-center justify-between gap-3 px-4 rounded-xl bg-sf-surface text-sf-text active:scale-[0.99] transition-transform ${
+                  marked ? 'border-2 border-sf-primary' : 'border border-sf-border'
+                }`}
               >
                 <span className="text-lg font-bold">{row.label}</span>
                 <span className="text-lg">= {product}</span>

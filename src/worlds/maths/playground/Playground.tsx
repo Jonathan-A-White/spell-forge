@@ -7,6 +7,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import { sayWord } from '../../../audio/speech.ts';
 import { DURATION, reducedMotion } from '../../../look/motion.ts';
+import { lookupFor, lookupLabel, type LookUp } from '../practice-table.ts';
 import { say } from '../times-tables-list.ts';
 import { ArrayBoard } from './ArrayBoard.tsx';
 import { MAX_SIDE, boardPitch, productOf, sameFact, turn, type Fact } from './array-board.ts';
@@ -21,6 +22,15 @@ export interface PlaygroundProps {
   speak?: (text: string) => Promise<void>;
   /** The words on the primary button at the foot. */
   doneLabel?: string;
+  /**
+   * A way to look the fact up: "Find it in the x4 table", on the table of the fact the picture shows now (practice-table.ts lookupFor). The host takes him there; no such
+   * button when it is absent (Drill and Fill: he is in the table already) or when no table of the picture is open.
+   */
+  onLookUp?: (place: LookUp) => void;
+  /** The tables that are open for him, which the lookup chooses among. */
+  openTables?: readonly number[];
+  /** The table the fact was asked of, first choice for the lookup while that number is still in the picture. */
+  asked?: number;
 }
 
 type Arrival = 'before' | 'arriving' | 'done';
@@ -55,7 +65,7 @@ function arrivalCss(): string {
   return [rise, fade, unseen, hidden, ...rows, product].join('\n');
 }
 
-export function Playground({ fact: given, onClose, speak, doneLabel = 'Done' }: PlaygroundProps) {
+export function Playground({ fact: given, onClose, speak, doneLabel = 'Done', onLookUp, openTables = [], asked: askedTable }: PlaygroundProps) {
   const [fact, setFact] = useState<Fact>(given);
   const [resting, setResting] = useState<Fact>(given);
   const [turned, setTurned] = useState(false);
@@ -121,6 +131,7 @@ export function Playground({ fact: given, onClose, speak, doneLabel = 'Done' }: 
   const stepRows = (by: number) => set({ ...fact, rows: fact.rows + by });
   const stepCols = (by: number) => set({ ...fact, cols: fact.cols + by });
 
+  const lookup = onLookUp ? lookupFor(fact, openTables, askedTable) : null;
   const words = pictureWords(fact, { turned });
   const restingWords = pictureWords(resting, { turned: turned && sameFact(resting, fact) });
 
@@ -187,10 +198,11 @@ export function Playground({ fact: given, onClose, speak, doneLabel = 'Done' }: 
           <Stepper name="In a row" value={fact.cols} more="One more in each row" fewer="One fewer in each row" onMore={() => stepCols(1)} onFewer={() => stepCols(-1)} />
         </div>
 
-        <div className="flex flex-wrap justify-center gap-2">
+        {/* one row, never two: the lookup's words wrap inside their button on a narrow window, so the row stays one button high and the screen fits */}
+        <div className="flex justify-center gap-2">
           <button
             style={TAP}
-            className={QUIET}
+            className={`${QUIET} shrink-0`}
             onClick={() => {
               setFact(turn(fact));
               setResting(turn(fact));
@@ -199,6 +211,11 @@ export function Playground({ fact: given, onClose, speak, doneLabel = 'Done' }: 
           >
             Turn it
           </button>
+          {onLookUp && lookup && (
+            <button style={TAP} className={`${QUIET} min-w-0 leading-tight`} onClick={() => onLookUp(lookup)}>
+              {lookupLabel(lookup.table)}
+            </button>
+          )}
         </div>
 
         <button onClick={close} style={{ minHeight: 'max(52px, var(--sf-tap-target-size))' }} className="mt-auto rounded-xl bg-sf-primary px-4 font-bold text-sf-primary-text">
