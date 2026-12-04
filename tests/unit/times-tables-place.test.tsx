@@ -1,6 +1,6 @@
 // tests/unit/times-tables-place.test.tsx: the held place of the Times tables screen (it is taken once, and only a whole table opens Learn), what a table that
 // is not open waits for, and a screen opened at a held place (a tutor's "go" to one table) shows Learn on it, not the list.
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { createElement } from 'react';
 import type { Levels } from 'learn-kit/table';
@@ -10,6 +10,7 @@ import { howSolid, needLine, opensWhen, timesTablesRule } from '../../src/worlds
 import { memoryKeep } from '../../src/worlds/maths/maths-store';
 import { rightsToSolid } from '../../src/learn/maths';
 import { currentScreen } from '../../src/shell/report-screen';
+import { installDialog } from '../support/dialog';
 import { clearAim, holdAim, makeSolidLabel, openSolidRound, peekAim, promiseLine, tidyAim } from '../../src/worlds/maths/solid-round';
 
 beforeEach(() => {
@@ -363,5 +364,76 @@ describe('"Make ×4 solid" on the list (mw-g2cslw4.43)', () => {
     render(createElement(TimesTables, { keep: keepWith() }));
     await screen.findByTestId('table-2');
     expect(screen.queryByRole('button', { name: /^Make ×/ })).toBeNull();
+  });
+});
+
+// "Playground" on the list (docs/times-tables-playground.md, Story 6, mw-g2cslw4.58): the second door, which asks nothing of the child. It sits in the
+// heading's row of the list alone, and opens on 2 rows of the newest open table (2 × 3 when none is open).
+describe('"Playground" on the list (mw-g2cslw4.58)', () => {
+  let restoreDialog: (() => void) | undefined;
+  beforeEach(() => {
+    restoreDialog = installDialog(); // jsdom has no modal <dialog>
+  });
+  afterEach(() => {
+    cleanup(); // unmount a playground left open while the dialog's methods are still there
+    restoreDialog?.();
+  });
+
+  const click = async (element: HTMLElement): Promise<void> => {
+    await act(async () => void fireEvent.click(element));
+  };
+  const listWith = async (tables: number[]): Promise<void> => {
+    render(createElement(TimesTables, { keep: memoryKeep({ placement: null, tries: {}, tables }) }));
+    await screen.findByRole('list', { name: 'Times tables' });
+  };
+  const PLAYGROUND = { name: 'Playground' };
+
+  it('shows "Playground" in the heading row of the list, after the name', async () => {
+    await listWith([1, 2, 5]);
+    const button = screen.getByRole('button', PLAYGROUND);
+    const heading = screen.getByRole('heading', { name: 'Times tables' });
+    expect(button.parentElement).toBe(heading.parentElement);
+    expect(heading.compareDocumentPosition(button) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('opens on 2 rows of the newest open table: with x1, x2 and x5 open it is 2 × 5 = 10', async () => {
+    await listWith([1, 2, 5]);
+    await click(screen.getByRole('button', PLAYGROUND));
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+    expect(screen.getByTestId('playground-fact')).toHaveTextContent('2 × 5 = 10');
+  });
+
+  it('opens on 2 × 3 = 6 when no table is open', async () => {
+    await listWith([]);
+    await click(screen.getByRole('button', PLAYGROUND));
+    expect(screen.getByTestId('playground-fact')).toHaveTextContent('2 × 3 = 6');
+  });
+
+  it('asks nothing of him and writes nothing to the keep', async () => {
+    const keep = memoryKeep({ placement: null, tries: {}, tables: [1, 2, 5] });
+    const before = JSON.stringify(await keep.load());
+    render(createElement(TimesTables, { keep }));
+    await click(await screen.findByRole('button', PLAYGROUND));
+    await click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Done' }));
+    expect(JSON.stringify(await keep.load())).toBe(before);
+  });
+
+  it('shows the list again on Done, with the playground gone', async () => {
+    await listWith([1, 2, 5]);
+    await click(screen.getByRole('button', PLAYGROUND));
+    await click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Done' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.getByRole('list', { name: 'Times tables' })).toBeInTheDocument();
+    expect(screen.getByRole('button', PLAYGROUND)).toBeInTheDocument();
+  });
+
+  it('is not in the heading of Learn, Drill or Fill on a table', async () => {
+    for (const word of ['Learn', 'Drill', 'Fill']) {
+      cleanup();
+      await listWith([4]);
+      await click(screen.getByRole('button', { name: `${word} the ×4 table` }));
+      expect(screen.getByRole('heading', { name: 'The 4 times table' })).toBeInTheDocument();
+      expect(screen.queryByRole('button', PLAYGROUND)).toBeNull();
+    }
   });
 });

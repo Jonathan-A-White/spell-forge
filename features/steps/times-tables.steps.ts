@@ -698,4 +698,24 @@ describeFeature(feature, ({ Scenario, BeforeEachScenario }) => {
       expect(await screen.findByTestId('solid-promise')).toHaveTextContent(line);
     });
   });
+  Scenario('AC2 (mw-g2cslw4.58): The child opens the playground from the list with no question asked', ({ Given, When, And, Then }) => {
+    Given('a child whose grown-up has opened the tables {string}', opened);
+    When('the Times tables screen opens', screenOpens);
+    And('the button {string} is tapped', buttonTapped);
+    Then('the playground shows {string}', (_ctx, fact: string) => {
+      expect(screen.getByTestId('playground-fact')).toHaveTextContent(fact);
+    });
+    And('no question is asked', () => {
+      expect(screen.queryByText(/= \?$/)).toBeNull();
+      expect(screen.queryByRole('button', { name: 'Check' })).toBeNull();
+      expect(screen.queryByRole('textbox')).toBeNull();
+    });
+    When('Done is tapped in the playground', async () => {
+      await act(async () => void fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Done' })));
+    });
+    Then('the Times tables list is shown again', () => {
+      expect(screen.queryByRole('dialog')).toBeNull();
+      expect(screen.getByRole('list', { name: 'Times tables' })).toBeInTheDocument();
+    });
+  });
 });

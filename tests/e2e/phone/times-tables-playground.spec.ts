@@ -420,3 +420,62 @@ test('the playground opened from a missed row in Drill on ×4 fits the phone, an
   expect(await rows.innerText()).toBe(before);
   expect(pageErrors).toEqual([]);
 });
+
+test('"Playground" sits in the heading row of the Times tables list, opens 2 × 5 with ×1, ×2 and ×5 open, and Done comes back (mw-g2cslw4.58)', async ({ page }) => {
+  const pageErrors: string[] = [];
+  page.on('pageerror', (error) => pageErrors.push(error.message));
+  await noTapGuard(page);
+  await page.goto('/spell-forge/');
+  await expect(page.getByRole('heading', { name: 'Welcome to Kestrel!' })).toBeVisible();
+  await page.getByPlaceholder('Enter your name').fill('Rowan');
+  await page.getByRole('button', { name: 'Next' }).click();
+  await page.getByRole('button', { name: 'Start Forging!' }).click();
+  await leaveTheDoor(page);
+  await expect(page.getByRole('heading', { name: 'Hey, Rowan!' })).toBeVisible();
+
+  // the grown-up has opened ×1, ×2 and ×5: no miss and no question lies between the child and the playground
+  await page.evaluate(async () => {
+    const profileId = await new Promise<string>((resolve, reject) => {
+      const open = indexedDB.open('SpellForgeDB');
+      open.onerror = () => reject(open.error);
+      open.onsuccess = () => {
+        const all = open.result.transaction('profiles').objectStore('profiles').getAll();
+        all.onerror = () => reject(all.error);
+        all.onsuccess = () => resolve((all.result[0] as { id: string }).id);
+      };
+    });
+    localStorage.setItem(`sf-maths-keep:${profileId}`, JSON.stringify({ placement: null, tries: {}, tables: [1, 2, 5] }));
+  });
+  await page.getByRole('button', { name: /^Math/ }).click();
+  await expect(page.getByRole('heading', { name: 'Math' })).toBeVisible();
+  await page.getByRole('button', { name: 'Times tables' }).click();
+  const heading = page.getByRole('heading', { name: 'Times tables' });
+  await expect(heading).toBeVisible();
+  const door = page.getByRole('button', { name: 'Playground' });
+  await expect(door).toBeVisible();
+
+  // the button's middle is inside the heading's row, and the page is the window's height (a strip above the screen would make the Shell's box scroll)
+  const heights = await page.evaluate(() => ({ window: window.innerHeight, page: document.documentElement.scrollHeight, body: document.body.scrollHeight }));
+  expect(heights).toEqual({ window: 844, page: 844, body: 844 });
+  const row = (await heading.locator('xpath=..').boundingBox())!;
+  const button = (await door.boundingBox())!;
+  const middle = button.y + button.height / 2;
+  expect(middle).toBeGreaterThanOrEqual(row.y);
+  expect(middle).toBeLessThanOrEqual(row.y + row.height);
+  expect(button.x).toBeGreaterThanOrEqual(0);
+  expect(button.x + button.width).toBeLessThanOrEqual(390);
+  await shot(page, 'times-tables-playground-door');
+
+  // it opens 2 rows of the newest open table, inside the window; Done shows the list again
+  await door.click();
+  const dialog = page.getByRole('dialog', { name: /Playground: 2 × 5/ });
+  await expect(dialog).toBeVisible();
+  await expect(dialog).toHaveAttribute('data-arrival', 'done');
+  await expect(factShown(page)).toHaveText('2 × 5 = 10');
+  await fitsTheWindow(page, dialog, { width: 390, height: 844 });
+  await dialog.getByRole('button', { name: 'Done' }).click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(page.getByRole('list', { name: 'Times tables' })).toBeVisible();
+  await expect(door).toBeFocused();
+  expect(pageErrors).toEqual([]);
+});
