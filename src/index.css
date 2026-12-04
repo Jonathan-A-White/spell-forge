@@ -367,6 +367,35 @@ html, body, #root {
   --color-sf-disabled: var(--sf-color-disabled);
 }
 
+/* A card that shows a colour scheme of its own (Settings' Light, Dark and Enhanced cards, mw-79en7t.91) sets data-theme on itself.
+   The @theme aliases above resolve on :root, so a bare data-theme would re-colour --sf-color-* and leave every bg-sf-* class on
+   the current scheme: re-declare each alias on the element, where it reads the element's own --sf-color-*. */
+[data-theme] {
+  --color-sf-bg: var(--sf-color-bg);
+  --color-sf-surface: var(--sf-color-surface);
+  --color-sf-surface-hover: var(--sf-color-surface-hover);
+  --color-sf-surface-active: var(--sf-color-surface-active);
+  --color-sf-primary: var(--sf-color-primary);
+  --color-sf-primary-hover: var(--sf-color-primary-hover);
+  --color-sf-primary-text: var(--sf-color-primary-text);
+  --color-sf-theme-secondary: var(--sf-color-secondary);
+  --color-sf-theme-secondary-hover: var(--sf-color-secondary-hover);
+  --color-sf-theme-accent: var(--sf-color-accent);
+  --color-sf-theme-accent-hover: var(--sf-color-accent-hover);
+  --color-sf-text: var(--sf-color-text);
+  --color-sf-heading: var(--sf-color-text-heading);
+  --color-sf-secondary: var(--sf-color-text-secondary);
+  --color-sf-muted: var(--sf-color-text-muted);
+  --color-sf-faint: var(--sf-color-text-faint);
+  --color-sf-border: var(--sf-color-border);
+  --color-sf-border-strong: var(--sf-color-border-strong);
+  --color-sf-track: var(--sf-color-track);
+  --color-sf-track-fill: var(--sf-color-track-fill);
+  --color-sf-input-bg: var(--sf-color-input-bg);
+  --color-sf-input-border: var(--sf-color-input-border);
+  --color-sf-disabled: var(--sf-color-disabled);
+}
+
 /* ─── PIN pad: a wrong PIN shakes the boxes ───────────────────── */
 
 @keyframes sf-shake {
