@@ -11,6 +11,7 @@ import type { FrontDoorFlow, FrontDoorReply } from '../../src/features/front-doo
 import { FRONT_DOOR_COMPOSER_SETTINGS, SPELLFORGE_COMPOSER_SETTINGS } from '../../src/features/composer/composer-settings';
 import { NO_LICENCE_LINE, setLicenceStatus } from '../../src/shell/licence-gate';
 import type { ViewId } from '../../src/shell/worlds';
+import { actUntil } from '../support/act-until';
 
 const SAID = clips.english.transcript;
 const GREETING = 'Hello there. Hold the big button and tell me what you want to do.';
@@ -60,8 +61,8 @@ describe('the front door settings', () => {
 describe('the front door (AC1)', () => {
   it('speaks the greeting on open and draws it', async () => {
     render(<FrontDoor flow={fakeFlow()} open={() => undefined} greeting={GREETING} />);
-    await vi.waitFor(() => expect(speech.spoken()[0]).toBe('Hello there.'));
-    await vi.waitFor(() => expect(speech.spoken().join(' ')).toBe(GREETING));
+    await actUntil(() => expect(speech.spoken()[0]).toBe('Hello there.'));
+    await actUntil(() => expect(speech.spoken().join(' ')).toBe(GREETING));
     expect(screen.getByText(GREETING)).toBeInTheDocument();
   });
 
@@ -79,19 +80,17 @@ describe('the front door (AC1)', () => {
     const flow = fakeFlow([answer('Good **thinking**!\n\n- say it\n- spell it')]);
     render(<FrontDoor flow={flow} open={() => undefined} greeting={GREETING} />);
     const bar = await screen.findByRole('button', { name: 'Hold to talk' });
-    fireEvent.pointerDown(bar, { pointerId: 1 });
-    await screen.findByTestId('live-transcript');
-    await vi.waitFor(() => expect(screen.getByTestId('live-transcript').textContent).toBe(SAID), { timeout: 8000 });
+    await actUntil(() => expect(screen.getByTestId('live-transcript').textContent).toBe(SAID), () => fireEvent.pointerDown(bar, { pointerId: 1 }));
     await act(async () => {
       fireEvent.pointerUp(bar, { pointerId: 1 });
     });
 
-    await vi.waitFor(() => expect(flow.ask).toHaveBeenCalledTimes(1));
+    await actUntil(() => expect(flow.ask).toHaveBeenCalledTimes(1));
     expect(vi.mocked(flow.ask).mock.calls[0].slice(0, 2)).toEqual(['talk-1', SAID]);
     expect(await screen.findByText('thinking')).toBeInTheDocument();
     expect(document.body.textContent).not.toContain('*');
     expect(document.querySelectorAll('li')).toHaveLength(2);
-    await vi.waitFor(() => expect(speech.spoken().join(' ')).toContain('Good thinking!'));
+    await actUntil(() => expect(speech.spoken().join(' ')).toContain('Good thinking!'));
     expect(speech.spoken().join(' ')).not.toContain('*');
     expect(screen.queryByRole('textbox')).toBeNull();
   });

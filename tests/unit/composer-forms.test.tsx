@@ -10,6 +10,7 @@ import { ParentScreen } from '../../src/worlds/grown-ups/parent-screen';
 import { SPELLFORGE_COMPOSER_SETTINGS } from '../../src/features/composer/composer-settings';
 import type { SendGristParams } from '../../src/grist';
 import { paulProfile } from '../fixtures/profiles';
+import { actUntil } from '../support/act-until';
 
 const key = PrivateKey.fromRandom();
 const SAID = clips.english.transcript;
@@ -22,9 +23,7 @@ afterEach(() => mic.uninstall());
 
 /** Holds the bar, lets the clip play to its end, lets go; the words land in the box. */
 async function holdAndRelease(bar: HTMLElement) {
-  fireEvent.pointerDown(bar, { pointerId: 1 });
-  await screen.findByTestId('live-transcript');
-  await vi.waitFor(() => expect(screen.getByTestId('live-transcript').textContent).toBe(SAID), { timeout: 8000 });
+  await actUntil(() => expect(screen.getByTestId('live-transcript').textContent).toBe(SAID), () => fireEvent.pointerDown(bar, { pointerId: 1 }));
   await act(async () => {
     fireEvent.pointerUp(bar, { pointerId: 1 });
   });
@@ -65,7 +64,7 @@ describe('Ask the tutor takes the Composer', () => {
     expect(client.sendGrist).not.toHaveBeenCalled();
 
     fireEvent.click(s.getByRole('button', { name: 'Send' }));
-    await vi.waitFor(() => expect(client.sendGrist).toHaveBeenCalledTimes(1));
+    await actUntil(() => expect(client.sendGrist).toHaveBeenCalledTimes(1));
     expect((client.sent[0].input as { question: string }).question).toBe(SAID);
   });
 });
