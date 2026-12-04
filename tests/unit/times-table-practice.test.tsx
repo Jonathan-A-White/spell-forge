@@ -68,7 +68,7 @@ describe('Drill counts a miss once a run, and never a right', () => {
     // every row of the run is graded, so that the score and the again button come
     for (let a = 0; a <= 12; a += 1) await answer(`4 × ${a}`, String(a * 4 + (a < 2 ? 1 : 0)));
     expect((await keep.load()).tableTries).toEqual({ '4': [false] });
-    await click(screen.getByRole('button', { name: 'Drill the missed again' }));
+    await click(screen.getByRole('button', { name: 'Drill the ones I missed (2)' }));
     await answer('4 × 0', '7');
     await answer('4 × 1', '9');
     expect((await keep.load()).tableTries).toEqual({ '4': [false, false] });
@@ -157,7 +157,7 @@ describe('Drill makes right and wrong plain (mw-g2cslw4.21)', () => {
     expect(note).toHaveTextContent('4 × 2');
     expect(note).toHaveTextContent(/missed/i);
     expect(note).toHaveTextContent(/closed|cannot|can't|can’t|not open/i);
-    expect(note).toHaveTextContent(/Drill the missed again/);
+    expect(note).toHaveTextContent(/Drill the ones I missed/);
     expect(screen.getByTestId('row-4 × 2')).toHaveAttribute('data-state', 'missed');
   });
 
@@ -214,10 +214,10 @@ describe('Fill counts a slip once a run, and never a right', () => {
     const keep = memoryKeep(kept());
     render(createElement(TableFill, { table: 4, keep, random: inOrder }));
     await place('28', '4 × 6');
-    await place('8', '4 × 6');
-    await place('40', '4 × 6');
+    await place('8', '4 × 5');
+    await place('40', '4 × 4');
     expect((await keep.load()).tableTries).toEqual({ '4': [false] });
-    expect(screen.getByTestId('row-4 × 6')).toHaveAttribute('data-state', 'empty');
+    expect(screen.getByTestId('row-4 × 6')).toHaveAttribute('data-state', 'missed');
   });
 
   it('writes nothing when every tile goes in its row, and says it is done', async () => {
@@ -280,9 +280,11 @@ describe('Fill takes a tile dragged by touch onto a row (mw-g2cslw4.23)', () => 
     const row = screen.getByTestId('row-4 × 6');
     await drag('28', row);
     await drag('8', row);
-    expect(row).toHaveAttribute('data-state', 'empty');
+    // the row is missed for the round, so the second drop on it is refused
+    expect(row).toHaveAttribute('data-state', 'missed');
     expect(screen.getByTestId('fill-note')).toBeInTheDocument();
-    expect(within(screen.getByRole('list', { name: 'Tiles' })).getAllByRole('button')).toHaveLength(13);
+    expect(within(screen.getByRole('list', { name: 'Tiles' })).getAllByRole('button', { name: '28' })).toHaveLength(1);
+    expect(within(screen.getByRole('list', { name: 'Tiles' })).getAllByRole('button', { name: '8' })).toHaveLength(1);
     expect((await keep.load()).tableTries).toEqual({ '4': [false] });
   });
 
@@ -352,34 +354,34 @@ describe('Fill and Drill mark right and wrong by colour AND a symbol, one look f
     const row = screen.getByTestId('row-4 × 6');
     expect(row).toHaveAttribute('data-mark', 'wrong');
     expect(icon(row, 'wrong')).toHaveTextContent('✗');
-    expect(row).toHaveAttribute('data-state', 'empty');
+    expect(row).toHaveAttribute('data-state', 'missed');
     const back = tile('28');
     expect(back).toHaveAttribute('data-mark', 'wrong');
     expect(icon(back, 'wrong')).toHaveTextContent('✗');
     // the tile is still named by its product alone, and only that tile is marked
-    expect(tile('24')).not.toHaveAttribute('data-mark');
+    expect(tile('20')).not.toHaveAttribute('data-mark');
     expect(screen.getByTestId('row-4 × 5')).not.toHaveAttribute('data-mark');
     // the status line keeps its words
     expect(screen.getByTestId('fill-note')).toHaveTextContent('Not that one.');
   });
 
-  it('Fill: the wrong marks are gone once the next tile is placed rightly, and the right one stays', async () => {
+  it('Fill: the tile\'s wrong mark is gone once the next tile is placed rightly, the missed row stays marked and the right one is marked right', async () => {
     render(createElement(TableFill, { table: 4, keep: memoryKeep(kept()), random: inOrder }));
     await place('28', '4 × 6');
-    await place('24', '4 × 6');
-    expect(screen.getByTestId('row-4 × 6')).toHaveAttribute('data-mark', 'right');
-    expect(tile('28')).not.toHaveAttribute('data-mark');
+    expect(tile('28')).toHaveAttribute('data-mark', 'wrong');
     await place('0', '4 × 0');
-    expect(screen.getByTestId('row-4 × 6')).toHaveAttribute('data-mark', 'right');
+    expect(tile('28')).not.toHaveAttribute('data-mark');
+    expect(screen.getByTestId('row-4 × 6')).toHaveAttribute('data-mark', 'wrong');
     expect(screen.getByTestId('row-4 × 0')).toHaveAttribute('data-mark', 'right');
   });
 
-  it('Fill: a row that Show me fills is not marked right, as the child did not place it', async () => {
+  it('Fill: a row that Show me fills is not marked right, as the child did not place it: it is missed, with its product shown', async () => {
     render(createElement(TableFill, { table: 4, keep: memoryKeep(kept()), random: inOrder }));
     await place('24', '4 × 6');
     await click(screen.getByRole('button', { name: 'Show me' }));
     expect(screen.getByTestId('row-4 × 6')).toHaveAttribute('data-mark', 'right');
-    expect(screen.getByTestId('row-4 × 5')).not.toHaveAttribute('data-mark');
+    expect(screen.getByTestId('row-4 × 5')).toHaveAttribute('data-mark', 'wrong');
+    expect(screen.getByTestId('row-4 × 5')).toHaveTextContent('= 20');
   });
 
   it('Drill: a right row and a missed row carry the same marks as Fill (the shared MARK_ROW look and the same icons)', async () => {
@@ -434,4 +436,106 @@ describe('Fill and Drill mark right and wrong by colour AND a symbol, one look f
     await place('28', '4 × 6');
     expect(icon(screen.getByTestId('fill-note'), 'wrong')).toHaveTextContent('✗');
   });
+});
+
+describe('A wrong answer marks its row missed for the round, and the missed rows are drilled until none is missed (mw-g2cslw4.25)', () => {
+  const inOrder = () => 0.999;
+  const tile = (form: string): HTMLElement => within(screen.getByRole('list', { name: 'Tiles' })).getAllByRole('button', { name: form })[0];
+  const place = async (form: string, label: string): Promise<void> => {
+    await click(tile(form));
+    await click(within(screen.getByTestId(`row-${label}`)).getByRole('button'));
+  };
+  /** Fills every row of x4 but the ones named, each with its own tile; wrong tiles are put on the rows named first, each on a row of its own. */
+  const fillRest = async (except: string[]): Promise<void> => {
+    for (let a = 0; a <= 12; a += 1) if (!except.includes(`4 × ${a}`)) await place(String(a * 4), `4 × ${a}`);
+  };
+
+  it('Fill: a wrong placement marks the row missed, shows its product, and refuses a second tile on it', async () => {
+    const keep = memoryKeep(kept());
+    render(createElement(TableFill, { table: 4, keep, random: inOrder }));
+    await place('28', '4 × 6');
+    const row = screen.getByTestId('row-4 × 6');
+    expect(row).toHaveAttribute('data-state', 'missed');
+    expect(row).toHaveAttribute('data-mark', 'wrong');
+    expect(row).toHaveTextContent('Missed');
+    expect(row).toHaveTextContent('= 24');
+    expect(screen.getByTestId('fill-note')).toHaveTextContent('4 × 6 is missed');
+    // a second tile on the row is refused, and the tile stays on the tray
+    await place('8', '4 × 6');
+    expect(row).toHaveAttribute('data-state', 'missed');
+    expect(row).toHaveAttribute('data-mark', 'wrong');
+    expect(within(screen.getByRole('list', { name: 'Tiles' })).getAllByRole('button', { name: '8' })).toHaveLength(1);
+    expect(within(screen.getByRole('list', { name: 'Tiles' })).getAllByRole('button', { name: '28' })).toHaveLength(1);
+    expect((await keep.load()).tableTries).toEqual({ '4': [false] });
+  });
+
+  it('Fill: a tap on a missed row says in words that it is closed', async () => {
+    render(createElement(TableFill, { table: 4, keep: memoryKeep(kept()), random: inOrder }));
+    await place('28', '4 × 6');
+    await place('0', '4 × 0');
+    await click(within(screen.getByTestId('row-4 × 6')).getByRole('button'));
+    expect(screen.getByTestId('fill-note')).toHaveTextContent('4 × 6 is missed');
+    expect(screen.getByTestId('row-4 × 6')).toHaveAttribute('data-state', 'missed');
+  });
+
+  it('Fill: the round ends when every row is right or missed, with the count and "Drill the ones I missed (N)"', async () => {
+    render(createElement(TableFill, { table: 4, keep: memoryKeep(kept()), random: inOrder }));
+    await place('28', '4 × 6');
+    await place('8', '4 × 5');
+    await place('40', '4 × 4');
+    expect(screen.queryByTestId('fill-done')).toBeNull();
+    await fillRest(['4 × 4', '4 × 5', '4 × 6']);
+    expect(screen.getByTestId('fill-done')).toHaveTextContent('10 right, 3 missed');
+    expect(screen.queryByText('All done!')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Drill the ones I missed (3)' })).toBeInTheDocument();
+    expect(screen.queryByTestId('fill-tray')).toBeNull();
+  });
+
+  it('Fill: a round with nothing missed says "All done!" at once, and offers no drill', async () => {
+    render(createElement(TableFill, { table: 4, keep: memoryKeep(kept()), random: inOrder }));
+    await fillRest([]);
+    expect(screen.getByText('All done!')).toBeInTheDocument();
+    expect(screen.getByTestId('fill-done')).toHaveTextContent('13 right, 0 missed');
+    expect(screen.queryByRole('button', { name: /Drill the ones I missed/ })).toBeNull();
+  });
+
+  it('Fill, then Drill of the missed rows only, again and again until every row is right, then "All done!"', async () => {
+    const keep = memoryKeep(kept());
+    render(createElement(TableFill, { table: 4, keep, random: inOrder }));
+    await place('28', '4 × 6');
+    await place('8', '4 × 5');
+    await place('40', '4 × 4');
+    await fillRest(['4 × 4', '4 × 5', '4 × 6']);
+    await click(screen.getByRole('button', { name: 'Drill the ones I missed (3)' }));
+    // a Drill of exactly the three missed rows: they are blank and asked, every other row shows its product
+    const list = screen.getByRole('list', { name: 'Drill the 4 times table' });
+    const asked = within(list).getAllByRole('listitem').filter((item) => item.getAttribute('data-state') === 'blank');
+    expect(asked.map((item) => item.getAttribute('data-testid'))).toEqual(['row-4 × 4', 'row-4 × 5', 'row-4 × 6']);
+    // one right, one wrong, one right
+    await answer('4 × 4', '16');
+    await answer('4 × 5', '1');
+    await answer('4 × 6', '24');
+    expect(screen.getByTestId('score')).toHaveTextContent('2 right, 1 missed');
+    // the next round is exactly the one still missed
+    await click(screen.getByRole('button', { name: 'Drill the ones I missed (1)' }));
+    const next = within(screen.getByRole('list', { name: 'Drill the 4 times table' }))
+      .getAllByRole('listitem')
+      .filter((item) => item.getAttribute('data-state') === 'blank');
+    expect(next.map((item) => item.getAttribute('data-testid'))).toEqual(['row-4 × 5']);
+    expect(screen.queryByText('All done!')).toBeNull();
+    await answer('4 × 5', '20');
+    expect(screen.getByText('All done!')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Drill the ones I missed/ })).toBeNull();
+  }, 60000);
+
+  it('Drill: a round with a miss counts the right and the missed, and the button names the missed count; a round with none missed says "All done!"', async () => {
+    render(createElement(TableDrill, { table: 4, keep: memoryKeep(kept()) }));
+    for (let a = 0; a <= 12; a += 1) await answer(`4 × ${a}`, String(a * 4 + (a === 3 ? 1 : 0)));
+    expect(screen.getByTestId('score')).toHaveTextContent('12 right, 1 missed');
+    expect(screen.queryByText('All done!')).toBeNull();
+    await click(screen.getByRole('button', { name: 'Drill the ones I missed (1)' }));
+    await answer('4 × 3', '12');
+    expect(screen.getByTestId('score')).toHaveTextContent('1 right, 0 missed');
+    expect(screen.getByText('All done!')).toBeInTheDocument();
+  }, 60000);
 });
