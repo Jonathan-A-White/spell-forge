@@ -137,7 +137,7 @@ export function Playground({ fact: given, onClose, speak, doneLabel = 'Done' }: 
         close();
       }}
       onClose={close}
-      onPointerDownCapture={() => setArrival((now) => (now === 'done' ? now : 'done'))}
+      onPointerDownCapture={() => setArrival('done')}
     >
       {arrival !== 'done' && <style>{arrivalCss()}</style>}
       <div
