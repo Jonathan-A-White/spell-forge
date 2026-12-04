@@ -59,4 +59,9 @@ describe('the guides describe how a phone spec joins now (mw-g2cslw4.86)', () =>
     const moved = phoneSpecs().filter((name) => text.includes(`tests/e2e/${name}`));
     expect(moved).toEqual([]);
   });
+
+  it('no guide names phone-width.spec.ts at its old path in tests/e2e itself (mw-g2cslw4.88)', () => {
+    const found = guides().filter((file) => readFileSync(join(root, file), 'utf-8').includes('tests/e2e/phone-width'));
+    expect(found).toEqual([]);
+  });
 });
