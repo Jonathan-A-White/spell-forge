@@ -11,6 +11,9 @@ import { memoryKeep } from '../../src/worlds/maths/maths-store';
 import { rightsToSolid } from '../../src/learn/maths';
 import { currentScreen } from '../../src/shell/report-screen';
 import { installDialog } from '../support/dialog';
+import { MathsWorld } from '../../src/worlds/maths/MathsWorld';
+import { openLookup } from '../../src/worlds/maths/practice-table';
+import type { MathsFlow, MathsQuestion } from '../../src/worlds/maths/maths-flow';
 import { clearAim, holdAim, makeSolidLabel, openSolidRound, peekAim, promiseLine, tidyAim } from '../../src/worlds/maths/solid-round';
 
 beforeEach(() => {
@@ -435,5 +438,127 @@ describe('"Playground" on the list (mw-g2cslw4.58)', () => {
       expect(screen.getByRole('heading', { name: 'The 4 times table' })).toBeInTheDocument();
       expect(screen.queryByRole('button', PLAYGROUND)).toBeNull();
     }
+  });
+});
+
+// "Find it in the x4 table" (mw-g2cslw4.57): Learn lights the rows the held place names and brings the first into view, and Math's button holds that place.
+describe('Learn with lit rows', () => {
+  const learnOn = async (lit: number[] | undefined, table = 4) => {
+    holdPlace({ mode: 'learn', table, ...(lit ? { lit } : {}) });
+    render(createElement(TimesTables, { keep: memoryKeep({ placement: null, tries: {}, tables: [1, 2, 3, 4] }) }));
+    return within(await screen.findByRole('list', { name: `The ${table} times table` }));
+  };
+  const litRows = (list: ReturnType<typeof within>) => list.getAllByRole('listitem').filter((li: HTMLElement) => li.getAttribute('data-lit') === 'true');
+
+  it('a held place of Learn on ×4 with row 2 lit opens Learn with that one row marked lit and all 13 drawn', async () => {
+    const list = await learnOn([2]);
+    expect(list.getAllByRole('listitem')).toHaveLength(13);
+    const lit = litRows(list);
+    expect(lit).toHaveLength(1);
+    expect(lit[0]).toHaveTextContent('4 × 2');
+    expect(within(lit[0]).getByRole('button')).toHaveAttribute('aria-current', 'true');
+  });
+
+  it('a lit row that is not of the table is dropped', async () => {
+    const list = await learnOn([2, 13]);
+    expect(list.getAllByRole('listitem')).toHaveLength(13);
+    expect(litRows(list)).toHaveLength(1);
+    cleanup();
+    const none = await learnOn([14]);
+    expect(litRows(none)).toHaveLength(0);
+  });
+
+  it('with no lit rows none is marked', async () => {
+    const list = await learnOn(undefined);
+    expect(litRows(list)).toHaveLength(0);
+  });
+
+  it('brings the first lit row into view', async () => {
+    const scrolled = vi.fn();
+    const original = Element.prototype.scrollIntoView;
+    Element.prototype.scrollIntoView = function (this: Element) {
+      scrolled(this);
+    };
+    try {
+      await learnOn([6, 2]);
+      expect(scrolled).toHaveBeenCalledTimes(1);
+      expect(scrolled.mock.calls[0][0]).toHaveTextContent('4 × 2');
+    } finally {
+      Element.prototype.scrollIntoView = original;
+    }
+  });
+
+  it('is taken once: the screen read it and let it go, and it writes nothing to the keep', async () => {
+    const keep = memoryKeep({ placement: null, tries: {}, tables: [4] });
+    const before = JSON.stringify(await keep.load());
+    holdPlace({ mode: 'learn', table: 4, lit: [2] });
+    render(createElement(TimesTables, { keep }));
+    await screen.findByRole('list', { name: 'The 4 times table' });
+    expect(peekPlace()).toBe(LIST_PLACE);
+    expect(JSON.stringify(await keep.load())).toBe(before);
+  });
+});
+
+describe('"Find it in the x4 table" from Math (mw-g2cslw4.57)', () => {
+  let restoreDialog: (() => void) | undefined;
+  beforeEach(() => {
+    restoreDialog = installDialog();
+  });
+  afterEach(() => {
+    cleanup();
+    restoreDialog?.();
+  });
+
+  const asking: MathsFlow = (() => {
+    const question: MathsQuestion = {
+      key: 'fake:2 × 4',
+      stage: 'frontier',
+      nodeId: 'times-tables',
+      nodeName: 'Times tables',
+      form: 'type',
+      item: { problem: '2 × 4 = ?', answer: '8', hint: 'Skip count by either number.', table: 4 },
+    };
+    return {
+      question: async () => question,
+      answer: async (given) => ({ right: given.trim() === '8', counted: given.trim() === '8', nodeId: 'times-tables', stage: 'frontier', solid: false, placementOver: false }),
+    };
+  })();
+
+  const wrongTwoByFour = async (tables: number[], open: (view: string) => void) => {
+    const keep = memoryKeep({ placement: null, tries: {}, tables });
+    await act(async () => void render(createElement(MathsWorld, { flow: asking, keep, forms: ['type'], onLookUp: (place) => openLookup(place, open) })));
+    await screen.findByText('2 × 4 = ?');
+    fireEvent.change(screen.getByLabelText('Your answer'), { target: { value: '9' } });
+    await act(async () => void fireEvent.click(screen.getByRole('button', { name: 'Check' })));
+    await act(async () => void fireEvent.click(await screen.findByRole('button', { name: 'Visualize it' })));
+  };
+
+  it('a tap holds Learn on ×4 with row 2 lit and opens the Times tables view', async () => {
+    const open = vi.fn();
+    await wrongTwoByFour([4], open);
+    await act(async () => void fireEvent.click(screen.getByRole('button', { name: 'Find it in the x4 table' })));
+    expect(peekPlace()).toEqual({ mode: 'learn', table: 4, lit: [2] });
+    expect(open).toHaveBeenCalledExactlyOnceWith('times-tables');
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('has no button when neither ×2 nor ×4 is open, and x2 when only ×2 is', async () => {
+    await wrongTwoByFour([3], vi.fn());
+    expect(screen.queryByRole('button', { name: /^Find it in/ })).toBeNull();
+    cleanup();
+    await wrongTwoByFour([2], vi.fn());
+    expect(screen.getByRole('button', { name: 'Find it in the x2 table' })).toBeInTheDocument();
+  });
+
+  it('on the list, the Playground door finds the fact in Learn with its row lit', async () => {
+    render(createElement(TimesTables, { keep: memoryKeep({ placement: null, tries: {}, tables: [1, 2, 5] }) }));
+    const door = await screen.findByRole('button', { name: 'Playground' });
+    await act(async () => void fireEvent.click(door));
+    await act(async () => void fireEvent.click(screen.getByRole('button', { name: 'Find it in the x5 table' })));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    const list = within(screen.getByRole('list', { name: 'The 5 times table' }));
+    const lit = list.getAllByRole('listitem').filter((li) => li.getAttribute('data-lit') === 'true');
+    expect(lit).toHaveLength(1);
+    expect(lit[0]).toHaveTextContent('5 × 2');
   });
 });

@@ -4,7 +4,7 @@
 import { useEffect, useState } from 'react';
 import { MathsWorld as Maths, type MathsWorldProps } from '../../worlds/maths';
 import { TimesTables } from '../../worlds/maths/TimesTables';
-import { openPractice } from '../../worlds/maths/practice-table';
+import { openLookup, openPractice } from '../../worlds/maths/practice-table';
 import { clearAim, openSolidRound, peekAim } from '../../worlds/maths/solid-round';
 import { holdPlace } from '../../worlds/maths/times-tables-place';
 import { useApp } from '../app-state';
@@ -36,6 +36,7 @@ function MathsHome({ profileId, flow, forms, onBack, setView }: Pick<MathsWorldP
       forms={forms}
       aim={aim}
       onPractice={(place) => openPractice(place, setView)}
+      onLookUp={(place) => openLookup(place, setView)}
       onOpenTable={(table) => {
         holdPlace({ mode: 'learn', table });
         setView('times-tables');
