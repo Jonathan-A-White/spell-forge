@@ -478,7 +478,9 @@ test('"Playground" sits in the heading row of the Times tables list, opens 2 × 
   });
   await page.getByRole('button', { name: /^Math/ }).click();
   await expect(page.getByRole('heading', { name: 'Math' })).toBeVisible();
+  // with a table open Math's heading carries the focus selector: Times tables asks sets, and "See the tables" on the start card is the way to the list
   await page.getByRole('button', { name: 'Times tables' }).click();
+  await page.getByRole('button', { name: 'See the tables' }).click();
   const heading = page.getByRole('heading', { name: 'Times tables' });
   await expect(heading).toBeVisible();
   const door = page.getByRole('button', { name: 'Playground' });
