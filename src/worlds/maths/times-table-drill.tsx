@@ -9,6 +9,7 @@ import { checkAnswer, timesTable } from '../../learn/maths';
 import { DoForm } from './ask-forms';
 import { recordTableMiss } from './maths-flow';
 import type { MathsKeep } from './maths-store';
+import { MARK_MOTION, MARK_ROW, MarkIcon, markAttr, type Mark } from './table-marks';
 import { drillItem } from './times-tables-list';
 
 export interface TableDrillProps {
@@ -27,7 +28,7 @@ const TAP = { minHeight: 'var(--sf-tap-target-size)' } as const;
 const BUTTON = 'px-5 sf-control font-bold active:scale-[0.97] transition-transform disabled:opacity-50';
 
 /** What the status line says: the answer just given, or why a tapped row does not open. */
-type Note = { text: string };
+type Note = { text: string; mark?: Mark };
 
 export function TableDrill({ table, keep, language = 'en', ringed, onDone }: TableDrillProps) {
   const grid = useMemo(() => timesTable(table), [table]);
@@ -35,6 +36,8 @@ export function TableDrill({ table, keep, language = 'en', ringed, onDone }: Tab
   const [drill, setDrill] = useState<Drill>(() => startRun(places));
   const [value, setValue] = useState('');
   const [note, setNote] = useState<Note | null>(null);
+  /** The row just graded and how many have been: it flashes (right) or shakes (missed) once, and the key makes a repeat play again. */
+  const [fresh, setFresh] = useState<{ place: string; n: number } | null>(null);
 
   // Opening a row brings its form to the top of the screen, so the question, the answer and Check are all in view.
   const formRef = useRef<HTMLFormElement>(null);
@@ -75,7 +78,9 @@ export function TableDrill({ table, keep, language = 'en', ringed, onDone }: Tab
     }
     setDrill(next);
     setValue('');
+    setFresh({ place, n: (fresh?.n ?? 0) + 1 });
     setNote({
+      mark: right ? 'right' : 'wrong',
       text: right
         ? `Right! ${grid.rows[other].label} = ${item.answer}. Well done.`
         : `Not quite: ${grid.rows[other].label} is missed. A nudge: ${item.hint} It comes back when you drill the missed again.`,
@@ -131,7 +136,7 @@ export function TableDrill({ table, keep, language = 'en', ringed, onDone }: Tab
 
       {note && (
         <p role="status" data-testid="drill-note" className="text-sf-text text-lg">
-          {note.text}
+          {note.mark && <MarkIcon mark={note.mark} />} {note.text}
         </p>
       )}
 
@@ -162,9 +167,11 @@ export function TableDrill({ table, keep, language = 'en', ringed, onDone }: Tab
           const place = places[a];
           const state = stateOf(place);
           const closed = state === 'right' || state === 'missed';
+          const mark: Mark | undefined = state === 'right' ? 'right' : state === 'missed' ? 'wrong' : undefined;
           return (
-            <li key={place} data-testid={`row-${row.label}`} data-state={state} {...(row.label === ringed ? { 'data-ringed': 'true' } : {})}>
+            <li key={place} data-testid={`row-${row.label}`} data-state={state} {...markAttr(mark)} {...(row.label === ringed ? { 'data-ringed': 'true' } : {})}>
               <button
+                key={fresh?.place === place ? `graded-${fresh.n}` : 'row'}
                 type="button"
                 aria-disabled={closed ? 'true' : undefined}
                 aria-current={state === 'open' ? 'true' : undefined}
@@ -174,21 +181,20 @@ export function TableDrill({ table, keep, language = 'en', ringed, onDone }: Tab
                   state === 'open'
                     ? 'bg-sf-surface border-sf-primary border-2'
                     : state === 'right'
-                      ? 'bg-sf-surface border-green-600'
+                      ? MARK_ROW.right
                       : state === 'missed'
-                        ? 'bg-sf-surface border-red-600 border-2'
+                        ? MARK_ROW.wrong
                         : 'bg-sf-surface border-sf-border'
-                } ${row.label === ringed && state !== 'right' ? 'ring-4 ring-sf-primary' : ''}`}
+                } ${mark && fresh?.place === place ? MARK_MOTION[mark] : ''} ${row.label === ringed && state !== 'right' ? 'ring-4 ring-sf-primary' : ''}`}
               >
                 <span className="text-lg font-bold">{row.label}</span>
                 {state === 'right' ? (
                   <span className="text-lg font-bold text-green-600">
-                    <span aria-hidden="true">✓ </span>
-                    <span className="sr-only">Right: </span>= {row.cells[0].form}
+                    <MarkIcon mark="right" label="Right: " /> = {row.cells[0].form}
                   </span>
                 ) : state === 'missed' ? (
                   <span className="text-lg font-bold text-red-600">
-                    <span aria-hidden="true">✗ </span>Missed
+                    <MarkIcon mark="wrong" /> Missed
                   </span>
                 ) : (
                   <span className="text-lg">= ?</span>

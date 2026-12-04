@@ -4,6 +4,8 @@
 // (design decision 4, option A, still to be confirmed by the Governor): a run's first slip writes one uncounted try for the table (recordTableMiss, maths-flow.ts); a clean Fill never counts.
 // The tray (the tiles and Show me) is a bar pinned to the bottom of the Shell's scroll box while tiles remain (mw-g2cslw4.22): it follows the rows in the page, because
 // `position: sticky; bottom: 0` pins only what would otherwise sit below the fold, so a tile and its open row are in view together and the end of the list sits above it.
+// Right and wrong are marked by colour and a symbol on the row and the tile, not only by the note (mw-g2cslw4.24; table-marks.tsx, shared with Drill): a row placed rightly turns green
+// with a tick (a flash, then a light green that stays), a wrong placement marks the row and the tile red with a cross and shakes them, until the next placement.
 // After a right placement the next open row is scrolled into view clear of the tray (a scroll margin the height of the tray).
 // A tile can also be dragged (mw-g2cslw4.23): pointer events on the tile (touch-action none, so a finger drags it rather than scrolling), the open row under the finger is
 // lit while it moves, and a drop on a row runs the same placement as tile-then-row (right fills it, wrong counts as a tap does); a drop on no row returns the tile.
@@ -12,6 +14,7 @@ import { cellName, fillOf, fillScore, placeTile, showTheRest, slipWritten, start
 import { timesTable } from '../../learn/maths';
 import { recordTableMiss } from './maths-flow';
 import type { MathsKeep } from './maths-store';
+import { MARK_MOTION, MARK_ROW, MARK_TILE_WRONG, MarkIcon, markAttr } from './table-marks';
 
 export interface TableFillProps {
   table: number;
@@ -38,6 +41,13 @@ function openRowAt(x: number, y: number): string | null {
   return null;
 }
 
+/** The row and the tile of the last wrong placement, and how many wrong ones there have been (a new one shakes again). */
+interface Wrong {
+  row: string;
+  tile: number;
+  n: number;
+}
+
 interface Drag {
   tileId: number;
   startX: number;
@@ -59,6 +69,11 @@ export function TableFill({ table, keep, random = Math.random, onDone }: TableFi
   const [row, setRow] = useState<string | null>(null);
   const [slipped, setSlipped] = useState(false);
   const [drag, setDrag] = useState<Drag | null>(null);
+  /** The rows the child placed rightly (a row Show me fills is not one of them), and the one just placed, which flashes. */
+  const [rights, setRights] = useState<ReadonlySet<string>>(new Set());
+  const [fresh, setFresh] = useState<string | null>(null);
+  const [wrong, setWrong] = useState<Wrong | null>(null);
+  const wrongs = useRef(0);
   const dragRef = useRef<Drag | null>(null);
   /** Set when a press ended as a drag, so the click that follows it is not also taken as a tap. */
   const dragged = useRef(false);
@@ -78,6 +93,15 @@ export function TableFill({ table, keep, random = Math.random, onDone }: TableFi
       void recordTableMiss(keep, table);
     }
     filledAt.current = placed.right ? at : null;
+    if (placed.right) {
+      setRights((was) => new Set(was).add(at));
+      setFresh(at);
+      setWrong(null);
+    } else {
+      wrongs.current += 1;
+      setWrong({ row: at, tile: tileId, n: wrongs.current });
+      setFresh(null);
+    }
     setFill(next);
     setSlipped(!placed.right);
     setTile(null);
@@ -159,6 +183,9 @@ export function TableFill({ table, keep, random = Math.random, onDone }: TableFi
     setTile(null);
     setRow(null);
     setSlipped(false);
+    setRights(new Set());
+    setFresh(null);
+    setWrong(null);
   };
 
   const show = () => {
@@ -170,12 +197,14 @@ export function TableFill({ table, keep, random = Math.random, onDone }: TableFi
     setFill(next);
     setTile(null);
     setRow(null);
+    setFresh(null);
+    setWrong(null);
   };
 
   // The note sits in the tray while there is one (where he is looking), else above the rows
   const note = slipped && (
     <p role="status" data-testid="fill-note" className="text-sf-text text-lg">
-      Not that one. It goes back with the others, so try another.
+      <MarkIcon mark="wrong" /> Not that one. It goes back with the others, so try another.
     </p>
   );
 
@@ -206,20 +235,27 @@ export function TableFill({ table, keep, random = Math.random, onDone }: TableFi
       <ul ref={rowsRef} aria-label={`Fill the ${table} times table`} className="flex flex-col gap-2">
         {cells.map(({ place: at, label, form }) => {
           const state = fillOf(fill, at) === 'filled' ? 'filled' : 'empty';
+          const mark = state === 'filled' ? (rights.has(at) ? 'right' : undefined) : wrong?.row === at ? 'wrong' : undefined;
+          const lit = row === at || (drag?.moving && drag.over === at);
           return (
-            <li key={at} data-testid={`row-${label}`} data-state={state} data-place={at} data-over={drag?.moving && drag.over === at ? 'true' : undefined}>
+            <li key={at} data-testid={`row-${label}`} data-state={state} data-place={at} data-over={drag?.moving && drag.over === at ? 'true' : undefined} {...markAttr(mark)}>
               <button
+                key={mark === 'wrong' ? `wrong-${wrong?.n}` : 'row'}
                 type="button"
                 disabled={state === 'filled'}
                 aria-pressed={row === at}
                 onClick={() => tapRow(at)}
                 style={TAP}
                 className={`w-full flex items-center justify-between gap-3 px-4 rounded-xl border text-sf-text active:scale-[0.99] transition-transform ${
-                  row === at || (drag?.moving && drag.over === at) ? 'bg-sf-surface border-sf-primary border-2' : 'bg-sf-surface border-sf-border'
-                }`}
+                  lit ? 'bg-sf-surface border-sf-primary border-2' : mark ? MARK_ROW[mark] : 'bg-sf-surface border-sf-border'
+                } ${mark && !lit && (mark === 'wrong' || fresh === at) ? MARK_MOTION[mark] : ''}`}
               >
                 <span className="text-lg font-bold">{label}</span>
-                <span className="text-lg">{state === 'filled' ? `= ${form}` : '= ?'}</span>
+                <span className={`text-lg ${mark === 'right' ? 'font-bold' : ''}`}>
+                  {mark === 'right' && <MarkIcon mark="right" label="Right: " />}
+                  {mark === 'wrong' && <MarkIcon mark="wrong" label="Not that one: " />}
+                  {state === 'filled' ? ` = ${form}` : ' = ?'}
+                </span>
               </button>
             </li>
           );
@@ -237,7 +273,9 @@ export function TableFill({ table, keep, random = Math.random, onDone }: TableFi
             {fill.tiles.map((t) => (
               <li key={t.id}>
                 <button
+                  key={wrong?.tile === t.id ? `wrong-${wrong.n}` : 'tile'}
                   type="button"
+                  {...markAttr(wrong?.tile === t.id ? 'wrong' : undefined)}
                   aria-pressed={tile === t.id}
                   onClick={() => tapTile(t.id)}
                   onPointerDown={(event) => dragDown(event, t.id)}
@@ -253,11 +291,16 @@ export function TableFill({ table, keep, random = Math.random, onDone }: TableFi
                       ? { transform: `translate(${drag.dx}px, ${drag.dy}px)`, position: 'relative', zIndex: 20, transition: 'none' }
                       : {}),
                   }}
-                  className={`px-3 sf-control border text-sf-heading text-xl font-bold active:scale-[0.97] transition-transform ${
-                    tile === t.id || (drag?.moving && drag.tileId === t.id) ? 'bg-sf-primary text-sf-primary-text border-sf-primary' : 'bg-sf-surface border-sf-border'
+                  className={`relative px-3 sf-control border text-sf-heading text-xl font-bold active:scale-[0.97] transition-transform ${
+                    tile === t.id || (drag?.moving && drag.tileId === t.id)
+                      ? 'bg-sf-primary text-sf-primary-text border-sf-primary'
+                      : wrong?.tile === t.id
+                        ? `${MARK_TILE_WRONG} ${MARK_MOTION.wrong}`
+                        : 'bg-sf-surface border-sf-border'
                   }`}
                 >
                   {t.form}
+                  {wrong?.tile === t.id && <MarkIcon mark="wrong" badge />}
                 </button>
               </li>
             ))}

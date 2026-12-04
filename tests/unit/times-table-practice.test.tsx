@@ -10,6 +10,7 @@ import { TableDrill } from '../../src/worlds/maths/times-table-drill';
 import { drillItem } from '../../src/worlds/maths/times-tables-list';
 import { TableFill } from '../../src/worlds/maths/times-table-fill';
 import { recordTableMiss } from '../../src/worlds/maths/maths-flow';
+import { MARK_ROW } from '../../src/worlds/maths/table-marks';
 import { memoryKeep, type MathsKept } from '../../src/worlds/maths/maths-store';
 
 const kept = (extra: Partial<MathsKept> = {}): MathsKept => ({ placement: null, tries: {}, tables: [4], ...extra });
@@ -319,5 +320,103 @@ describe('Fill takes a tile dragged by touch onto a row (mw-g2cslw4.23)', () => 
     });
     await click(within(screen.getByTestId('row-4 × 6')).getByRole('button'));
     expect(screen.getByTestId('row-4 × 6')).toHaveAttribute('data-state', 'filled');
+  });
+});
+
+describe('Fill and Drill mark right and wrong by colour AND a symbol, one look for both (mw-g2cslw4.24)', () => {
+  const inOrder = () => 0.999;
+  const tile = (form: string): HTMLElement => within(screen.getByRole('list', { name: 'Tiles' })).getAllByRole('button', { name: form })[0];
+  const place = async (form: string, label: string): Promise<void> => {
+    await click(tile(form));
+    await click(within(screen.getByTestId(`row-${label}`)).getByRole('button'));
+  };
+  const icon = (within_: HTMLElement, mark: 'right' | 'wrong'): HTMLElement | null => within_.querySelector(`[data-mark-icon="${mark}"]`);
+
+  it('Fill: a right placement marks the row right, with a tick, and an untried row carries neither mark', async () => {
+    render(createElement(TableFill, { table: 4, keep: memoryKeep(kept()), random: inOrder }));
+    await place('24', '4 × 6');
+    const row = screen.getByTestId('row-4 × 6');
+    expect(row).toHaveAttribute('data-mark', 'right');
+    expect(icon(row, 'right')).toHaveTextContent('✓');
+    expect(row).toHaveTextContent(/Right/);
+    expect(icon(row, 'wrong')).toBeNull();
+    const untried = screen.getByTestId('row-4 × 5');
+    expect(untried).not.toHaveAttribute('data-mark');
+    expect(icon(untried, 'right')).toBeNull();
+    expect(icon(untried, 'wrong')).toBeNull();
+  });
+
+  it('Fill: a wrong placement marks the row and the tile wrong, with a cross, and the tile goes back', async () => {
+    render(createElement(TableFill, { table: 4, keep: memoryKeep(kept()), random: inOrder }));
+    await place('28', '4 × 6');
+    const row = screen.getByTestId('row-4 × 6');
+    expect(row).toHaveAttribute('data-mark', 'wrong');
+    expect(icon(row, 'wrong')).toHaveTextContent('✗');
+    expect(row).toHaveAttribute('data-state', 'empty');
+    const back = tile('28');
+    expect(back).toHaveAttribute('data-mark', 'wrong');
+    expect(icon(back, 'wrong')).toHaveTextContent('✗');
+    // the tile is still named by its product alone, and only that tile is marked
+    expect(tile('24')).not.toHaveAttribute('data-mark');
+    expect(screen.getByTestId('row-4 × 5')).not.toHaveAttribute('data-mark');
+    // the status line keeps its words
+    expect(screen.getByTestId('fill-note')).toHaveTextContent('Not that one.');
+  });
+
+  it('Fill: the wrong marks are gone once the next tile is placed rightly, and the right one stays', async () => {
+    render(createElement(TableFill, { table: 4, keep: memoryKeep(kept()), random: inOrder }));
+    await place('28', '4 × 6');
+    await place('24', '4 × 6');
+    expect(screen.getByTestId('row-4 × 6')).toHaveAttribute('data-mark', 'right');
+    expect(tile('28')).not.toHaveAttribute('data-mark');
+    await place('0', '4 × 0');
+    expect(screen.getByTestId('row-4 × 6')).toHaveAttribute('data-mark', 'right');
+    expect(screen.getByTestId('row-4 × 0')).toHaveAttribute('data-mark', 'right');
+  });
+
+  it('Fill: a row that Show me fills is not marked right, as the child did not place it', async () => {
+    render(createElement(TableFill, { table: 4, keep: memoryKeep(kept()), random: inOrder }));
+    await place('24', '4 × 6');
+    await click(screen.getByRole('button', { name: 'Show me' }));
+    expect(screen.getByTestId('row-4 × 6')).toHaveAttribute('data-mark', 'right');
+    expect(screen.getByTestId('row-4 × 5')).not.toHaveAttribute('data-mark');
+  });
+
+  it('Drill: a right row and a missed row carry the same marks as Fill (the shared MARK_ROW look and the same icons)', async () => {
+    render(createElement(TableDrill, { table: 4, keep: memoryKeep(kept()) }));
+    await answer('4 × 3', '12');
+    await answer('4 × 2', '9');
+    const right = screen.getByTestId('row-4 × 3');
+    const missed = screen.getByTestId('row-4 × 2');
+    const untried = screen.getByTestId('row-4 × 5');
+    expect(right).toHaveAttribute('data-mark', 'right');
+    expect(missed).toHaveAttribute('data-mark', 'wrong');
+    expect(untried).not.toHaveAttribute('data-mark');
+    expect(icon(right, 'right')).toHaveTextContent('✓');
+    expect(icon(missed, 'wrong')).toHaveTextContent('✗');
+    expect(right.querySelector('button')?.className).toContain(MARK_ROW.right);
+    expect(missed.querySelector('button')?.className).toContain(MARK_ROW.wrong);
+    // and Fill's rows wear the very same classes
+    cleanup();
+    render(createElement(TableFill, { table: 4, keep: memoryKeep(kept()), random: inOrder }));
+    await place('24', '4 × 6');
+    expect(screen.getByTestId('row-4 × 6').querySelector('button')?.className).toContain(MARK_ROW.right);
+    await place('28', '4 × 5');
+    expect(screen.getByTestId('row-4 × 5').querySelector('button')?.className).toContain(MARK_ROW.wrong);
+  });
+
+  it('Drill: the answer line carries the mark too, a tick after a right answer and a cross after a wrong one', async () => {
+    render(createElement(TableDrill, { table: 4, keep: memoryKeep(kept()) }));
+    await answer('4 × 3', '12');
+    expect(icon(screen.getByTestId('drill-note'), 'right')).toHaveTextContent('✓');
+    await answer('4 × 2', '9');
+    expect(icon(screen.getByTestId('drill-note'), 'wrong')).toHaveTextContent('✗');
+    expect(icon(screen.getByTestId('drill-note'), 'right')).toBeNull();
+  });
+
+  it('Fill: the answer line carries a cross', async () => {
+    render(createElement(TableFill, { table: 4, keep: memoryKeep(kept()), random: inOrder }));
+    await place('28', '4 × 6');
+    expect(icon(screen.getByTestId('fill-note'), 'wrong')).toHaveTextContent('✗');
   });
 });
