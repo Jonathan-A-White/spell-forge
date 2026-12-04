@@ -129,6 +129,8 @@ describe('the shown text is American', () => {
     'src/worlds/maths/solid-round-view.tsx',
     'src/worlds/maths/set-words.ts',
     'src/worlds/maths/set-cards.tsx',
+    'src/worlds/maths/fact-square.tsx',
+    'src/worlds/maths/fact-square-words.ts',
     'src/worlds/maths/focus-switch.tsx',
     'src/worlds/maths/playground/playground-words.ts',
     'src/worlds/maths/playground/ArrayBoard.tsx',

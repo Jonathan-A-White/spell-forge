@@ -13,7 +13,8 @@ import { AppProvider } from '../../src/shell/app-context';
 import { db } from '../../src/data/db';
 import { profileRepo } from '../../src/data/repositories';
 import { DEFAULT_SETTINGS } from '../../src/accessibility/defaults';
-import { SET_RULES } from '../../src/learn/maths';
+import { SET_RULES, factKey } from '../../src/learn/maths';
+import { memoryFactStore } from '../../src/worlds/maths/fact-store';
 import type { PracticeTable } from '../../src/worlds/maths/practice-table';
 import { installDialog } from '../support/dialog';
 import { mathsGraph, TIMES_TABLES, type MathsNode } from '../../src/learn/maths';
@@ -785,6 +786,46 @@ describe('MathsWorld: sets of 10 (focus)', () => {
     expect((await keep.load()).sets).toBe('solid+frontier');
     expect(screen.getByRole('button', { name: 'Solid and frontier' })).toHaveAttribute('aria-pressed', 'true');
     expect(screen.getByRole('button', { name: 'Start' })).toBeInTheDocument();
+  });
+
+  it('the end card draws the square of his facts, and the cells of the facts answered in the set carry the mark of having changed', async () => {
+    const facts = memoryFactStore();
+    await drawSet({ facts });
+    await start();
+    await screen.findByLabelText('Your answer');
+    const { asked } = await playSet(2);
+    const square = await screen.findByTestId('fact-square');
+    expect(square.querySelectorAll('[data-cell]')).toHaveLength(169);
+    // the facts the set asked, each once (a fact is one cell for either way round)
+    const keys = new Set(asked.map((problem) => problem.match(/^(\d+) × (\d+)/)).map((m) => factKey(Number((m as RegExpMatchArray)[1]), Number((m as RegExpMatchArray)[2]))));
+    const marked = new Set([...square.querySelectorAll<HTMLElement>('[data-cell][data-changed="true"]')].map((cell) => cell.dataset.fact));
+    expect(marked).toEqual(keys);
+    // both halves of a fact change together, and a cell that did not change is not marked
+    expect(square.querySelectorAll('[data-cell][data-changed="true"]').length).toBeGreaterThanOrEqual(keys.size);
+    expect(square.querySelectorAll('[data-cell]:not([data-changed])').length).toBeGreaterThan(0);
+    // what the cells show is what was kept: the two missed facts are look again, and their words count the rest as known
+    expect(square.querySelectorAll('[data-state="look-again"]').length).toBeGreaterThanOrEqual(2);
+    expect(screen.getByTestId('square-words')).toHaveTextContent(new RegExp(`^You know ${keys.size - 2} of the 91\\.`));
+    // a fact to look at opens its table in Drill with the row ringed, through the screen's own way to practise
+    const group = screen.getByRole('group', { name: 'Look again' });
+    fireEvent.click(within(group).getAllByRole('button')[0]);
+    expect(onPractice).toHaveBeenCalledWith(expect.objectContaining({ table: expect.any(Number), ring: expect.stringMatching(/^\d+ × \d+$/) }));
+  });
+
+  it('the square on the end card is drawn again for the next set, with that set\'s changed cells', async () => {
+    await drawSet();
+    await start();
+    await screen.findByLabelText('Your answer');
+    await playSet(0);
+    await screen.findByTestId('fact-square');
+    await tap('10 more');
+    await screen.findByLabelText('Your answer');
+    expect(screen.queryByTestId('fact-square')).toBeNull();
+    const { asked } = await playSet(0);
+    const square = await screen.findByTestId('fact-square');
+    const marked = new Set([...square.querySelectorAll<HTMLElement>('[data-cell][data-changed="true"]')].map((cell) => cell.dataset.fact));
+    expect(marked.size).toBeGreaterThan(0);
+    expect(marked.size).toBeLessThanOrEqual(asked.length);
   });
 
   it('what is reported to the tutor holds "Focus: times tables" and the place in the set, and no product', async () => {

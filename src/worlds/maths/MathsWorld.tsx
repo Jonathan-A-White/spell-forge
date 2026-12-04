@@ -10,13 +10,13 @@ import type { MnemonicNode } from '../../learn/mnemonic-pictures';
 import { useVisibleInterval } from '../../shell/visible-interval';
 import { ConceptPicture } from './ConceptPicture';
 import { MATHS_FORM_IDS, formFor, openForm, type MathsFormId } from './drill-forms';
-import { ALL_TABLES, SET_RULES, tableLevels, tableNeed, type SetPool } from '../../learn/maths';
+import { ALL_FACTS, ALL_TABLES, SET_RULES, tableLevels, tableNeed, type FactRecords, type SetPool } from '../../learn/maths';
 import { openTablesOf, practiceFor, practiceLabel, type LookUp, type PracticeTable } from './practice-table';
 import { SetEndCard, StartCard } from './set-cards';
 import { GENTLE_POOL, endCardOf, placeLabel, poolHasFacts, setEndLine, stopLine, type EndButton, type SetAim, type SetMoved } from './set-words';
 import { VisualizeIt, factFrom } from './playground';
 import { MarkIcon } from './table-marks';
-import { storageFactStore } from './fact-store';
+import { storageFactStore, type FactStore } from './fact-store';
 import { DEFAULT_SET_POOL, createMathsFlow, setSetPool, storageGraphStore, storageKeep, type MathsAnswer, type MathsKeep, type MathsKept, type MathsFlow, type MathsQuestion, type MathsRound, type MathsSetRound } from './maths-flow';
 import { IDLE_LOOK_MS, MATHS_SCREEN_NAME, screenReport, type ScreenReport } from './maths-report';
 import { SolidEnd, SolidMarks, SolidPromise } from './solid-round-view';
@@ -42,6 +42,9 @@ interface SetOutcome {
 
 /** What the end card of a set is made of, read once when the set is over. */
 interface SetEnded {
+  /** What he has shown of each fact now, and the facts whose records the set changed: the square on the end card draws them. */
+  facts: FactRecords;
+  changed: readonly string[];
   moved: SetMoved;
   open: readonly number[];
   sets: number;
@@ -64,6 +67,8 @@ export interface MathsWorldProps {
   onPractice?: (place: PracticeTable) => void;
   /** Where the tables open for him are read, for "Find it in the x4 table" (the child's own keep when absent; needs `profileId`). Made into the flow too when no flow is given. */
   keep?: MathsKeep;
+  /** Where what he has shown of each times fact is kept, which the flow writes and the square on a set's end card reads (the child's own on the phone when absent; needs `profileId`). */
+  facts?: FactStore;
   /** Opens Learn on a table with the fact's row lit: "Find it in the x4 table", offered in the playground after a wrong times fact (practice-table.ts). No such button when absent. */
   onLookUp?: (place: LookUp) => void;
   /**
@@ -91,12 +96,13 @@ const TAP = { minHeight: 'var(--sf-tap-target-size)' } as const;
 
 const BUTTON = 'px-5 sf-control font-bold active:scale-[0.97] transition-transform';
 
-export function MathsWorld({ flow: given, profileId, report, language = 'en', picture, forms = MATHS_FORM_IDS, onPractice, keep: givenKeep, onLookUp, aim, makeFlow, onSeeTables, speak, onOpenTable, onBack, action }: MathsWorldProps) {
+export function MathsWorld({ flow: given, profileId, report, language = 'en', picture, forms = MATHS_FORM_IDS, onPractice, keep: givenKeep, facts: givenFacts, onLookUp, aim, makeFlow, onSeeTables, speak, onOpenTable, onBack, action }: MathsWorldProps) {
   const tableAim = aim && 'table' in aim ? aim : undefined;
   const inSets = aim !== undefined && 'set' in aim;
   const aimTable = tableAim?.table;
   const firstPool = aim && 'set' in aim ? aim.set : DEFAULT_SET_POOL;
   const keep = useMemo(() => givenKeep ?? storageKeep(profileId ?? 'learner'), [givenKeep, profileId]);
+  const factStore = useMemo(() => givenFacts ?? storageFactStore(profileId ?? 'learner'), [givenFacts, profileId]);
   // A set: what it draws on (the chips change it), whether Start has been tapped, and which set of the sitting this is
   const [pool, setPool] = useState<SetPool>(firstPool);
   const [started, setStarted] = useState(false);
@@ -106,7 +112,7 @@ export function MathsWorld({ flow: given, profileId, report, language = 'en', pi
       createMathsFlow({
         store: storageGraphStore(profileId ?? 'learner'),
         keep,
-        facts: storageFactStore(profileId ?? 'learner'),
+        facts: factStore,
         fresh: storageFreshStore('maths', profileId ?? 'learner'),
         aim: aimed,
       });
@@ -114,8 +120,8 @@ export function MathsWorld({ flow: given, profileId, report, language = 'en', pi
       if (!started) return null;
       return makeFlow?.(pool) ?? (run === 1 ? given : undefined) ?? own({ set: pool });
     }
-    return given ?? (aimTable === undefined ? createMathsFlow({ store: storageGraphStore(profileId ?? 'learner'), keep, facts: storageFactStore(profileId ?? 'learner'), fresh: storageFreshStore('maths', profileId ?? 'learner') }) : own({ table: aimTable }));
-  }, [given, profileId, aimTable, keep, inSets, started, run, pool, makeFlow]);
+    return given ?? (aimTable === undefined ? createMathsFlow({ store: storageGraphStore(profileId ?? 'learner'), keep, facts: factStore, fresh: storageFreshStore('maths', profileId ?? 'learner') }) : own({ table: aimTable }));
+  }, [given, profileId, aimTable, keep, factStore, inSets, started, run, pool, makeFlow]);
   const [round, setRound] = useState(0);
   const [loaded, setLoaded] = useState(false);
   const [question, setQuestion] = useState<MathsQuestion | null>(null);
@@ -136,6 +142,8 @@ export function MathsWorld({ flow: given, profileId, report, language = 'en', pi
   const [setEnded, setSetEnded] = useState<SetEnded | null>(null);
   const sitting = useRef({ sets: 0, questions: 0 });
   const before = useRef<{ solid: number[]; open: number[] } | null>(null);
+  // what he had shown of each fact when the set started, to tell the cells the set changed
+  const factsBefore = useRef<Promise<FactRecords> | null>(null);
   const said = useRef({ promise: false, end: false });
   const sayIt = useRef(speak);
   useEffect(() => {
@@ -229,6 +237,7 @@ export function MathsWorld({ flow: given, profileId, report, language = 'en', pi
     void keep.load().then((kept) => {
       before.current = tablesOf(kept);
     });
+    factsBefore.current = factStore.load().then((kept) => kept.facts);
     setPool(on);
     setStarted(true);
     setRun((r) => r + 1);
@@ -264,12 +273,20 @@ export function MathsWorld({ flow: given, profileId, report, language = 'en', pi
   useEffect(() => {
     if (!setOver || setNow === null) return undefined;
     let alive = true;
-    void keep.load().then((kept) => {
+    void Promise.all([keep.load(), factStore.load(), factsBefore.current ?? Promise.resolve<FactRecords | null>(null)]).then(([kept, stored, was2]) => {
       if (!alive) return;
       const now = tablesOf(kept);
       const was = before.current ?? now;
+      // a fact changed in the set when its record is not what it was (a cell of a fact is both halves of the square)
+      const changed = was2 === null ? [] : ALL_FACTS.filter((key) => JSON.stringify(was2[key]) !== JSON.stringify(stored.facts[key]));
       sitting.current = { sets: sitting.current.sets + 1, questions: sitting.current.questions + setNow.size };
-      setSetEnded({ moved: { solid: now.solid.filter((t) => !was.solid.includes(t)), opened: now.open.filter((t) => !was.open.includes(t)) }, open: now.open, ...sitting.current });
+      setSetEnded({
+        facts: stored.facts,
+        changed,
+        moved: { solid: now.solid.filter((t) => !was.solid.includes(t)), opened: now.open.filter((t) => !was.open.includes(t)) },
+        open: now.open,
+        ...sitting.current,
+      });
     });
     return () => {
       alive = false;
@@ -363,6 +380,7 @@ export function MathsWorld({ flow: given, profileId, report, language = 'en', pi
               canSeeTables: onSeeTables !== undefined,
             })}
             onButton={onEndButton}
+            square={{ facts: setEnded?.facts ?? {}, changed: setEnded?.changed ?? [], openTables: setEnded?.open ?? [], onLook: onPractice }}
           />
         )}
 

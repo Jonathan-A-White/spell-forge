@@ -13,6 +13,8 @@ import { useReportScreen } from '../../shell/report-screen';
 import { tableLevels, tableNeed, timesTable } from '../../learn/maths';
 import { storageKeep, timingOn, type MathsKeep, type MathsKept } from './maths-store';
 import { storageFactStore, type FactStore, type FactsKept } from './fact-store';
+import { FactSquare } from './fact-square';
+import { ALL_MY_FACTS_LABEL } from './fact-square-words';
 import {
   CHIPS,
   CHIP_LABEL,
@@ -58,6 +60,8 @@ export interface TimesTablesProps {
 
 const TAP = { minHeight: 'var(--sf-tap-target-size)' } as const;
 const BUTTON = 'px-4 sf-control font-bold active:scale-[0.97] transition-transform';
+// the two doors in the list's heading row are smaller, so that the name and both fit one line at a phone's width
+const QUIET_BUTTON = 'px-3 sf-control text-sm font-bold active:scale-[0.97] transition-transform';
 
 export function TimesTables({ profileId, keep: givenKeep, facts: givenFacts, clock, speak, onMakeSolid, onBack }: TimesTablesProps) {
   const keep = useMemo(() => givenKeep ?? storageKeep(profileId ?? 'learner'), [givenKeep, profileId]);
@@ -70,19 +74,23 @@ export function TimesTables({ profileId, keep: givenKeep, facts: givenFacts, clo
   // Time me: whether a grown-up has it on, and each table's rounds (its best is shown beside Solid on the list)
   const [timing, setTiming] = useState(true);
   const [times, setTimes] = useState<FactsKept['times']>({});
+  // the square: what he has shown of each fact
+  const [records, setRecords] = useState<FactsKept['facts']>({});
   const [extent, setExtent] = useState<Extent>(DEFAULT_EXTENT);
   // A place held for this screen (a tutor's "go" to one table) opens it on Learn, Drill or Fill; a screen opened by hand shows the list.
-  const [at, setAt] = useState<{ mode: Exclude<TimesTablesMode, 'list'>; table: number; ring?: string; lit?: number[]; only?: string[] } | null>(() => {
+  const [at, setAt] = useState<{ mode: Exclude<TimesTablesMode, 'list' | 'facts'>; table: number; ring?: string; lit?: number[]; only?: string[] } | null>(() => {
     const place = peekPlace();
-    return place.mode !== 'list' && place.table !== undefined
+    return place.mode !== 'list' && place.mode !== 'facts' && place.table !== undefined
       ? { mode: place.mode, table: place.table, ...(place.ring ? { ring: place.ring } : {}), ...(place.lit ? { lit: place.lit } : {}) }
       : null;
   });
+  // "All my facts": the square of every fact, a screen of its own that Back leaves for the list (a held place of the facts opens it)
+  const [square, setSquare] = useState(() => peekPlace().mode === 'facts');
   // Practice can take a solid table back to learning (a miss is a try), so the list reads the keep again when it comes back.
   const [reads, setReads] = useState(0);
   // Fill opens the Drill of its missed rows inside itself, and tells this screen so the tutor is told Drilling, not Filling.
   const [missedDrill, setMissedDrill] = useState(false);
-  const open = (mode: Exclude<TimesTablesMode, 'list'>) => (table: number) => {
+  const open = (mode: Exclude<TimesTablesMode, 'list' | 'facts'>) => (table: number) => {
     setMissedDrill(false);
     setAt({ mode, table });
   };
@@ -101,6 +109,7 @@ export function TimesTables({ profileId, keep: givenKeep, facts: givenFacts, clo
       setPaths(kept.tablePath ?? {});
       setTiming(timingOn(kept));
       setTimes(all.times);
+      setRecords(all.facts);
     });
     return () => {
       alive = false;
@@ -115,16 +124,20 @@ export function TimesTables({ profileId, keep: givenKeep, facts: givenFacts, clo
   // what the tutor is told never holds a product
   const doing = { learn: 'Studying the', drill: 'Drilling the', fill: 'Filling the', time: 'Timing himself on the' } as const;
   const mode = at?.mode === 'fill' && missedDrill ? 'drill' : at?.mode;
-  useReportScreen(TIMES_TABLES_SCREEN_NAME, at === null || mode === undefined ? ['Choosing a times table'] : [`${doing[mode]} ${at.table} times table`]);
+  useReportScreen(
+    TIMES_TABLES_SCREEN_NAME,
+    at === null || mode === undefined ? [square ? 'Looking at all his facts' : 'Choosing a times table'] : [`${doing[mode]} ${at.table} times table`],
+  );
 
   const sayIt = speak ?? ((text: string) => sayWord(text, 'en'));
   const leave = () => {
     setMissedDrill(false);
+    setSquare(false);
     setAt(null);
     setReads((n) => n + 1);
   };
   const filling = levels !== null && at?.mode === 'fill';
-  const back = () => (at === null ? onBack?.() : leave());
+  const back = () => (at === null && !square ? onBack?.() : leave());
 
   return (
     <div className={`min-h-screen bg-sf-bg p-4 ${filling ? 'h-full flex flex-col' : ''}`}>
@@ -134,23 +147,38 @@ export function TimesTables({ profileId, keep: givenKeep, facts: givenFacts, clo
           <button onClick={back} style={TAP} className="px-3 -ml-3 rounded-lg text-sf-muted hover:text-sf-secondary" aria-label="Go back">
             &larr;
           </button>
-          <h1 className="text-sf-heading text-xl font-bold">{at === null ? TIMES_TABLES_SCREEN_NAME : `The ${at.table} times table`}</h1>
-          {/* the second door: always on the list, in the heading's row (a strip above the screen would make the Shell's box scroll), and nowhere else */}
-          {at === null && levels !== null && (
-            <PlaygroundDoor
-              fact={playgroundFact(levels)}
-              openTables={openTablesOf(levels)}
-              onLookUp={(place) => {
-                setMissedDrill(false);
-                setAt({ mode: 'learn', table: place.table, lit: [place.row] });
-              }}
-            />
+          <h1 className="text-sf-heading text-xl font-bold">{at !== null ? `The ${at.table} times table` : square ? ALL_MY_FACTS_LABEL : TIMES_TABLES_SCREEN_NAME}</h1>
+          {/* the second door and the square's: always on the list, in the heading's row (a strip above the screen would make the Shell's box scroll), and nowhere else */}
+          {at === null && !square && levels !== null && (
+            <>
+              <PlaygroundDoor
+                fact={playgroundFact(levels)}
+                openTables={openTablesOf(levels)}
+                onLookUp={(place) => {
+                  setMissedDrill(false);
+                  setAt({ mode: 'learn', table: place.table, lit: [place.row] });
+                }}
+              />
+              <button type="button" onClick={() => setSquare(true)} style={TAP} className={`${QUIET_BUTTON} border border-sf-border bg-sf-surface text-sf-text`}>
+                {ALL_MY_FACTS_LABEL}
+              </button>
+            </>
           )}
         </div>
 
         {levels === null && <p className="text-sf-muted">One moment...</p>}
 
-        {levels !== null && at === null && (
+        {levels !== null && at === null && square && (
+          <FactSquare
+            facts={records}
+            openTables={openTablesOf(levels)}
+            onLook={(place) => {
+              setSquare(false);
+              setAt({ mode: 'drill', table: place.table, ring: place.ring });
+            }}
+          />
+        )}
+        {levels !== null && at === null && !square && (
           <TableList
             levels={levels}
             tries={tries}
@@ -202,7 +230,7 @@ function PlaygroundDoor({ fact, openTables, onLookUp }: { fact: Fact; openTables
   }, [open]);
   return (
     <>
-      <button ref={button} type="button" onClick={() => setOpen(true)} style={TAP} className={`${BUTTON} ml-auto border border-sf-border bg-sf-surface text-sf-text`}>
+      <button ref={button} type="button" onClick={() => setOpen(true)} style={TAP} className={`${QUIET_BUTTON} ml-auto border border-sf-border bg-sf-surface text-sf-text`}>
         {PLAYGROUND_LABEL}
       </button>
       {open &&
