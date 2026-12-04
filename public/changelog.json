@@ -1,5 +1,12 @@
 [
   {
+    "version": "0.2.31",
+    "date": "2026-12-04",
+    "story": "mw-g2cslw4.26",
+    "kind": "new",
+    "text": "Each times table now says what it needs to become solid and how far you have got, and the empty \"Solid only\" list explains how a table becomes solid."
+  },
+  {
     "version": "0.2.25",
     "date": "2026-12-03",
     "story": "mw-g2cslw4.13",
