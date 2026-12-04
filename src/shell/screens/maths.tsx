@@ -1,8 +1,11 @@
 // src/shell/screens/maths.tsx: the Maths world's screens: the flow over the open child's place in the maths graph (src/worlds/maths), and the Times tables
 // screen, which Math reaches by the button above it, by the tile on Home, and by "Practice the x4 table" after a wrong times fact (Drill, the row ringed).
 // The Times tables list's "Make ×4 solid" holds an aim (solid-round.ts) and opens Math, which takes it as it is drawn and asks only that table.
-import { useEffect, useState } from 'react';
-import { MathsWorld as Maths, type MathsWorldProps } from '../../worlds/maths';
+// With a table open, Math's heading row carries the focus selector (focus-switch.tsx): All math, or Times tables, which asks sets of 10 times facts and nothing else. The focus and the
+// setting of a set are the child's own, in his keep. A change of either remounts Math with a new flow: a living flow keeps its own copy of the keep and would save it over the change.
+import { useEffect, useMemo, useState } from 'react';
+import { MathsWorld as Maths, focusOf, setFocus, setPoolOf, storageKeep, type MathsKept, type MathsWorldProps } from '../../worlds/maths';
+import { FocusSwitch, type Focus } from '../../worlds/maths/focus-switch';
 import { TimesTables } from '../../worlds/maths/TimesTables';
 import { openLookup, openPractice } from '../../worlds/maths/practice-table';
 import { clearAim, openSolidRound, peekAim } from '../../worlds/maths/solid-round';
@@ -29,12 +32,40 @@ function MathsHome({ profileId, flow, forms, onBack, setView }: Pick<MathsWorldP
   useEffect(() => {
     clearAim();
   }, []);
+  // what he keeps: the focus and the setting of a set, read when Math opens and read again after the selector writes
+  const keep = useMemo(() => storageKeep(profileId ?? 'learner'), [profileId]);
+  const [kept, setKept] = useState<MathsKept | null>(null);
+  useEffect(() => {
+    let alive = true;
+    void keep.load().then((loaded) => {
+      if (alive) setKept(loaded);
+    });
+    return () => {
+      alive = false;
+    };
+  }, [keep]);
+  if (kept === null) return null;
+
+  const tableOpen = (kept.tables?.length ?? 0) > 0;
+  const focus: Focus = tableOpen ? focusOf(kept) : null;
+  const pool = setPoolOf(kept);
+  // a given flow (a test's own questions) and a round aimed at one table are Math as they were; the focus asks sets of 10
+  const sets = !aim && !flow && focus === 'times-tables';
+  const change = async (next: Focus) => {
+    await setFocus(keep, next);
+    setKept(await keep.load());
+  };
+  const seeTables = () => setView('times-tables');
   return (
     <Maths
+      // the key holds the focus and the setting: a change of either is a new flow
+      key={`${focus ?? 'all'}:${pool}`}
       profileId={profileId}
+      keep={keep}
       flow={flow}
       forms={forms}
-      aim={aim}
+      aim={aim ?? (sets ? { set: pool } : undefined)}
+      onSeeTables={seeTables}
       onPractice={(place) => openPractice(place, setView)}
       onLookUp={(place) => openLookup(place, setView)}
       onOpenTable={(table) => {
@@ -43,10 +74,12 @@ function MathsHome({ profileId, flow, forms, onBack, setView }: Pick<MathsWorldP
       }}
       onBack={onBack}
       action={
-        aim ? undefined : (
+        aim ? undefined : tableOpen && !flow ? (
+          <FocusSwitch focus={focus} onChange={(next) => void change(next)} />
+        ) : (
           <button
             type="button"
-            onClick={() => setView('times-tables')}
+            onClick={seeTables}
             style={TAP}
             className="px-4 sf-control font-bold border border-sf-border bg-sf-surface text-sf-text active:scale-[0.97] transition-transform"
           >

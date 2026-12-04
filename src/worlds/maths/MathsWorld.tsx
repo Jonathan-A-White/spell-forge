@@ -10,18 +10,43 @@ import type { MnemonicNode } from '../../learn/mnemonic-pictures';
 import { useVisibleInterval } from '../../shell/visible-interval';
 import { ConceptPicture } from './ConceptPicture';
 import { MATHS_FORM_IDS, formFor, openForm, type MathsFormId } from './drill-forms';
-import { tableLevels } from '../../learn/maths';
+import { ALL_TABLES, SET_RULES, tableLevels, tableNeed, type SetPool } from '../../learn/maths';
 import { openTablesOf, practiceFor, practiceLabel, type LookUp, type PracticeTable } from './practice-table';
+import { SetEndCard, StartCard } from './set-cards';
+import { GENTLE_POOL, endCardOf, placeLabel, poolHasFacts, setEndLine, stopLine, type EndButton, type SetAim, type SetMoved } from './set-words';
 import { VisualizeIt, factFrom } from './playground';
 import { MarkIcon } from './table-marks';
 import { storageFactStore } from './fact-store';
-import { createMathsFlow, storageGraphStore, storageKeep, type MathsAnswer, type MathsKeep, type MathsFlow, type MathsQuestion, type MathsRound, type MathsSetRound } from './maths-flow';
+import { DEFAULT_SET_POOL, createMathsFlow, setSetPool, storageGraphStore, storageKeep, type MathsAnswer, type MathsKeep, type MathsKept, type MathsFlow, type MathsQuestion, type MathsRound, type MathsSetRound } from './maths-flow';
 import { IDLE_LOOK_MS, MATHS_SCREEN_NAME, screenReport, type ScreenReport } from './maths-report';
 import { SolidEnd, SolidMarks, SolidPromise } from './solid-round-view';
 import { endLineOf, lastStepLine, makeSolidLabel, openedLabel, promiseLine, stepLine, type SolidAim } from './solid-round';
 
 /** The table's round, from what a flow's `round()` says: a round of a set has no table, and this screen draws only the table's. */
 const tableRound = (round: MathsRound | MathsSetRound | null | undefined): MathsRound | null => (round && 'table' in round ? round : null);
+
+/** The round of a set, from what a flow's `round()` says: a table's round has a table and this screen's sets draw only the set's. */
+const setRoundOf = (round: MathsRound | MathsSetRound | null | undefined): MathsSetRound | null => (round && 'pool' in round ? round : null);
+
+/** The tables solid and the tables open in a keep, as the list reads them: what a set moved is the difference between two of these. */
+const tablesOf = (kept: MathsKept): { solid: number[]; open: number[] } => {
+  const levels = tableLevels(kept);
+  return { solid: ALL_TABLES.filter((table) => levels.get(tableNeed(table)) === 'solid'), open: openTablesOf(levels) };
+};
+
+/** One first asking of a set, as the end card counts it: answered right with no hint, and the table to practice if not. */
+interface SetOutcome {
+  counted: boolean;
+  place: PracticeTable | null;
+}
+
+/** What the end card of a set is made of, read once when the set is over. */
+interface SetEnded {
+  moved: SetMoved;
+  open: readonly number[];
+  sets: number;
+  questions: number;
+}
 
 export interface MathsWorldProps {
   /** The flow to ask questions of; one over the child's own place on the phone when absent (needs `profileId`). */
@@ -44,8 +69,15 @@ export interface MathsWorldProps {
   /**
    * A round aimed at one table: "Make ×4 solid" (docs/times-tables-path.md, The Math round aimed at one table). The heading names the table, the promise is shown and spoken once, the steps to
    * solid sit under the heading and fill, and the round's end is a panel. Without a `flow` the world makes one with this aim; a given flow is the one that carries it (its `round()` gives the numbers).
+   *
+   * Or a set of 10 (`{ set: pool }`, Part 2: Focus): the start card stands first (the count, the four chips, Start), then ten questions with "4 of 10" in the heading, then the end card. Each
+   * set is a flow of its own, made when it starts, from the child's own place; "10 more" starts the next at once.
    */
-  aim?: SolidAim;
+  aim?: SolidAim | SetAim;
+  /** The flow of a set that starts, for a test that puts its own questions: the child's own flow over his place when absent (a given `flow` is the first set's). */
+  makeFlow?: (pool: SetPool) => MathsFlow;
+  /** The way to the Times tables screen, on the start card and the end card of a set ("See the tables"). No such button when absent. */
+  onSeeTables?: () => void;
   /** Says a line out loud (the promise, and a round's end); the one speech engine in the app language when absent. */
   speak?: (text: string) => Promise<void>;
   /** The button to the table that opened at solid: opens that table. No button when absent. */
@@ -59,21 +91,31 @@ const TAP = { minHeight: 'var(--sf-tap-target-size)' } as const;
 
 const BUTTON = 'px-5 sf-control font-bold active:scale-[0.97] transition-transform';
 
-export function MathsWorld({ flow: given, profileId, report, language = 'en', picture, forms = MATHS_FORM_IDS, onPractice, keep: givenKeep, onLookUp, aim, speak, onOpenTable, onBack, action }: MathsWorldProps) {
-  const aimTable = aim?.table;
+export function MathsWorld({ flow: given, profileId, report, language = 'en', picture, forms = MATHS_FORM_IDS, onPractice, keep: givenKeep, onLookUp, aim, makeFlow, onSeeTables, speak, onOpenTable, onBack, action }: MathsWorldProps) {
+  const tableAim = aim && 'table' in aim ? aim : undefined;
+  const inSets = aim !== undefined && 'set' in aim;
+  const aimTable = tableAim?.table;
+  const firstPool = aim && 'set' in aim ? aim.set : DEFAULT_SET_POOL;
   const keep = useMemo(() => givenKeep ?? storageKeep(profileId ?? 'learner'), [givenKeep, profileId]);
-  const flow = useMemo(
-    () =>
-      given ??
+  // A set: what it draws on (the chips change it), whether Start has been tapped, and which set of the sitting this is
+  const [pool, setPool] = useState<SetPool>(firstPool);
+  const [started, setStarted] = useState(false);
+  const [run, setRun] = useState(0);
+  const flow = useMemo((): MathsFlow | null => {
+    const own = (aimed: { table: number } | { set: SetPool }) =>
       createMathsFlow({
         store: storageGraphStore(profileId ?? 'learner'),
         keep,
         facts: storageFactStore(profileId ?? 'learner'),
         fresh: storageFreshStore('maths', profileId ?? 'learner'),
-        ...(aimTable === undefined ? {} : { aim: { table: aimTable } }),
-      }),
-    [given, profileId, aimTable, keep],
-  );
+        aim: aimed,
+      });
+    if (inSets) {
+      if (!started) return null;
+      return makeFlow?.(pool) ?? (run === 1 ? given : undefined) ?? own({ set: pool });
+    }
+    return given ?? (aimTable === undefined ? createMathsFlow({ store: storageGraphStore(profileId ?? 'learner'), keep, facts: storageFactStore(profileId ?? 'learner'), fresh: storageFreshStore('maths', profileId ?? 'learner') }) : own({ table: aimTable }));
+  }, [given, profileId, aimTable, keep, inSets, started, run, pool, makeFlow]);
   const [round, setRound] = useState(0);
   const [loaded, setLoaded] = useState(false);
   const [question, setQuestion] = useState<MathsQuestion | null>(null);
@@ -87,6 +129,13 @@ export function MathsWorld({ flow: given, profileId, report, language = 'en', pi
   const [last, setLast] = useState<MathsAnswer | null>(null);
   // The table to practice at the end of a short round: the last fact he missed, else the last one asked
   const practiced = useRef<{ missed: PracticeTable | null; asked: PracticeTable | null }>({ missed: null, asked: null });
+  // A set: the round as the flow says it when a question loads, each first asking's outcome, what the set moved (read once, when it is over), and the sitting so far
+  const [setNow, setSetNow] = useState<MathsSetRound | null>(null);
+  const [outcomes, setOutcomes] = useState<SetOutcome[]>([]);
+  const [levels, setLevels] = useState<ReturnType<typeof tableLevels> | null>(null);
+  const [setEnded, setSetEnded] = useState<SetEnded | null>(null);
+  const sitting = useRef({ sets: 0, questions: 0 });
+  const before = useRef<{ solid: number[]; open: number[] } | null>(null);
   const said = useRef({ promise: false, end: false });
   const sayIt = useRef(speak);
   useEffect(() => {
@@ -101,13 +150,16 @@ export function MathsWorld({ flow: given, profileId, report, language = 'en', pi
   };
 
   useEffect(() => {
+    if (!flow) return undefined;
     let current = true;
     void (async () => {
       const next = await flow.question();
-      const numbers = aim ? tableRound(await flow.round?.()) : null;
+      const numbers = tableAim ? tableRound(await flow.round?.()) : null;
+      const placed = inSets ? setRoundOf(await flow.round?.()) : null;
       if (!current) return;
       setQuestion(next);
       setAimed(numbers);
+      setSetNow(placed);
       setLoaded(true);
     })();
     return () => {
@@ -117,14 +169,14 @@ export function MathsWorld({ flow: given, profileId, report, language = 'en', pi
   }, [flow, round]);
 
   // The promise is said once, when the round's first question shows; the end is said once, when the round is over
-  const ended = loaded && question === null && aim !== undefined;
+  const ended = loaded && question === null && tableAim !== undefined;
   useEffect(() => {
-    if (!aim || !loaded || question === null || aimed === null || !promised || said.current.promise) return;
+    if (!tableAim || !loaded || question === null || aimed === null || !promised || said.current.promise) return;
     said.current.promise = true;
     say(promiseLine(aimed));
     // eslint-disable-next-line react-hooks/exhaustive-deps -- said once
-  }, [aim, loaded, question, aimed, promised]);
-  const endLine = ended ? endLineOf(aim.table, last, got, aimed) : null;
+  }, [tableAim, loaded, question, aimed, promised]);
+  const endLine = ended ? endLineOf(tableAim.table, last, got, aimed) : null;
   useEffect(() => {
     if (endLine === null || said.current.end) return;
     said.current.end = true;
@@ -136,18 +188,24 @@ export function MathsWorld({ flow: given, profileId, report, language = 'en', pi
   useEffect(() => {
     latestReport.current = report;
   });
+  // Where he is in a set: the question's place, '4 of 10' (a problem put once more is the same place), capped at the set's size
+  const place = inSets && started && question !== null && setNow !== null ? Math.min(setNow.size, setNow.asked + (question.repeat ? 0 : 1)) : null;
   useEffect(() => {
-    if (loaded) latestReport.current?.(screenReport(question));
-  }, [loaded, question]);
+    if (inSets) {
+      if (!started) latestReport.current?.(screenReport(null, { phase: 'start' }));
+      else if (loaded) latestReport.current?.(screenReport(question, { phase: question ? 'asking' : 'end', place: place ?? undefined, size: setNow?.size }));
+    } else if (loaded) latestReport.current?.(screenReport(question));
+  }, [loaded, question, inSets, started, place, setNow?.size]);
 
   // With nothing to ask, look again now and then: a review comes due while the page is open. A question showing needs no timer.
-  useVisibleInterval(() => setRound((r) => r + 1), loaded && question === null && !aim ? IDLE_LOOK_MS : null);
+  useVisibleInterval(() => setRound((r) => r + 1), loaded && question === null && !tableAim && !inSets ? IDLE_LOOK_MS : null);
 
   const check = async (answer: string, hinted: boolean) => {
-    if (!question || result) return;
+    if (!flow || !question || result) return;
     const made = await flow.answer(answer, { hinted });
     setResult({ answer: made, given: answer, hinted });
-    if (aim) {
+    if (inSets && !question.repeat) setOutcomes((all) => [...all, { counted: made.counted, place: practiceFor(question.item.problem, question.item.table) }]);
+    if (tableAim) {
       const place = practiceFor(question.item.problem, question.item.table);
       practiced.current = { asked: place, missed: made.right ? practiced.current.missed : place };
       if (made.counted && !question.repeat) setGot((n) => n + 1);
@@ -164,6 +222,81 @@ export function MathsWorld({ flow: given, profileId, report, language = 'en', pi
     setQuestion(null);
     setLoaded(false);
     setRound((r) => r + 1);
+  };
+
+  /** Starts a set (the first, "10 more", or "A gentler set"): a new flow, which reads the keep as it is now, and none of the last set's marks. */
+  const startSet = (on: SetPool = pool) => {
+    void keep.load().then((kept) => {
+      before.current = tablesOf(kept);
+    });
+    setPool(on);
+    setStarted(true);
+    setRun((r) => r + 1);
+    setResult(null);
+    setText('');
+    setHint(false);
+    setQuestion(null);
+    setLoaded(false);
+    setSetNow(null);
+    setOutcomes([]);
+    setSetEnded(null);
+  };
+
+  const choosePool = (chosen: SetPool) => {
+    setPool(chosen);
+    void setSetPool(keep, chosen);
+  };
+
+  // The start card knows what is open and solid, to say why a setting has nothing to draw on
+  useEffect(() => {
+    if (!inSets || started) return undefined;
+    let alive = true;
+    void keep.load().then((kept) => {
+      if (alive) setLevels(tableLevels(kept));
+    });
+    return () => {
+      alive = false;
+    };
+  }, [inSets, started, keep]);
+
+  // A set is over: what it moved is what is solid and open now, less what was when it started; counted once for the sitting
+  const setOver = inSets && started && loaded && question === null && setNow !== null && setNow.size > 0;
+  useEffect(() => {
+    if (!setOver || setNow === null) return undefined;
+    let alive = true;
+    void keep.load().then((kept) => {
+      if (!alive) return;
+      const now = tablesOf(kept);
+      const was = before.current ?? now;
+      sitting.current = { sets: sitting.current.sets + 1, questions: sitting.current.questions + setNow.size };
+      setSetEnded({ moved: { solid: now.solid.filter((t) => !was.solid.includes(t)), opened: now.open.filter((t) => !was.open.includes(t)) }, open: now.open, ...sitting.current });
+    });
+    return () => {
+      alive = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once for each set that is over
+  }, [setOver, run]);
+
+  const setLine =
+    setOver && setEnded !== null && setNow !== null
+      ? `${setEndLine(setNow.right, setNow.size, setEnded.moved)}${setEnded.sets >= SET_RULES.aSitting ? ` ${stopLine(setEnded.questions)}` : ''}`
+      : null;
+  useEffect(() => {
+    if (setLine !== null) say(setLine);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- said once for each end card
+  }, [setLine]);
+
+  const onEndButton = (button: EndButton) => {
+    if (button.id === 'more') startSet();
+    else if (button.id === 'gentler') {
+      void setSetPool(keep, GENTLE_POOL);
+      startSet(GENTLE_POOL);
+    } else if (button.id === 'tables') onSeeTables?.();
+    else if (button.id === 'done') onBack?.();
+    else if (onPractice) {
+      const miss = outcomes.find((outcome) => !outcome.counted && outcome.place?.table === button.table);
+      if (miss?.place) onPractice(miss.place);
+    }
   };
 
   const submit = (event: FormEvent) => {
@@ -192,28 +325,56 @@ export function MathsWorld({ flow: given, profileId, report, language = 'en', pi
   return (
     <div className="min-h-screen bg-sf-bg p-4">
       <div className="max-w-lg mx-auto">
-        <div className="flex items-center gap-2 mb-4">
+        {/* in a set the place joins the row, and the gaps close up so that the selector still fits one line at a phone's width */}
+        <div className={`flex items-center ${place === null ? 'gap-2' : 'gap-1'} mb-4`}>
           {onBack && (
             <button onClick={onBack} style={TAP} className="px-3 -ml-3 rounded-lg text-sf-muted hover:text-sf-secondary" aria-label="Go back">
               &larr;
             </button>
           )}
-          <h1 className="text-sf-heading text-xl font-bold">{aim ? makeSolidLabel(aim.table) : MATHS_SCREEN_NAME}</h1>
+          <h1 className="text-sf-heading text-xl font-bold">{tableAim ? makeSolidLabel(tableAim.table) : MATHS_SCREEN_NAME}</h1>
+          {place !== null && setNow !== null && (
+            <span data-testid="set-place" className="text-sf-muted text-xs whitespace-nowrap">
+              {placeLabel(place, setNow.size)}
+            </span>
+          )}
           {action && <div className="ml-auto">{action}</div>}
         </div>
 
-        {aim && aimed && <SolidMarks round={aimed} />}
-        {aim && aimed && promised && question !== null && !result && <SolidPromise round={aimed} />}
+        {tableAim && aimed && <SolidMarks round={aimed} />}
+        {tableAim && aimed && promised && question !== null && !result && <SolidPromise round={aimed} />}
 
-        {!loaded && <p className="text-sf-muted">One moment...</p>}
+        {inSets && !started && levels !== null && (
+          <StartCard size={SET_RULES.size} pool={pool} hasFacts={poolHasFacts(pool, levels)} onPool={choosePool} onStart={() => startSet()} onSeeTables={onSeeTables} />
+        )}
 
-        {loaded && question === null && !aim && (
+        {setLine !== null && setNow !== null && (
+          <SetEndCard
+            line={setLine}
+            marks={outcomes.map((outcome) => outcome.counted)}
+            size={setNow.size}
+            right={setNow.right}
+            card={endCardOf({
+              missedTables: outcomes.filter((o) => !o.counted && o.place !== null && (setEnded?.open ?? []).includes(o.place.table)).map((o) => (o.place as PracticeTable).table),
+              missed: setNow.size - setNow.right,
+              pool,
+              setsDone: setEnded?.sets ?? 0,
+              canPractice: onPractice !== undefined,
+              canSeeTables: onSeeTables !== undefined,
+            })}
+            onButton={onEndButton}
+          />
+        )}
+
+        {!loaded && (!inSets || started) && <p className="text-sf-muted">One moment...</p>}
+
+        {loaded && question === null && !tableAim && !(inSets && setNow !== null && setNow.size > 0) && (
           <p role="status" className="text-sf-text text-lg">
             All done for today. Come back later for more.
           </p>
         )}
 
-        {endLine !== null && aim && (
+        {endLine !== null && tableAim && (
           <SolidEnd line={endLine}>
             {last?.opened !== undefined && onOpenTable && (
               <button type="button" onClick={() => onOpenTable(last.opened as number)} style={TAP} className={`${BUTTON} bg-sf-primary text-sf-primary-text`}>
@@ -222,7 +383,7 @@ export function MathsWorld({ flow: given, profileId, report, language = 'en', pi
             )}
             {last !== null && !last.tableSolid && onPractice && (practiced.current.missed ?? practiced.current.asked) && (
               <button type="button" onClick={() => onPractice((practiced.current.missed ?? practiced.current.asked) as PracticeTable)} style={TAP} className={`${BUTTON} bg-sf-surface border border-sf-border text-sf-text`}>
-                {practiceLabel(aim.table)}
+                {practiceLabel(tableAim.table)}
               </button>
             )}
           </SolidEnd>
@@ -267,7 +428,7 @@ export function MathsWorld({ flow: given, profileId, report, language = 'en', pi
 
             {result && (
               <>
-                <Feedback result={result} question={question} aimed={aim !== undefined} />
+                <Feedback result={result} question={question} aimed={tableAim !== undefined} />
                 {/* a wrong times fact: the picture of it first, then its table in Drill, which shows no product (the fact is read from the problem; the table it was asked of is the first choice) */}
                 {(look || practice) && (
                   <div className="flex flex-wrap gap-2">
