@@ -1,6 +1,8 @@
 // src/worlds/maths/times-table-fill.tsx — Fill one times table (Kestrel, mw-g2cslw4.5): the 13 rows with their products blank and the 13 products laid out as
-// shuffled tiles. He taps a tile and then a row (or a row and then a tile): a right tile stays in its row, a wrong one goes back to the tiles. Show fills the
-// rest for him, so a child who is stuck is never left stuck. The run is learn-kit/table's (startFill, placeTile, showTheRest, fillScore). Counting is Drill's
+// shuffled tiles. He taps a tile and then a row (or a row and then a tile): a right tile stays in its row; a wrong one goes back to the tiles and marks that row Missed
+// for the round (mw-g2cslw4.25): it shows its right product and takes no more tries. Show fills the rest for him (those rows are missed too), so a child who is stuck is never
+// left stuck. When every row is right or missed the round ends with the count ('9 right, 3 missed') and 'Drill the ones I missed (3)', which runs a Drill of only those rows
+// (TableDrill's `only`) again and again until none is missed; a round with nothing missed says 'All done!' (the round is table-round.ts). The run is learn-kit/table's (startFill, placeTile, showTheRest, fillScore). Counting is Drill's
 // (design decision 4, option A, still to be confirmed by the Governor): a run's first slip writes one uncounted try for the table (recordTableMiss, maths-flow.ts); a clean Fill never counts.
 // The tray (the tiles and Show me) is a bar pinned to the bottom of the Shell's scroll box while tiles remain (mw-g2cslw4.22): it follows the rows in the page, because
 // `position: sticky; bottom: 0` pins only what would otherwise sit below the fold, so a tile and its open row are in view together and the end of the list sits above it.
@@ -16,6 +18,8 @@ import { recordTableMiss } from './maths-flow';
 import type { MathsKeep } from './maths-store';
 import { MARK_MOTION, MARK_ROW, MARK_TILE_WRONG, markAttr } from './table-mark-looks';
 import { MarkIcon } from './table-marks';
+import { missRow, missedInFill, roundEnd } from './table-round';
+import { TableDrill } from './times-table-drill';
 
 export interface TableFillProps {
   table: number;
@@ -74,6 +78,8 @@ export function TableFill({ table, keep, random = Math.random, onDone }: TableFi
   const [rights, setRights] = useState<ReadonlySet<string>>(new Set());
   const [fresh, setFresh] = useState<string | null>(null);
   const [wrong, setWrong] = useState<Wrong | null>(null);
+  /** The places of the rows a Drill of the missed ones asks: set when he taps 'Drill the ones I missed'. */
+  const [drillRows, setDrillRows] = useState<readonly string[] | null>(null);
   const wrongs = useRef(0);
   const dragRef = useRef<Drag | null>(null);
   /** Set when a press ended as a drag, so the click that follows it is not also taken as a tap. */
@@ -84,14 +90,19 @@ export function TableFill({ table, keep, random = Math.random, onDone }: TableFi
   const filledAt = useRef<string | null>(null);
 
   const score = fillScore(fill);
+  const missed = missedInFill(fill);
+  const end = roundEnd(cells.length, missed.length);
 
   const place = (tileId: number, at: string) => {
     const placed = placeTile(fill, tileId, at);
     if (!placed.changed) return;
     let next = placed.fill;
-    if (!placed.right && !fill.slipWritten) {
-      next = slipWritten(next);
-      void recordTableMiss(keep, table);
+    if (!placed.right) {
+      next = missRow(next, at); // the row is closed for the round: it shows its product and takes no second tile
+      if (!fill.slipWritten) {
+        next = slipWritten(next);
+        void recordTableMiss(keep, table);
+      }
     }
     filledAt.current = placed.right ? at : null;
     if (placed.right) {
@@ -187,6 +198,7 @@ export function TableFill({ table, keep, random = Math.random, onDone }: TableFi
     setRights(new Set());
     setFresh(null);
     setWrong(null);
+    setDrillRows(null);
   };
 
   const show = () => {
@@ -202,12 +214,15 @@ export function TableFill({ table, keep, random = Math.random, onDone }: TableFi
     setWrong(null);
   };
 
+  const missLabel = cells.find((c) => c.place === wrong?.row)?.label ?? 'That row';
   // The note sits in the tray while there is one (where he is looking), else above the rows
   const note = slipped && (
     <p role="status" data-testid="fill-note" className="text-sf-text text-lg">
-      <MarkIcon mark="wrong" /> Not that one. It goes back with the others, so try another.
+      <MarkIcon mark="wrong" /> Not that one. {missLabel} is missed for this round, so it is closed. The tile goes back with the others.
     </p>
   );
+
+  if (drillRows !== null) return <TableDrill table={table} keep={keep} only={drillRows} onDone={onDone} />;
 
   return (
     <div className="flex flex-col gap-3">
@@ -218,9 +233,14 @@ export function TableFill({ table, keep, random = Math.random, onDone }: TableFi
       {score.done && (
         <div className="flex flex-col gap-2 p-3 rounded-xl bg-sf-surface border border-sf-border">
           <p role="status" data-testid="fill-done" className="text-sf-heading text-xl font-bold">
-            Every row is filled.
+            <span data-testid="fill-round-end">{end.line}</span>
           </p>
           <div className="flex flex-wrap gap-2">
+            {end.again !== null && (
+              <button type="button" onClick={() => setDrillRows(missed)} style={TAP} className={`${BUTTON} bg-sf-primary text-sf-primary-text`}>
+                {end.again}
+              </button>
+            )}
             <button type="button" onClick={restart} style={TAP} className={`${BUTTON} bg-sf-primary text-sf-primary-text`}>
               Start again
             </button>
@@ -235,27 +255,29 @@ export function TableFill({ table, keep, random = Math.random, onDone }: TableFi
 
       <ul ref={rowsRef} aria-label={`Fill the ${table} times table`} className="flex flex-col gap-2">
         {cells.map(({ place: at, label, form }) => {
-          const state = fillOf(fill, at) === 'filled' ? 'filled' : 'empty';
-          const mark = state === 'filled' ? (rights.has(at) ? 'right' : undefined) : wrong?.row === at ? 'wrong' : undefined;
+          const filled = fillOf(fill, at) === 'filled';
+          // a filled row is right when he placed it, and missed otherwise (a wrong tile closed it, or Show me filled it)
+          const state = !filled ? 'empty' : rights.has(at) ? 'filled' : 'missed';
+          const mark = state === 'filled' ? 'right' : state === 'missed' ? 'wrong' : undefined;
           const lit = row === at || (drag?.moving && drag.over === at);
           return (
             <li key={at} data-testid={`row-${label}`} data-state={state} data-place={at} data-over={drag?.moving && drag.over === at ? 'true' : undefined} {...markAttr(mark)}>
               <button
                 key={mark === 'wrong' ? `wrong-${wrong?.n}` : 'row'}
                 type="button"
-                disabled={state === 'filled'}
+                disabled={state !== 'empty'}
                 aria-pressed={row === at}
                 onClick={() => tapRow(at)}
                 style={TAP}
                 className={`w-full flex items-center justify-between gap-3 px-4 rounded-xl border text-sf-text active:scale-[0.99] transition-transform ${
                   lit ? 'bg-sf-surface border-sf-primary border-2' : mark ? MARK_ROW[mark] : 'bg-sf-surface border-sf-border'
-                } ${mark && !lit && (mark === 'wrong' || fresh === at) ? MARK_MOTION[mark] : ''}`}
+                } ${mark && !lit && (mark === 'wrong' ? wrong?.row === at : fresh === at) ? MARK_MOTION[mark] : ''}`}
               >
                 <span className="text-lg font-bold">{label}</span>
                 <span className={`text-lg ${mark === 'right' ? 'font-bold' : ''}`}>
                   {mark === 'right' && <MarkIcon mark="right" label="Right: " />}
-                  {mark === 'wrong' && <MarkIcon mark="wrong" label="Not that one: " />}
-                  {state === 'filled' ? ` = ${form}` : ' = ?'}
+                  {mark === 'wrong' && <MarkIcon mark="wrong" label="Missed: " />}
+                  {state === 'empty' ? ' = ?' : ` = ${form}`}
                 </span>
               </button>
             </li>
