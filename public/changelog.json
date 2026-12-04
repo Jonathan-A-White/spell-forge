@@ -1,5 +1,19 @@
 [
   {
+    "version": "0.2.45",
+    "date": "2026-12-04",
+    "story": "mw-g2cslw4.93",
+    "kind": "fixed",
+    "text": "The numbers around the dot board in the Math playground now line up with their rows and columns and are no longer cut off at the edges."
+  },
+  {
+    "version": "0.2.45",
+    "date": "2026-12-04",
+    "story": "mw-g2cslw4.43",
+    "kind": "new",
+    "text": "Each open times table has a Make solid button that asks five questions of just that table, with four steps filling as you get them right."
+  },
+  {
     "version": "0.2.43",
     "date": "2026-12-04",
     "story": "mw-g2cslw4.55",
