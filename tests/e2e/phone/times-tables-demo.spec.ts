@@ -7,6 +7,8 @@
 //   5 Drill  Drill on x4, answered by the number tiles                                                     shots/demo-times-tables-5-drill.png
 //   6 Fill   Fill on x4: a product tile placed in its row                                                  shots/demo-times-tables-6-fill.png
 //   7 wrong  Math: 2 × 4 answered wrongly, with "Practice the x4 table" offered                            shots/demo-times-tables-7-wrong.png
+//   7b visualize  "Visualize it": the playground opens on 2 × 4 = 8                                          shots/demo-times-tables-7b-visualize.png
+//   7c pulled  the corner pulled one row down: 3 × 4 = 12; Done puts him back on the feedback              shots/demo-times-tables-7c-pulled.png
 //   8 landing  "Practice the x4 table": x4 opens in Drill with 2 × 4 ringed (the row '4 × 2')               shots/demo-times-tables-8-landing.png
 //
 // Math asks the times tables a fact at a time from a seed, so the walk answers each question that is not 2 × 4 with "Not sure" and goes on until 2 × 4 comes (every fact of x4
@@ -18,6 +20,7 @@ import { shot } from '../shot';
 import { leaveTheDoor } from '../door';
 import { noTapGuard } from '../tap-guard';
 import { TIMES_TABLES, mathsGraph } from '../../../src/learn/maths';
+import { VIEW_WIDTH, pegCenter, type Fact } from '../../../src/worlds/maths/playground/array-board';
 
 test.use({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block' });
 
@@ -64,7 +67,14 @@ async function byTiles(form: Locator, answer: string): Promise<void> {
   for (const digit of answer) await form.getByRole('button', { name: digit, exact: true }).click();
 }
 
-test('the times tables demo: tick, tile, list, Learn, Drill, Fill, a wrong 2 × 4 and the landing in Drill, at 390x844', async ({ page }) => {
+/** Where the corner peg of a fact is on the screen, in CSS pixels. */
+async function pegOn(page: Page, fact: Fact): Promise<{ x: number; y: number }> {
+  const box = (await page.getByRole('dialog').getByRole('img').first().boundingBox())!;
+  const at = pegCenter(fact, box.width / VIEW_WIDTH);
+  return { x: box.x + at.x, y: box.y + at.y };
+}
+
+test('the times tables demo: tick, tile, list, Learn, Drill, Fill, a wrong 2 × 4, the playground and the landing in Drill, at 390x844', async ({ page }) => {
   const pageErrors: string[] = [];
   page.on('pageerror', (error) => pageErrors.push(error.message));
   await noTapGuard(page);
@@ -201,6 +211,29 @@ test('the times tables demo: tick, tile, list, Learn, Drill, Fill, a wrong 2 × 
   await expect(practice).toBeVisible();
   await practice.scrollIntoViewIfNeeded();
   await step(page, '7-wrong');
+
+  // --- 7b visualize: "Visualize it" opens the playground on 2 × 4 = 8; 7c pulled: the corner pulled down a row makes 3 × 4 = 12; Done comes back to the feedback ---
+  await page.getByRole('button', { name: 'Visualize it' }).click();
+  const playground = page.getByRole('dialog', { name: /Playground: 2 × 4/ });
+  await expect(playground).toBeVisible();
+  await expect(playground).toHaveAttribute('data-arrival', 'done');
+  const factShown = page.getByTestId('playground-fact');
+  await expect(factShown).toHaveText('2 × 4 = 8');
+  await step(page, '7b-visualize');
+  const corner = await pegOn(page, { rows: 2, cols: 4 });
+  await page.mouse.move(corner.x, corner.y);
+  await page.mouse.down();
+  const pulled = await pegOn(page, { rows: 3, cols: 4 });
+  await page.mouse.move(pulled.x, pulled.y, { steps: 6 });
+  await expect(factShown).toHaveText('3 × 4 = 12');
+  await page.mouse.up();
+  await expect(factShown).toHaveText('3 × 4 = 12');
+  await step(page, '7c-pulled');
+  await playground.getByRole('button', { name: 'Done' }).click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(page.getByRole('status').filter({ hasText: 'Not quite yet' })).toBeVisible();
+  await expect(practice).toBeVisible();
+  await practice.scrollIntoViewIfNeeded();
 
   // --- 8 landing: x4 opens in Drill with 2 × 4 (the row '4 × 2') ringed, and no product shown ---
   await practice.click();

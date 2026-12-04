@@ -29,7 +29,7 @@ The phone project's port is derived from the worktree's path (4400 to 5399, `tes
 
 ## The times tables demo taps
 
-`tests/e2e/phone/times-tables-demo.spec.ts` (`npm run test:phone -- tests/e2e/phone/times-tables-demo.spec.ts`, mw-g2cslw4.19) walks the demo of mw-g2cslw4.8 and writes a shot of each step to `shots/demo-times-tables-<step>.png`. The same taps, in order, on his son's phone at kestrel.allmymind.org:
+`tests/e2e/phone/times-tables-demo.spec.ts` (`npm run test:phone -- tests/e2e/phone/times-tables-demo.spec.ts`, mw-g2cslw4.19) walks the demo of mw-g2cslw4.8 (with the playground step of mw-g2cslw4.60) and writes a shot of each step to `shots/demo-times-tables-<step>.png`. The same taps, in order, on his son's phone at kestrel.allmymind.org:
 
 1. Tutor > Grown-ups, the PIN (chosen the first time). Open "Math: where to start", pick "Times tables", "Start here" (so Math asks the tables). Open "Math: Times tables" and tick ×4 (untick ×1, which placing him opened) (`1-tick`).
 2. Back to Home. The "Times tables" tile (`2-tile`); tap it.
@@ -38,6 +38,7 @@ The phone project's port is derived from the worktree's path (4400 to 5399, `tes
 5. "Drill" on ×4: tap the row 4 × 3, tap the tiles 1 and 2, "Check": "Right! Well done." and the row shows = 12 (`5-drill`). Back.
 6. "Fill" on ×4: tap the tile 8, then the row 4 × 2; tap the tile 36, then the row 4 × 9 (`6-fill`).
 7. Back to Home, "Math". Answer 2 × 4 wrongly (9): "Not quite yet", and the button "Practice the x4 table" shows (`7-wrong`). The walk passes each other question with "Not sure" until 2 × 4 is asked; on the phone, any ×4 fact answered wrongly shows the button.
+   Then tap "Visualize it" (`7b-visualize`): the playground opens on 2 × 4 = 8 and fills the screen. Put a finger on the bottom-right corner dot and pull it one row down: the picture and the words change to 3 × 4 = 12 (`7c-pulled`). Two things only the phone shows: the phone's own Back (the gesture or button, not on-screen Done) closes the playground and lands on the same feedback, and each step of the pull is felt as a small tick. Tap "Done" (or Back) to return: "Not quite yet" and the buttons are as they were.
 8. Tap "Practice the x4 table": ×4 opens in Drill with the row 4 × 2 (2 × 4) ringed and no product shown (`8-landing`).
 
 The spec writes localStorage once to make 2 × 4 come quickly: every topic but Times tables is marked solid, so a sitting asks only the tables (a real child's Math mixes the other topics in).
