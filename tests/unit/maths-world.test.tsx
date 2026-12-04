@@ -606,7 +606,8 @@ describe('MathsWorld: sets of 10 (focus)', () => {
       if (!again) asked.push(problem);
       const ok = again || asked.length > misses;
       last = ok ? '' : problem;
-      type(ok ? String(productOf(problem)) : `${productOf(problem)}0`);
+      // a wrong answer is the product and one (the product and a 0 would be right for 1 × 0)
+      type(String(productOf(problem) + (ok ? 0 : 1)));
       await tap('Check');
       await screen.findByRole('status');
       if (!ok) practice.push(...names(/^Practice the x\d+ table$/));
