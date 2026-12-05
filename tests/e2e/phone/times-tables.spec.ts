@@ -437,7 +437,7 @@ test('A set of 10: the start card, ten questions with their place in the heading
     await expect(page.getByTestId('set-end').or(page.getByRole('button', { name: 'Not sure' }))).toBeVisible();
   }
   await expect(page.getByTestId('set-end')).toHaveText('These are hard right now. That is how learning starts.');
-  await expect(page.getByRole('img', { name: '0 of 10 right' })).toBeVisible();
+  await expect(page.getByRole('img', { name: '0 of 10 right', exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: '10 more' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Done' })).toBeVisible();
   // the square of his facts is under the line, with the facts of the set arriving: every first asking was a miss, so each is look again

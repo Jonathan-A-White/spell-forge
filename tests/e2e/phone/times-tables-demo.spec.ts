@@ -213,7 +213,7 @@ test('the times tables demo: tick, tile, list, Learn, Drill, Fill, a wrong 2 × 
 
   // --- 7 wrong: Math asks x4's facts; every one but 2 × 4 is passed with "Not sure"; 2 × 4 is answered 9 ---
   // The problem is drawn as text (type, hear, do) or as a picture titled with it (see).
-  const problem = (text: string) => page.getByText(text, { exact: true }).or(page.getByRole('img', { name: text })).first();
+  const problem = (text: string) => page.getByText(text, { exact: true }).or(page.getByRole('img', { name: text, exact: true })).first();
   const notSure = page.getByRole('button', { name: 'Not sure' });
   for (let asks = 0; asks < 80; asks += 1) {
     await expect(notSure).toBeVisible();

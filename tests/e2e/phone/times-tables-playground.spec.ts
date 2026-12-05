@@ -97,7 +97,7 @@ async function aWrongTwoByFour(page: Page): Promise<void> {
   await expect(page.getByRole('heading', { name: 'Math' })).toBeVisible();
 
   // every question but 2 × 4 is passed with "Not sure"; 2 × 4 is answered 9
-  const problem = (text: string) => page.getByText(text, { exact: true }).or(page.getByRole('img', { name: text })).first();
+  const problem = (text: string) => page.getByText(text, { exact: true }).or(page.getByRole('img', { name: text, exact: true })).first();
   const notSure = page.getByRole('button', { name: 'Not sure' });
   for (let asks = 0; asks < 80; asks += 1) {
     await expect(notSure).toBeVisible();
