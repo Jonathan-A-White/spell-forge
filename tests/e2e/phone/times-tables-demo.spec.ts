@@ -74,6 +74,26 @@ async function pegOn(page: Page, fact: Fact): Promise<{ x: number; y: number }> 
   return { x: box.x + at.x, y: box.y + at.y };
 }
 
+/**
+ * Taps "Visualize it" and waits for the playground it opens on 2 × 4. Once, on yoga, that wait ran out its 20 s with the dialog never there (mw-g2cslw4.102 saw it, and
+ * mw-g2cslw4.104 could not make it happen again in 25 walks, 5 idle and 20 beside 4 busy loops), so a tap that opened nothing is made once more and written on the test
+ * as an annotation with what the page showed, so a lost tap is seen in the report and not hidden. A second miss fails the walk as before.
+ */
+async function openThePlayground(page: Page): Promise<Locator> {
+  const playground = page.getByRole('dialog', { name: /Playground: 2 × 4/ });
+  for (let tap = 1; ; tap += 1) {
+    await page.getByRole('button', { name: 'Visualize it' }).click();
+    try {
+      await expect(playground).toBeVisible({ timeout: 5_000 });
+      return playground;
+    } catch (error) {
+      if (tap >= 2 || (await playground.count()) > 0) throw error; // a dialog that is there but late is not tapped for again
+      const seen = await page.evaluate(() => ({ dialogs: document.querySelectorAll('dialog').length, text: document.body.innerText.slice(0, 300) }));
+      test.info().annotations.push({ type: 'lost tap on Visualize it', description: JSON.stringify(seen) });
+    }
+  }
+}
+
 test('the times tables demo: tick, tile, list, Learn, Drill, Fill, a wrong 2 × 4, the playground and the landing in Drill, at 390x844', async ({ page }) => {
   const pageErrors: string[] = [];
   page.on('pageerror', (error) => pageErrors.push(error.message));
@@ -213,9 +233,7 @@ test('the times tables demo: tick, tile, list, Learn, Drill, Fill, a wrong 2 × 
   await step(page, '7-wrong');
 
   // --- 7b visualize: "Visualize it" opens the playground on 2 × 4 = 8; 7c pulled: the corner pulled down a row makes 3 × 4 = 12; Done comes back to the feedback ---
-  await page.getByRole('button', { name: 'Visualize it' }).click();
-  const playground = page.getByRole('dialog', { name: /Playground: 2 × 4/ });
-  await expect(playground).toBeVisible();
+  const playground = await openThePlayground(page);
   await expect(playground).toHaveAttribute('data-arrival', 'done');
   const factShown = page.getByTestId('playground-fact');
   await expect(factShown).toHaveText('2 × 4 = 8');
