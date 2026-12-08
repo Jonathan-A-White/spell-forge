@@ -65,6 +65,18 @@ const MULTI_CHAR_SUBSTITUTIONS: ReadonlyArray<[string, string]> = [
 ];
 
 /**
+ * A contraction read without its apostrophe: the one word it can only be. The substitution search below
+ * would turn arent into grant and wont into want (mw-coyi5b9), so these are read first. A contraction that
+ * is also a word (its, ill, well, lets) is not here: only a sheet can say which was meant.
+ */
+const CONTRACTIONS: ReadonlyMap<string, string> = new Map(
+  [
+    "aren't", "can't", "couldn't", "didn't", "doesn't", "don't", "hadn't", "hasn't", "haven't", "isn't", "mustn't",
+    "shouldn't", "wasn't", "weren't", "won't", "wouldn't", "i've", "you've", "you're", "we've", "they've", "they're",
+  ].map((contraction) => [contraction.replace("'", ''), contraction]),
+);
+
+/**
  * Correct common OCR misreads in a list of words.
  *
  * For each word:
@@ -82,6 +94,10 @@ export function correctOcrWords(words: string[]): string[] {
 }
 
 function correctSingleWord(word: string): string {
+  // A word with an apostrophe is a contraction as read: no substitution turns it into another word.
+  if (word.includes("'")) return word;
+  const contraction = CONTRACTIONS.get(word);
+  if (contraction !== undefined) return contraction;
   if (WORD_SET.has(word)) return word;
 
   // Try multi-character substitutions

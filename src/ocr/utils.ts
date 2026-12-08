@@ -16,7 +16,7 @@ const MAX_CONSECUTIVE_CONSONANTS = 4;
  * Steps:
  *  1. Split by whitespace / newlines
  *  2. Lowercase
- *  3. Strip non-alphabetic characters (keep internal hyphens)
+ *  3. Strip non-alphabetic characters (keep internal hyphens and apostrophes)
  *  4. Trim leftover whitespace
  *  5. Drop tokens that fail plausibility checks (too short, no vowels,
  *     excessive consonant clusters, or repeated characters)
@@ -44,18 +44,19 @@ export function cleanWords(rawText: string): string[] {
  * Normalize a single token:
  *  - lowercase
  *  - strip leading / trailing non-alpha characters
- *  - remove non-alpha characters that are NOT internal hyphens
+ *  - remove non-alpha characters that are NOT internal hyphens or apostrophes
+ *    (a curly apostrophe is read as a straight one: can't, aren't, you've)
  */
-function normalizeToken(token: string): string {
-  const lowered = token.toLowerCase();
+export function normalizeToken(token: string): string {
+  const lowered = token.toLowerCase().replace(/[\u2018\u2019\u02bc\u00b4`]/g, "'");
 
-  // Keep only alphabetic chars and hyphens that sit between letters
+  // Keep only alphabetic chars and hyphens or apostrophes that sit between letters
   let out = '';
   for (let i = 0; i < lowered.length; i++) {
     const ch = lowered[i];
     if (isAlpha(ch)) {
       out += ch;
-    } else if (ch === '-' && i > 0 && i < lowered.length - 1 && isAlpha(lowered[i - 1]) && isAlpha(lowered[i + 1])) {
+    } else if ((ch === '-' || ch === "'") && i > 0 && i < lowered.length - 1 && isAlpha(lowered[i - 1]) && isAlpha(lowered[i + 1])) {
       out += ch;
     }
   }
@@ -72,7 +73,7 @@ function normalizeToken(token: string): string {
  *  - Must not have more than MAX_CONSECUTIVE_CONSONANTS consonants in a row
  *  - Must not consist of the same character repeated (e.g. "rrr", "eee")
  */
-function isPlausibleWord(word: string): boolean {
+export function isPlausibleWord(word: string): boolean {
   if (ALLOWED_SHORT_WORDS.has(word)) return true;
   if (word.length < MIN_WORD_LENGTH) return false;
 
@@ -83,7 +84,7 @@ function isPlausibleWord(word: string): boolean {
 
   for (let i = 0; i < word.length; i++) {
     const ch = word[i];
-    if (ch === '-') {
+    if (ch === '-' || ch === "'") {
       consecutiveConsonants = 0;
       continue;
     }
@@ -136,7 +137,7 @@ export function filterImportWords(
   const blocked = new Set<string>();
   for (const phrase of filterPhrases) {
     for (const token of phrase.split(/\s+/)) {
-      const normalized = token.toLowerCase().replace(/[^a-z-]/g, '');
+      const normalized = token.toLowerCase().replace(/[\u2018\u2019]/g, "'").replace(/[^a-z'-]/g, '');
       if (normalized.length > 0) {
         blocked.add(normalized);
       }

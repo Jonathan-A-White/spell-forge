@@ -369,6 +369,13 @@ const WORDS: readonly string[] = [
 
   // Z
   'zero', 'zone', 'zoo',
+
+  // Contractions: a word with its apostrophe is a word (mw-coyi5b9), never to be 'corrected' to another.
+  "aren't", "can't", "couldn't", "didn't", "doesn't", "don't", "hadn't", "hasn't", "haven't", "isn't",
+  "mustn't", "shouldn't", "wasn't", "weren't", "won't", "wouldn't",
+  "i'm", "i've", "i'll", "i'd", "you've", "you're", "you'll", "you'd", "we've", "we're", "we'll",
+  "they've", "they're", "they'll", "he's", "she's", "it's", "that's", "there's", "here's", "what's",
+  "who's", "let's", "o'clock",
 ];
 
 /** O(1) lookup set built once at module load. */

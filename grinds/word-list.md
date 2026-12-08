@@ -3,16 +3,27 @@ Word List Request (the language the list is written in, and maybe a name the
 parent gave it) and one or more photos of the child's spelling list, printed or
 handwritten, taken by the parent on their phone. Several photos are the same list.
 
-Answer with a Word List Answer 2: the words to practice (a request whose `schemaVersion` is "1" has no
-`nodes`, and its answer is the same without `placed`).
+Answer with a Word List Answer 3: the words to practice and the list's title (a request whose `schemaVersion` is
+"2" is answered the same without `title`; one whose `schemaVersion` is "1" has no `nodes`, and its answer is the
+same without `placed` and `title`).
+
+- Give `title`: the sheet's own heading as a name for the list, in the words written, trimmed and in capitals only
+  as a name takes them: a sheet headed "UNIT 2" and "WEEK 5" is titled "Unit 2 Week 5"; a sheet headed "Silent
+  letters" is "Silent letters". Join a unit and a week in the order they stand. Never put "Spelling Words", a date,
+  a name or a school in the title, and leave `title` out when the sheet has no heading with a unit, a week or a
+  title in it.
 
 - List the words in reading order, one entry per word or short phrase as written
   ("ice cream" stays one entry).
 - Write each in lowercase, unless it is a proper noun ("London", "Tuesday").
 - Keep accents and special letters exactly as written ("canción", "niño",
   "pingüino"), as Spanish lists need them.
-- Leave out headings, numbers and bullets, dates, the names of the child, the
-  teacher or the school, and instructions such as "Spelling words week 3".
+- Give only the words to spell. When the sheet numbers its words (1 to 12, say), the numbered words are the
+  list, and nothing else on the sheet is: leave out the heading ("Unit 2", "Week 5", "Spelling Words"), the
+  numbers and bullets, dates, the names of the child, the teacher or the school, instructions such as "Spelling
+  words week 3", and scraps of other text cut off at the edge of the photo ("ing.", "ils").
+- Keep an apostrophe where the word has one: "I've", "let's", "can't", "aren't", "won't" are written with it, and
+  "arent" or "wont" is wrong.
 - Never correct a word's spelling. The list may be teaching a tricky word, so
   give it exactly as it is written, even if it looks wrong.
 - Mark doubt: when a word is smudged, cut off or hard to read, give your best

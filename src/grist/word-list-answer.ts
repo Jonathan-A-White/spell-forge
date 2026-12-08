@@ -1,9 +1,12 @@
 // The word-list grind (grinds/word-list.json): what the mill is asked, and the shape of what
-// comes back. isWordListAnswer matches grinds/word-list-answer-2.schema.json exactly, which is
-// version 1's answer with an optional `placed` (each word's node on the spelling graph); the unit
-// test holds the two together. The app asks version 2; an import sent as version 1 before is still read.
+// comes back. isWordListAnswer matches grinds/word-list-answer-3.schema.json exactly, which is
+// version 2's answer with an optional `title` (the sheet's heading, which names the list), and version 2
+// is version 1's with an optional `placed` (each word's node on the spelling graph); the unit test holds
+// them together. The app asks version 3; an import sent as version 1 or 2 before is still read.
 
-export const WORD_LIST_GRIND = { app: 'spellforge', kind: 'word-list', v: '2' } as const;
+export const WORD_LIST_GRIND = { app: 'spellforge', kind: 'word-list', v: '3' } as const;
+
+const MAX_TITLE = 60;
 
 export interface WordListAnswer {
   /** The words to practise, in reading order; empty when nothing was readable. */
@@ -12,12 +15,14 @@ export interface WordListAnswer {
   confidence?: number;
   /** One plain sentence for the parent. */
   notes?: string;
+  /** Version 3: the sheet's heading as a name ('Unit 2 Week 5'); left out when it has none. */
+  title?: string;
   /** Version 2: the node of the spelling graph each word practises (left out when none fits). */
   placed?: { word: string; node?: string }[];
 }
 
 const MAX_WORDS = 200;
-const ALLOWED_KEYS = new Set(['words', 'confidence', 'notes', 'placed']);
+const ALLOWED_KEYS = new Set(['words', 'confidence', 'notes', 'placed', 'title']);
 
 function isPlaced(entry: unknown): boolean {
   if (typeof entry !== 'object' || entry === null || Array.isArray(entry)) return false;
@@ -31,13 +36,14 @@ export function isWordListAnswer(value: unknown): value is WordListAnswer {
   const answer = value as Record<string, unknown>;
   if (Object.keys(answer).some((key) => !ALLOWED_KEYS.has(key))) return false;
 
-  const { words, confidence, notes, placed } = answer;
+  const { words, confidence, notes, placed, title } = answer;
   if (!Array.isArray(words) || words.length > MAX_WORDS) return false;
   if (!words.every((word) => typeof word === 'string' && word.length > 0)) return false;
   if (confidence !== undefined) {
     if (typeof confidence !== 'number' || !(confidence >= 0 && confidence <= 1)) return false;
   }
   if (notes !== undefined && typeof notes !== 'string') return false;
+  if (title !== undefined && (typeof title !== 'string' || title.length > MAX_TITLE)) return false;
   if (placed !== undefined && (!Array.isArray(placed) || placed.length > MAX_WORDS || !placed.every(isPlaced))) return false;
   return true;
 }

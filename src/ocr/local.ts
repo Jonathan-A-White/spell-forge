@@ -1,7 +1,8 @@
 // src/ocr/local.ts — Local OCR provider (pluggable recognizer, wraps Tesseract.js interface)
 
 import type { OcrProvider, OcrResult } from '../contracts/types.ts';
-import { cleanWords, normalizeWhitespace } from './utils.ts';
+import { cleanImportedList } from './import-clean.ts';
+import { normalizeWhitespace } from './utils.ts';
 import { correctOcrWords } from './spell-check.ts';
 import { isLikelyGarbage, scoreRecognizedText } from './preprocess.ts';
 
@@ -53,7 +54,9 @@ export class LocalOcrProvider implements OcrProvider {
 
     const { text, confidence } = await this.recognizer(image);
     const rawText = normalizeWhitespace(text);
-    const words = correctOcrWords(cleanWords(rawText));
+    // The lines of the read are kept for the clean-up: they tell the heading from the numbered words.
+    const cleaned = cleanImportedList(text, { ocr: true });
+    const words = correctOcrWords(cleaned.words);
 
     // Refuse to return noise. Tesseract confidence is not a usable signal
     // here (it reports up to 95 on garbage), so gate on whether the output
@@ -65,6 +68,7 @@ export class LocalOcrProvider implements OcrProvider {
     return {
       rawText,
       words,
+      ...(cleaned.name ? { name: cleaned.name } : {}),
       confidence,
       source: 'local',
     };

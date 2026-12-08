@@ -2,13 +2,15 @@
 
 import { useState, useCallback, useEffect, useMemo, useRef } from 'react';
 import type { WordList } from '../../contracts/types';
-import { wordRepo } from '../../data/repositories';
+import { wordListRepo, wordRepo } from '../../data/repositories';
+import { cleanImportedList } from '../../ocr';
 import type { OcrManager } from '../../ocr';
 import { getAllLanguages, getLanguageConfig, DEFAULT_LANGUAGE } from '../../i18n/language-registry.ts';
 import { FormDoor, type FormTutor } from '../tutor/form-door';
 import { LIST_FORM, saveListCommand, readList, type ListValues } from '../tutor/form-commands';
 import { normalizeWords } from './add-words';
 import { startPhotoImport, usePhotoImportStatus } from './photo-import';
+import { isDefaultListName, photoListName } from './list-name';
 
 interface ListEditorProps {
   list?: WordList | null;
@@ -83,6 +85,31 @@ export function ListEditor({ list, existingWords, ocrManager, profileId, onCreat
     });
   }, []);
 
+  /** The sheet's heading may have named the list while it was read: the field takes it unless the parent has named the list since. */
+  const absorbListName = useCallback(async (listId: string) => {
+    const saved = await wordListRepo.getById(listId);
+    if (!saved) return;
+    setName((current) => (isDefaultListName(current) && !isDefaultListName(saved.name) ? saved.name : current));
+  }, []);
+
+  /** Pasted lines are a sheet: numbered words only, heading words dropped, and the heading names a list that has no name yet. */
+  const handleWordsPaste = useCallback((e: React.ClipboardEvent<HTMLTextAreaElement>) => {
+    const text = e.clipboardData.getData('text');
+    if (!/\r?\n/.test(text)) return;
+    const cleaned = cleanImportedList(text);
+    if (cleaned.words.length === 0) return;
+    e.preventDefault();
+    const field = e.currentTarget;
+    const { selectionStart, selectionEnd } = field;
+    const pasted = cleaned.words.join('\n');
+    setWordsText((current) => {
+      const before = current.slice(0, selectionStart);
+      const after = current.slice(selectionEnd);
+      return `${before}${before !== '' && !before.endsWith('\n') ? '\n' : ''}${pasted}${after !== '' && !after.startsWith('\n') ? '\n' : ''}${after}`;
+    });
+    if (cleaned.name) setName((current) => (isDefaultListName(current) ? cleaned.name as string : current));
+  }, []);
+
   const handlePhotoSelected = useCallback(async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     const input = e.target;
@@ -105,6 +132,7 @@ export function ListEditor({ list, existingWords, ocrManager, profileId, onCreat
       setUsedCamera(true);
       await startPhotoImport({ listId: target.id, profileId, file, language }, { ocrManager });
       await absorbLandedWords(target.id);
+      await absorbListName(target.id);
     } catch (err) {
       setImportError(err instanceof Error ? err.message : 'Failed to read image');
     } finally {
@@ -112,15 +140,18 @@ export function ListEditor({ list, existingWords, ocrManager, profileId, onCreat
       // Reset input so the same file can be re-selected
       input.value = '';
     }
-  }, [ocrManager, profileId, savedList, onCreateList, name, testDate, language, absorbLandedWords]);
+  }, [ocrManager, profileId, savedList, onCreateList, name, testDate, language, absorbLandedWords, absorbListName]);
 
   // Words that land while the editor is open, once the import stops reading.
   const wasReading = useRef(false);
   useEffect(() => {
     const isReading = importStatus === 'reading';
-    if (wasReading.current && !isReading && savedList) void absorbLandedWords(savedList.id);
+    if (wasReading.current && !isReading && savedList) {
+      void absorbLandedWords(savedList.id);
+      void absorbListName(savedList.id);
+    }
     wasReading.current = isReading;
-  }, [importStatus, savedList, absorbLandedWords]);
+  }, [importStatus, savedList, absorbLandedWords, absorbListName]);
 
   const wordCount = wordsText
     .split(/[\n,]+/)
@@ -292,6 +323,7 @@ export function ListEditor({ list, existingWords, ocrManager, profileId, onCreat
           <textarea
             value={wordsText}
             onChange={(e) => setWordsText(e.target.value)}
+            onPaste={handleWordsPaste}
             rows={10}
             placeholder={language === 'es'
               ? "casa\nmonta\u00f1a\nfamilia\ncaf\u00e9"
@@ -314,13 +346,6 @@ export function ListEditor({ list, existingWords, ocrManager, profileId, onCreat
       </div>
     </div>
   );
-}
-
-const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-
-/** The name a list gets when the parent picks a photo before typing one, e.g. 'Photo list 1 Oct'. */
-function photoListName(date: Date): string {
-  return `Photo list ${date.getDate()} ${MONTHS[date.getMonth()]}`;
 }
 
 function formatDate(date: Date): string {

@@ -1,0 +1,9 @@
+{
+  "about": "A printed spelling list headed 'Unit 3, WK 6', asked as version 3: the answer carries the heading as the list's title, and the words come back without it.",
+  "request": { "schemaVersion": "3", "requestType": "word-list", "language": "en", "nodes": [{"id":"short-vowel-dge","name":"dge, like badge","patterns":["dge"]}] },
+  "photos": ["spelling-list.jpg"],
+  "expect": {
+    "title": { "matches": "(?i)^unit 3,? (wk|week) 6$" },
+    "words": ["badge", "edge", "judge", "pace", "mice", "peace", "huge", "giraffe", "gems", "price", "celebrate", "emergency", "message", "group", "almost"]
+  }
+}

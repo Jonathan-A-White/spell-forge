@@ -1,7 +1,8 @@
 // src/ocr/remote.ts — Remote server fallback OCR provider
 
 import type { OcrProvider, OcrResult } from '../contracts/types.ts';
-import { cleanWords, normalizeWhitespace } from './utils.ts';
+import { cleanImportedList } from './import-clean.ts';
+import { normalizeWhitespace } from './utils.ts';
 import { correctOcrWords } from './spell-check.ts';
 
 export class RemoteOcrProvider implements OcrProvider {
@@ -42,11 +43,13 @@ export class RemoteOcrProvider implements OcrProvider {
 
     const data = (await response.json()) as { text: string; confidence: number };
     const rawText = normalizeWhitespace(data.text);
-    const words = correctOcrWords(cleanWords(rawText));
+    const cleaned = cleanImportedList(data.text, { ocr: true });
+    const words = correctOcrWords(cleaned.words);
 
     return {
       rawText,
       words,
+      ...(cleaned.name ? { name: cleaned.name } : {}),
       confidence: data.confidence,
       source: 'remote',
     };

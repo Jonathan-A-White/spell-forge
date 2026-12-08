@@ -12,12 +12,13 @@ import { db } from '../../data/db';
 import { sortNewestFirst } from '../../core/sort-with-tie-break';
 import { bsvWalletRepo, profileRepo, wordListRepo } from '../../data/repositories';
 import { setVisibleInterval } from '../../shell/visible-interval';
-import { filterImportWords } from '../../ocr';
+import { cleanImportedList, filterImportWords } from '../../ocr';
 import type { OcrManager } from '../../ocr';
 import { WORD_LIST_GRIND, gristConfig, isWordListAnswer, readAnswer, sendGrist, shrinkPhoto } from '../../grist';
 import type { GristPhoto, ReadAnswerParams, ReadAnswerResult, WordListAnswer } from '../../grist';
 import { placeWords, requestNodes, type WordClaim } from '../../learn/spelling';
 import { addWordsToList, normalizeWords } from './add-words';
+import { isDefaultListName } from './list-name';
 
 /** How long the factory has before the device reads the photo itself (Q4 B). */
 export const PHOTO_IMPORT_DEADLINE_MS = 120_000;
@@ -73,15 +74,29 @@ function claimsOf(answer: WordListAnswer): WordClaim[] {
   return answer.words.map((word) => ({ word, ...(answer.placed ? { node: named.get(word.trim().toLowerCase()) ?? null } : {}) }));
 }
 
-/** Lands words in the import's list (heading words filtered out), each placed on the spelling graph; false when there was nothing to land. */
-async function landWords(row: PhotoImport, words: string[], claims: readonly WordClaim[] = []): Promise<boolean> {
+/** The title a sheet gives its list: what the factory answered, else the heading the clean-up read; null for none. */
+function titleOf(title: string | undefined): string | null {
+  const trimmed = (title ?? '').replace(/\s+/g, ' ').trim();
+  return trimmed === '' ? null : trimmed.slice(0, 60);
+}
+
+/**
+ * Lands words in the import's list, each placed on the spelling graph; false when there was nothing to land.
+ * The words come through cleanImportedList (numerals and heading lines dropped, apostrophes kept) and the profile's
+ * heading words; a list still on its default name (or none) takes the sheet's heading as its name.
+ */
+async function landWords(row: PhotoImport, words: string[], claims: readonly WordClaim[] = [], title?: string): Promise<boolean> {
   const profile = await profileRepo.getById(row.profileId);
   const phrases = profile?.importFilterWords ?? [];
   // Lowercase first: the filter compares against lowercase heading words.
-  const clean = normalizeWords(words);
+  const cleaned = cleanImportedList(words);
+  const clean = normalizeWords(cleaned.words);
   const kept = phrases.length > 0 ? filterImportWords(clean, phrases) : clean;
   if (kept.length === 0) return false;
-  if (!(await wordListRepo.getById(row.listId))) return false;
+  const list = await wordListRepo.getById(row.listId);
+  if (!list) return false;
+  const heading = titleOf(title) ?? cleaned.name;
+  if (heading && isDefaultListName(list.name)) await wordListRepo.update(list.id, { name: heading });
   const named = new Map(claims.map((claim) => [claim.word.trim().toLowerCase(), claim.node]));
   const placed = placeWords(kept.map((word) => ({ word, node: named.get(word) })));
   await addWordsToList({ listId: row.listId, profileId: row.profileId, words: kept, placed });
@@ -96,7 +111,7 @@ async function readOnDevice(id: string, deps: PhotoImportDeps): Promise<void> {
   try {
     if (row.photo) {
       const result = await deps.ocrManager.extractWords(new Blob([row.photo], { type: row.mime }));
-      landed = await landWords(row, result.words);
+      landed = await landWords(row, result.words, [], result.name);
     }
   } catch {
     landed = false;
@@ -119,7 +134,7 @@ async function readFromFactory(row: PhotoImport, deps: PhotoImportDeps, key: Pri
   const current = await db.photoImports.get(row.id);
   if (!current || current.status !== 'reading') return;
 
-  if (result.answer.status === 'answered' && (await landWords(current, result.answer.answer.words, claimsOf(result.answer.answer)))) {
+  if (result.answer.status === 'answered' && (await landWords(current, result.answer.answer.words, claimsOf(result.answer.answer), result.answer.answer.title))) {
     await settle(row.id, 'factory');
     return;
   }

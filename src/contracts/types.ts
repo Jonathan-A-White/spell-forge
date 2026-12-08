@@ -224,6 +224,8 @@ export interface AdaptiveAction {
 export interface OcrResult {
   rawText: string;
   words: string[];
+  /** The list's name as its heading reads ('Unit 2 Week 5'); absent when the sheet has no heading. */
+  name?: string;
   confidence: number;   // 0.0-1.0
   source: 'local' | 'remote';
 }

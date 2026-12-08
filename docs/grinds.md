@@ -9,7 +9,7 @@ the same story (CLAUDE.md, "Grind examples"). The vault sheet is pwa-best-practi
 | --- | --- | --- |
 | `tutor-turn`, `tutor-talk` | the tutor's reply to a child's turn or message | `src/grist/in-flight.ts`, `src/features/tutor`, `src/features/front-door` |
 | `parent-ask` | a grown-up's question about the child's sessions | `src/grist/parent-ask.ts` |
-| `word-list` | the words of a photographed list, each placed on the spelling graph | `src/grist/word-list-answer.ts`, `src/learn/spelling/place-words.ts` |
+| `word-list` | the words of a photographed list (only the spelling words, apostrophes kept) with its heading as `title`, each word placed on the spelling graph | `src/grist/word-list-answer.ts`, `src/learn/spelling/place-words.ts` |
 | `mnemonic-picture` | one SVG for a spelling or maths node, once | `src/learn/mnemonic-pictures.ts` |
 | `maker-request` | a request to the makers | `src/features/requests` |
 | `spelling-items` | fresh words for a spelling pattern whose words he has all seen | `src/grist/spelling-items.ts`, `src/learn/fresh-store.ts` |
@@ -42,3 +42,14 @@ Examples: `avoids-seen` (the dge pattern with six words seen: none written again
 pattern, where place-words cannot place on a lone letter). Run with `mw grist eval spellforge spelling-items --example avoids-seen`. The eval
 cases in `grinds/spelling-items.eval/<case>/` (`input.json` is the request, `expected.json` the words that must not appear) are checked against the
 request schema by `tests/unit/spelling-items.test.ts`.
+
+## word-list: the sheet's heading and only its spelling words (mw-coyi5b9)
+
+Version 3 of the answer adds `title` (the sheet's heading as a name: "Unit 2 Week 5"; left out when it has none); versions 1 and 2 are still read
+(`isWordListAnswer` takes an answer with no `title`). The instructions give only the numbered words when a sheet numbers them, keep apostrophes, and
+leave out the heading, numerals and edge scraps. Every way a list comes in goes through ONE clean-up, `cleanImportedList` (`src/ocr/import-clean.ts`):
+the photo read on the device (`LocalOcrProvider`, `RemoteOcrProvider`, with `ocr: true`: the lines of the recognizer's text kept), the factory's
+words (`landWords` in `src/features/word-lists/photo-import.ts`), and text pasted into the list editor's words (`handleWordsPaste`). It gives the
+words and the heading's name; a list still on its default name ('Photo list 8 Dec', or none) takes the name (`isDefaultListName`), a name the parent
+typed is never replaced. A QR code (already a Kestrel list) and the tutor's form fill are not callers. The spell check reads a contraction written
+without its apostrophe as the contraction (arent is aren't, never grant). Example: `printed-list-title`.
