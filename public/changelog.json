@@ -1,5 +1,12 @@
 [
   {
+    "version": "0.2.60",
+    "date": "2026-12-08",
+    "story": "mw-3mqlpek",
+    "kind": "fixed",
+    "text": "Importing a two-column numbered word sheet from a photo now keeps just the sheet's words, in order, with no stray bits."
+  },
+  {
     "version": "0.2.59",
     "date": "2026-12-08",
     "story": "mw-4pwcuzl",
