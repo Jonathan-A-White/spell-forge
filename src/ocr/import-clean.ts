@@ -32,7 +32,7 @@ const STRUCTURE = new Set(['spelling', 'words', 'word', 'unit', 'week', 'lesson'
 const ALWAYS_STRUCTURE = new Set(['spelling', 'words', 'unit', 'lesson']);
 
 const NUMBERED = /^[([]?\d{1,3}\s*[.):\]-]\s*(\S.*)$|^\d{1,3}\s+(\S.*)$/;
-const BULLETED = /^[•·●▪◦*–—-]\s*(\S.*)$/;
+const BULLETED = /^(?:[•·●▪◦]\s*|[*–—-]\s+)(\S.*)$/;
 const NUMERAL_ONLY = /^[([]?\d{1,3}[.):\])]?$/;
 /** 'Unit 2', 'Week 5', 'Lesson 12': the part of a heading that names a list. */
 const NUMBERED_HEADING = /\b(unit|week|lesson|chapter|set|term|day|list|test)\s*\.?\s*#?(\d{1,3})\b/gi;
