@@ -1,5 +1,12 @@
 [
   {
+    "version": "0.2.59",
+    "date": "2026-12-08",
+    "story": "mw-4pwcuzl",
+    "kind": "fixed",
+    "text": "a photo of a word list whose numbers were read as letters (like \"l.\" for \"1.\") now still gives just the numbered words."
+  },
+  {
     "version": "0.2.58",
     "date": "2026-12-08",
     "story": "mw-coyi5b9",
