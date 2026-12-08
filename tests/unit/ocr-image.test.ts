@@ -19,6 +19,10 @@ import type { ImageOps, OcrBox } from '../../src/ocr/preprocess.ts';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 
+// Node is not the phone's path (mw-1ycslbv): every photo here is read again in real Chromium through the app's own
+// 'Import from photo', canvas and worker, by tests/e2e/ocr-real-photos-on-device.spec.ts and, for his Unit 2 Week 5
+// photo, tests/e2e/unit2-photo-on-device.spec.ts.
+
 // All words visible in the fixture image after cleanWords + spell-check processing:
 // - "Unit 3, WK 6" header → "unit" (3/wk/6 filtered as non-alpha or too short)
 // - 10 spelling words: badge edge judge pace mice peace huge giraffe gems price
