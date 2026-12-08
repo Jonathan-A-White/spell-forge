@@ -11,15 +11,14 @@
 //
 //   npm run test:e2e -- unit2-photo-on-device
 
-import { test, expect, type Page } from '@playwright/test';
+import { test, expect } from '@playwright/test';
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import sharp from 'sharp';
-import { leaveTheDoor } from './door';
+import { importOnDevice, openWordLists } from './photo-on-device';
 import { noTapGuard } from './tap-guard';
 
-const APP_PATH = '/spell-forge/';
 const UNIT2_PHOTO =
   process.env.MW_UNIT2_PHOTO ??
   join(homedir(), '.local/state/mw/postern/inbox/direct-e454a56be1f32341341a27f583b86699c1c3824af8e56170a548f842d4fee391-2.jpg');
@@ -27,37 +26,12 @@ const UNIT2_PHOTO =
 /** The twelve words in the order the sheet numbers them (mw-3mqlpek AC2). */
 const WORDS = ["i've", "let's", "can't", "aren't", "didn't", "won't", "couldn't", "wouldn't", "you've", "doesn't", 'contain', 'front'];
 
-async function completeOnboarding(page: Page): Promise<void> {
-  await page.goto(APP_PATH);
-  await expect(page.getByText('Welcome to Kestrel!')).toBeVisible();
-  await page.getByPlaceholder('Enter your name').fill('Photo Reader');
-  await page.getByRole('button', { name: 'Next' }).click();
-  await page.getByRole('button', { name: 'Start Forging!' }).click();
-  await leaveTheDoor(page);
-  await page.getByRole('button', { name: /My Words/ }).click();
-  await expect(page.getByRole('heading', { name: 'Word Lists' })).toBeVisible();
-}
-
-/** Picks the photo in a new list's 'Import from photo' and gives what the editor shows once it is 'Read on this device'. */
-async function importOnDevice(page: Page, photo: string): Promise<{ name: string; words: string[] }> {
-  await page.getByRole('button', { name: '+ New' }).click();
-  await expect(page.getByRole('heading', { name: 'New Word List' })).toBeVisible();
-  await expect(page.getByTestId('camera-import-btn')).toHaveText(/Import from photo/);
-  await page.getByTestId('camera-file-input').setInputFiles(photo);
-  await expect(page.getByRole('status').filter({ hasText: 'Read on this device' })).toBeVisible({ timeout: 280_000 });
-  const name = await page.getByPlaceholder('e.g., Week 12').inputValue();
-  const words = (await page.locator('textarea').inputValue()).split('\n').map((word) => word.trim()).filter(Boolean);
-  await page.getByRole('button', { name: 'Cancel' }).click();
-  await expect(page.getByRole('heading', { name: 'Word Lists' })).toBeVisible();
-  return { name, words };
-}
-
 test.describe('his Unit 2 Week 5 photo, read on the device in the browser (mw-1ycslbv)', () => {
   test.skip(!existsSync(UNIT2_PHOTO), 'his photo is only on the laptop');
 
   test.beforeEach(async ({ page }) => {
     await noTapGuard(page);
-    await completeOnboarding(page);
+    await openWordLists(page);
   });
 
   test('AC1: the photo as Postern brought it names the list Unit 2 Week 5 and gives the twelve words in order', async ({ page }) => {
