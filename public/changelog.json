@@ -1,5 +1,12 @@
 [
   {
+    "version": "0.2.61",
+    "date": "2026-12-08",
+    "story": "mw-coowtsp",
+    "kind": "fixed",
+    "text": "Importing his Unit 2 Week 5 sheet from a photo now names the list from the heading, 'Unit 2 Week 5'."
+  },
+  {
     "version": "0.2.60",
     "date": "2026-12-08",
     "story": "mw-3mqlpek",
