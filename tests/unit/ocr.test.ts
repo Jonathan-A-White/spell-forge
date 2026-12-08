@@ -1,6 +1,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import { cleanWords, normalizeWhitespace, filterImportWords } from '../../src/ocr/utils.ts';
 import { cleanImportedList } from '../../src/ocr/import-clean.ts';
+import { DEVICE_READ_TEXT, DEVICE_READ_WORDS } from '../fixtures/ocr/unit-2-week-5-device-read';
 import { SHEET_NAME, SHEET_TEXT, SHEET_WORDS } from '../fixtures/ocr/unit-2-week-5-sheet';
 import { correctOcrWords } from '../../src/ocr/spell-check.ts';
 import { LocalOcrProvider } from '../../src/ocr/local.ts';
@@ -1268,5 +1269,109 @@ describe('the on-device read of his sheet (mw-coyi5b9)', () => {
     expect(result.words).toEqual(SHEET_WORDS);
     expect(result.name).toBe(SHEET_NAME);
     for (const bad of ['a', 'spelling', 'words', 'i', 'ils', 'grant', 'want', 'ing']) expect(result.words).not.toContain(bad);
+  });
+});
+
+// ─── His real Unit 2 Week 5 photo, as the device reader gives it (mw-3mqlpek) ───
+
+describe('the device read of his real Unit 2 Week 5 photo (mw-3mqlpek)', () => {
+  it('gives exactly the twelve words, in the sheet\'s order, across the two columns, and no scrap', () => {
+    const cleaned = cleanImportedList(DEVICE_READ_TEXT, { ocr: true });
+    expect(cleaned.words).toEqual(DEVICE_READ_WORDS);
+    for (const bad of ['i', 'ils', 'ing', 'e', 'unit', 'spelling', 'words']) expect(cleaned.words).not.toContain(bad);
+  });
+
+  it('gives no name when the reader did not read the heading\'s numbers', () => {
+    // The reader gave 'UNIT | |': the 2, WEEK and 5 are not in its text, so the list keeps its default name.
+    expect(cleanImportedList(DEVICE_READ_TEXT, { ocr: true }).name).toBeNull();
+  });
+
+  it("names the list 'Unit 2 Week 5' when the reader gives the heading", () => {
+    const withHeading = DEVICE_READ_TEXT.replace('UNIT | |', 'UNIT 2 WEEK 5');
+    expect(cleanImportedList(withHeading, { ocr: true })).toEqual({ name: SHEET_NAME, words: DEVICE_READ_WORDS });
+  });
+
+  it('is what the on-device provider lands', async () => {
+    const provider = new LocalOcrProvider(async () => ({ text: DEVICE_READ_TEXT, confidence: 0.6 }));
+    const result = await provider.extractWords(new Blob(['x']));
+    expect(result.words).toEqual(DEVICE_READ_WORDS);
+  });
+});
+
+describe('the recognizer text keeps its lines and its list numbers (mw-3mqlpek)', () => {
+  const blocksFor = (lines: Array<Array<[string, number]>>): OcrBlockInfo[] => [
+    { paragraphs: [{ lines: lines.map((words) => ({ words: words.map(([text, confidence]) => ({ text, confidence })) })) }] },
+  ];
+
+  it('keeps a numbered line whole: the line breaks and the numerals', () => {
+    const blocks = blocksFor([[['1.', 90], ["I've", 90]], [['2.', 90], ["let's", 90], ['8.', 90], ["wouldn't", 90]]]);
+    expect(filterLowConfidenceWords("1. I've\n2. let's 8. wouldn't", blocks)).toBe("1. I've\n2. let's 8. wouldn't");
+  });
+
+  it('keeps a numeral of any shape the sheet uses, and drops one the recognizer is unsure of', () => {
+    const blocks = blocksFor([[['|.', 63], ['cat', 90], ['9', 20], ['dog', 90]]]);
+    expect(filterLowConfidenceWords('|. cat 9 dog', blocks)).toBe('|. cat dog');
+  });
+
+  it('still drops letterless noise that is not a list number', () => {
+    const blocks = blocksFor([[['cat', 90], ['=', 96], ['§', 91]]]);
+    expect(filterLowConfidenceWords('cat = §', blocks)).toBe('cat');
+  });
+});
+
+describe('cleanImportedList: the shapes the device reader gives a numbered sheet (mw-3mqlpek)', () => {
+  const clean = (text: string) => cleanImportedList(text, { ocr: true });
+
+  it('a numeral dropped: the unnumbered line between two numbers that skip one is that word', () => {
+    expect(clean("UNIT 2\nWEEK 5\n1. cat\n2. dog\naren't\n4. fish\n5. frog\nils")).toEqual({
+      name: 'Unit 2 Week 5',
+      words: ['cat', 'dog', "aren't", 'fish', 'frog'],
+    });
+  });
+
+  it('a scrap between two numbers that do not skip one is not a word', () => {
+    expect(clean('1. cat\n2. dog\nfe\n3. fish').words).toEqual(['cat', 'dog', 'fish']);
+  });
+
+  it('a numeral misread as other digits or letters still starts its word', () => {
+    expect(clean('1. cat\n2. dog\n3. bird\n4. fish\n5. frog\n6. toad\n7. crab\n8. moth\n9. lamb\nIO. seal\nIl. newt\nl2. crow').words)
+      .toEqual(['cat', 'dog', 'bird', 'fish', 'frog', 'toad', 'crab', 'moth', 'lamb', 'seal', 'newt', 'crow']);
+  });
+
+  it('a numeral with no separator (the dot lost) still starts its word', () => {
+    expect(clean('1. cat\n2 dog\n3 bird\nils').words).toEqual(['cat', 'dog', 'bird']);
+  });
+
+  it('a heading split across lines still names the list', () => {
+    expect(clean('UNIT\n2 WEEK\n5\nSpelling Words\n1. cat\n2. dog')).toEqual({ name: 'Unit 2 Week 5', words: ['cat', 'dog'] });
+  });
+
+  it('a heading with full stops does not make an unnumbered sheet a numbered one', () => {
+    expect(clean('Unit 2.\nWeek 5.\nbadge\nedge\njudge')).toEqual({ name: 'Unit 2 Week 5', words: ['badge', 'edge', 'judge'] });
+  });
+
+  it('edge scraps on lines of their own, before, after and between, are dropped', () => {
+    expect(clean('ing.\ni\nUNIT 2\nWEEK 5\n1. cat\n2. dog\n3. bird\nils\nE\n{|e')).toEqual({ name: 'Unit 2 Week 5', words: ['cat', 'dog', 'bird'] });
+  });
+
+  it('two columns read across a row: the left column, then the right', () => {
+    expect(clean('1. cat 4. fish\n2. dog 5. frog\n3. bird 6. toad').words).toEqual(['cat', 'dog', 'bird', 'fish', 'frog', 'toad']);
+  });
+
+  it('two columns with a lost numeral keep the row\'s two words apart', () => {
+    expect(clean('1. cat 4. fish\ndog frog\n3. bird 6. toad').words).toEqual(['cat', 'dog', 'bird', 'fish', 'frog', 'toad']);
+  });
+
+  it('two columns where a row has one word say which side it is on by its numerals', () => {
+    expect(clean('1. cat 4. fish\n2. dog 5.\n3. bird 6. toad').words).toEqual(['cat', 'dog', 'bird', 'fish', 'toad']);
+    expect(clean('1. cat 4. fish\n2. 5. frog\n3. bird 6. toad').words).toEqual(['cat', 'bird', 'fish', 'frog', 'toad']);
+  });
+
+  it('a contraction whose apostrophe the reader lost gets it back', () => {
+    expect(clean('1. ive\n2. youve\n3. couldnt\n4. doesnt').words).toEqual(["i've", "you've", "couldn't", "doesn't"]);
+  });
+
+  it('a phrase on a numbered line of a single column keeps its words in order', () => {
+    expect(clean('1. ice cream\n2. dog\n3. cat').words).toEqual(['ice', 'cream', 'dog', 'cat']);
   });
 });

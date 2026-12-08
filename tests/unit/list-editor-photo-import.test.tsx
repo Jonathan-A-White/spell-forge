@@ -314,6 +314,35 @@ describe('ListEditor photo import: the name from the heading', () => {
   });
 });
 
+// mw-3mqlpek: the same, editing a list that is already saved under the default name.
+describe('ListEditor photo import: an existing list still on the default name takes the heading', () => {
+  const nameField = () => screen.getByPlaceholderText('e.g., Week 12') as HTMLInputElement;
+  const saved = (name: string) => makeList({ id: 'list-1', name, source: 'camera' });
+  const importNames = (name: string) =>
+    imports.start.mockImplementation(async () => {
+      await db.wordLists.put(saved(name));
+    });
+
+  it("renames 'Photo list 8 Dec' to the sheet's heading", async () => {
+    await db.wordLists.put(saved('Photo list 8 Dec'));
+    importNames('Unit 2 Week 5');
+    renderEditor({ list: saved('Photo list 8 Dec') });
+    expect(nameField()).toHaveValue('Photo list 8 Dec');
+    pickPhoto();
+    await waitFor(() => expect(nameField()).toHaveValue('Unit 2 Week 5'));
+  });
+
+  it('keeps a name the parent typed', async () => {
+    await db.wordLists.put(saved('Friday test'));
+    importNames('Unit 2 Week 5');
+    renderEditor({ list: saved('Friday test') });
+    pickPhoto();
+    await waitFor(() => expect(imports.start).toHaveBeenCalled());
+    await act(async () => undefined);
+    expect(nameField()).toHaveValue('Friday test');
+  });
+});
+
 describe('ListEditor: pasting a sheet into the words (mw-coyi5b9)', () => {
   const paste = (text: string) =>
     fireEvent.paste(textarea(), { clipboardData: { getData: (type: string) => (type === 'text' ? text : '') } });

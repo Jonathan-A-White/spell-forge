@@ -215,6 +215,9 @@ export function isLikelyGarbage(score: OrientationScore): boolean {
  */
 const WORD_CONFIDENCE_FLOOR = 60;
 
+/** A list number with no letters in it: '1.', '12)', '(3)', '|.', '9'. */
+const LIST_NUMBER = /^[([]?(?:\d{1,3}[.):\]]?|\|[.):\]]?)$/;
+
 function normalizeToken(token: string): string {
   return token.toLowerCase().replace(/[^a-z]/g, '');
 }
@@ -232,12 +235,17 @@ export function filterLowConfidenceWords(
   if (!blocks || blocks.length === 0) return text;
 
   const confidenceByToken = new Map<string, number>();
+  const confidenceByRaw = new Map<string, number>();
   for (const block of blocks) {
     for (const paragraph of block.paragraphs) {
       for (const line of paragraph.lines) {
         for (const word of line.words) {
           const token = normalizeToken(word.text);
-          if (token.length === 0) continue;
+          if (token.length === 0) {
+            const best = confidenceByRaw.get(word.text);
+            if (best === undefined || word.confidence > best) confidenceByRaw.set(word.text, word.confidence);
+            continue;
+          }
           const previous = confidenceByToken.get(token);
           if (previous === undefined || word.confidence > previous) {
             confidenceByToken.set(token, word.confidence);
@@ -247,14 +255,25 @@ export function filterLowConfidenceWords(
     }
   }
 
-  const kept = text.split(/\s+/).filter((raw) => {
+  // The lines of the read are kept (a numbered sheet is told from its lines), and so are the list numbers
+  // ('1.', '10)', '|.', '9'), which have no letters but are what numbers a word; a number the recognizer
+  // is unsure of goes like any other stray.
+  const keeps = (raw: string): boolean => {
     const token = normalizeToken(raw);
-    if (token.length === 0) return false;
+    if (token.length === 0) {
+      if (!LIST_NUMBER.test(raw)) return false;
+      const confidence = confidenceByRaw.get(raw);
+      return confidence === undefined || confidence >= WORD_CONFIDENCE_FLOOR;
+    }
     if (token.length >= LONG_WORD_MIN_LENGTH && WORD_SET.has(token)) return true;
     const confidence = confidenceByToken.get(token);
     return confidence === undefined || confidence >= WORD_CONFIDENCE_FLOOR;
-  });
-  return kept.join(' ');
+  };
+  return text
+    .split(/\r?\n/)
+    .map((line) => line.split(/\s+/).filter((raw) => raw !== '' && keeps(raw)).join(' '))
+    .filter((line) => line !== '')
+    .join('\n');
 }
 
 /**
