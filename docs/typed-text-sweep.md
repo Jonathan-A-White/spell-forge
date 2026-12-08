@@ -23,7 +23,7 @@ Nothing in this list was changed by the sweep: the old screens behave as they di
 | `features/word-lists/list-editor.tsx` (name, test date, the words, a photo) | a spelling list: its name, date and words | a parent | **grown-up**; the photo path is **a picture** already (camera import) |
 | `features/word-lists/word-list-detail.tsx` (Add a word, edit a word) | one word | a parent | **grown-up** |
 | `features/word-lists/record-test-results.tsx` (the percentage) | a teacher's grade | a parent | **grown-up** |
-| `features/word-lists/camera-import.tsx`, `qr-import.tsx`, the Tutor's `tutor-photo-input` | no text: a photo or a file | either | **a picture** |
+| `features/word-lists/photo-import.ts`, `qr-import.tsx`, the Tutor's `tutor-photo-input` | no text: a photo or a file | either | **a picture** |
 | `features/settings/import-filter-settings.tsx` (phrases to skip, edit a phrase) | a phrase the photo import ignores | a parent | **grown-up** |
 | `features/settings/settings-panel.tsx` (backup file) | no text: a file | a parent | **grown-up** |
 | `features/tutor/session-record.tsx` (Session as JSON, read only) | none: the field is read-only | a parent | **grown-up** (nothing typed) |
