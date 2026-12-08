@@ -42,7 +42,7 @@ const NUMERAL_ONLY = /^[([]?\d{1,3}[.):\])]?$|^[([]?[lIO|]{1,3}[.):\])]$|^\|$/;
 /** The words that, with a number, name a list: 'Unit 2', 'Week 5', 'Lesson 12'. */
 export const HEADING_WORDS = ['unit', 'week', 'lesson', 'chapter', 'set', 'term', 'day', 'list', 'test'] as const;
 /** 'Unit 2', 'Week 5', 'Lesson 12': the part of a heading that names a list. */
-const NUMBERED_HEADING = new RegExp(`\\b(${HEADING_WORDS.join('|')})\\s*\\.?\\s*#?(\\d{1,3})\\b`, 'gi');
+const NUMBERED_HEADING = new RegExp(`\\b(${HEADING_WORDS.join('|')})\\s*[.,:]?\\s*#?(\\d{1,3})\\b`, 'gi');
 /** 'Name: ____', 'Date: 8 Dec': a label the child fills in, not a title (a lone 'name' is a word). */
 const LABEL_LINE = /^(name|date|class|teacher|score|grade)\b\s*(:|_{2,}|\.{3,})/i;
 const MAX_NAME = 60;
@@ -65,7 +65,13 @@ function isStructureLine(line: string): boolean {
   return words.every((word) => STRUCTURE.has(word));
 }
 
-function isHeadingLine(line: string): boolean {
+/** A word that gives a sheet its structure ('Spelling', 'Words', 'Unit'), never one being spelled. */
+export function isStructureWord(word: string): boolean {
+  return STRUCTURE.has(word.toLowerCase());
+}
+
+/** A line that heads a sheet: 'Unit 2 Week 5', 'Name: ____', or structure words only ('Spelling Words'). */
+export function isHeadingLine(line: string): boolean {
   NUMBERED_HEADING.lastIndex = 0;
   return NUMBERED_HEADING.test(line) || LABEL_LINE.test(line) || isStructureLine(line);
 }
@@ -110,6 +116,15 @@ const CONTRACTIONS = new Map(
   ["i've", "you've", "we've", "they've", "couldn't", "wouldn't", "shouldn't", "didn't", "doesn't", "isn't", "aren't", "wasn't",
     "weren't", "hasn't", "haven't", "hadn't", "don't", "can't"].map((word) => [word.replace("'", ''), word] as const),
 );
+
+/** I've with its 'I' and apostrophe read as one letter: 'Tve', 'lve' (no English word is spelled so). */
+const MISREAD_IVE = new Set(['tve', 'lve', "t've", "l've"]);
+
+/** A token of a photographed sheet as the list would store it: lowercase, apostrophe kept or repaired, I've read back. */
+export function asListWord(token: string): string {
+  const word = normalizeToken(token);
+  return MISREAD_IVE.has(word) ? "i've" : CONTRACTIONS.get(word) ?? word;
+}
 
 function numeralValue(token: string): number | null {
   const digits = token.replace(/[^0-9lIO|]/g, '').replace(/[lI|]/g, '1').replace(/O/g, '0');
@@ -206,7 +221,7 @@ function entriesOf(text: string, ocr: boolean): string[] {
     .split(/\s+/)
     .map(normalizeToken)
     .filter((token) => token !== '' && isPlausibleWord(token) && !(NUMERAL_ONLY.test(token) || ALWAYS_STRUCTURE.has(token)))
-    .map((token) => CONTRACTIONS.get(token) ?? token);
+    .map(asListWord);
 }
 
 /**

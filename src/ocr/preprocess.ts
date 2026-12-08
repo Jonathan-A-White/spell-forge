@@ -1,7 +1,7 @@
 // src/ocr/preprocess.ts — image preprocessing utilities for OCR
 
-import { cleanWords } from './utils.ts';
-import { HEADING_WORDS } from './import-clean.ts';
+import { cleanWords, isPlausibleWord } from './utils.ts';
+import { HEADING_WORDS, asListWord, isHeadingLine, isStructureWord } from './import-clean.ts';
 import { WORD_SET } from './word-list.ts';
 
 /** Minimal word/block shapes from Tesseract.js `blocks` output. */
@@ -294,6 +294,217 @@ export function filterLowConfidenceWords(
     .map((line) => line.split(/\s+/).filter((raw) => raw !== '' && keeps(raw)).join(' '))
     .filter((line) => line !== '')
     .join('\n');
+}
+
+// ─── A sheet in columns, read from the word boxes (mw-1ycslbv) ───────────────────────────────────────────────
+//
+// The recognizer reads a page as one block of lines (page mode 6), so a two-column sheet comes out across, and a
+// photo held a little tilted puts the right column's row between two of the left's: in the browser his Unit 2
+// Week 5 read 'i U aren't 10. doesn't' / 'dn I contain' / '5 didn't contain' / '12. front' / '6. won't'. The lines
+// cannot be trusted for order, so the order is taken from where each word stands: the columns are the runs of
+// width the list's words fill, split by a gutter no word crosses, and each column is read top to bottom, row by row.
+
+/** A word with a box, and what the line it stood on was. */
+interface PlacedWord {
+  text: string;
+  box: OcrBox;
+  /** The word stood on a line with a heading or structure word in it. */
+  heading: boolean;
+  /** The line of the read it stood on (a second read's lines are numbered after the first's), and its place there. */
+  line: number;
+  at: number;
+  /** The word has a box of its own (a word the heading re-read gave stands at its line's box). */
+  own: boolean;
+}
+
+/** The fewest list words a side of a gutter must hold for the gutter to part two columns. */
+const COLUMN_MIN_WORDS = 3;
+/** A gutter is at least this many letter heights wide. */
+const GUTTER_MIN_HEIGHTS = 1.5;
+/** A gutter's width holds at most this share of the busiest width's words (one long heading word may cross it). */
+const GUTTER_MAX_SHARE = 0.25;
+/** A word whose middle stands this many letter heights below a row's is on the next row. */
+const ROW_BREAK_HEIGHTS = 0.5;
+/** A word lying this much inside a bigger one is a second read of a piece of it ('contain' inside 'contain'). */
+const FRAGMENT_SHARE = 0.7;
+/**
+ * The token before a column row's word that stands where its list number is: a numeral, a numeral read as letters
+ * with its separator ('gd.' for '9.', 'Il.' for '11.'), or one character ('U' for '4', 'I' for '11').
+ */
+const NUMBER_SLOT = /^[([]?[0-9lIO|]{1,3}[.):\]]?$|^\S{1,2}[.):\]]$|^\S$/;
+
+/** Whether the whole-page filter keeps this word, by its own confidence (not that of another word spelled the same). */
+function keepsWord(word: OcrWordInfo): boolean {
+  const token = normalizeToken(word.text);
+  if (token.length === 0) return LIST_NUMBER.test(word.text) && word.confidence >= WORD_CONFIDENCE_FLOOR;
+  if (token.length >= LONG_WORD_MIN_LENGTH && WORD_SET.has(token)) return true;
+  return word.confidence >= WORD_CONFIDENCE_FLOOR;
+}
+
+const middleX = (box: OcrBox): number => (box.x0 + box.x1) / 2;
+const middleY = (box: OcrBox): number => (box.y0 + box.y1) / 2;
+const areaOf = (box: OcrBox): number => Math.max(0, box.x1 - box.x0) * Math.max(0, box.y1 - box.y0);
+
+function overlapOf(a: OcrBox, b: OcrBox): number {
+  const width = Math.min(a.x1, b.x1) - Math.max(a.x0, b.x0);
+  const height = Math.min(a.y1, b.y1) - Math.max(a.y0, b.y0);
+  return width > 0 && height > 0 ? width * height : 0;
+}
+
+function median(values: number[]): number {
+  const sorted = [...values].sort((a, b) => a - b);
+  return sorted[Math.floor(sorted.length / 2)];
+}
+
+/** The x where each gutter between two columns of list words is (its middle), left to right; empty for one column. */
+function findGutters(anchors: PlacedWord[], height: number): number[] {
+  const left = Math.min(...anchors.map((w) => w.box.x0));
+  const right = Math.max(...anchors.map((w) => w.box.x1));
+  const step = Math.max(1, height / 4);
+  const coverage = new Array<number>(Math.max(1, Math.ceil((right - left) / step))).fill(0);
+  for (const { box } of anchors) {
+    const from = Math.max(0, Math.floor((box.x0 - left) / step));
+    const to = Math.min(coverage.length - 1, Math.ceil((box.x1 - left) / step) - 1);
+    for (let bin = from; bin <= to; bin++) coverage[bin]++;
+  }
+  const most = Math.max(1, Math.floor(Math.max(...coverage) * GUTTER_MAX_SHARE));
+  const gutters: number[] = [];
+  for (let bin = 0; bin < coverage.length; ) {
+    if (coverage[bin] > most) {
+      bin++;
+      continue;
+    }
+    let end = bin;
+    while (end < coverage.length && coverage[end] <= most) end++;
+    const x0 = left + bin * step;
+    const x1 = left + end * step;
+    bin = end;
+    if (x1 - x0 < GUTTER_MIN_HEIGHTS * height) continue;
+    const middle = (x0 + x1) / 2;
+    const before = gutters.length > 0 ? gutters[gutters.length - 1] : -Infinity;
+    const leftWords = anchors.filter((w) => middleX(w.box) < middle && middleX(w.box) > before).length;
+    const rightWords = anchors.filter((w) => middleX(w.box) > middle).length;
+    if (leftWords >= COLUMN_MIN_WORDS && rightWords >= COLUMN_MIN_WORDS) gutters.push(middle);
+  }
+  // The last column must hold its own share of words too, not only what is right of the gutter before it.
+  while (gutters.length > 0 && anchors.filter((w) => middleX(w.box) > gutters[gutters.length - 1]).length < COLUMN_MIN_WORDS) gutters.pop();
+  return gutters;
+}
+
+/** A column's words as rows, top to bottom, each row's words left to right. */
+function rowsOf(words: PlacedWord[], height: number): PlacedWord[][] {
+  const rows: Array<{ words: PlacedWord[]; y: number }> = [];
+  for (const word of [...words].sort((a, b) => middleY(a.box) - middleY(b.box))) {
+    const row = rows[rows.length - 1];
+    if (row && middleY(word.box) - row.y <= ROW_BREAK_HEIGHTS * height) {
+      row.words.push(word);
+      row.y = row.words.reduce((sum, w) => sum + middleY(w.box), 0) / row.words.length;
+    } else {
+      rows.push({ words: [word], y: middleY(word.box) });
+    }
+  }
+  return rows.map((row) => row.words.sort((a, b) => a.box.x0 - b.box.x0));
+}
+
+/** A column row as a list item: its list number (as read, or misread) and any other token with no letter dropped. */
+function itemOf(row: PlacedWord[]): string {
+  const tokens = row.map((w) => w.text);
+  if (tokens.length >= 2 && NUMBER_SLOT.test(tokens[0]) && /[a-z]{2}/i.test(tokens.slice(1).join(' '))) tokens.shift();
+  return tokens.filter((token) => /[a-z]/i.test(token)).join(' ');
+}
+
+/** The kept words of a read with their boxes; a word stands at its line's box when it has none of its own. */
+function placedWords(blocks: OcrBlockInfo[], firstLine = 0): PlacedWord[] {
+  const placed: PlacedWord[] = [];
+  const lines = blocks.flatMap((block) => block.paragraphs.flatMap((paragraph) => paragraph.lines));
+  lines.forEach((line, index) => {
+    // A word on a line that holds a heading or structure word ('UNIT 2', 'Spelling Words') is not a list word.
+    const heading = line.words.some((w) => isStructureWord(normalizeToken(w.text)) || isHeadingWord(w.text));
+    for (const word of line.words) {
+      const box = word.bbox ?? line.bbox;
+      if (!box || !keepsWord(word)) continue;
+      placed.push({ text: word.text, box, heading, line: firstLine + index, at: placed.length, own: word.bbox !== undefined });
+    }
+  });
+  return placed;
+}
+
+/** A word a list can hold, read whole: three letters or more, and in the dictionary once its apostrophe is repaired. */
+function isListWord(text: string): boolean {
+  const word = asListWord(text);
+  return word.replace(/[^a-z]/g, '').length >= 3 && WORD_SET.has(word);
+}
+
+/**
+ * The words of a read with those of a second read of the same picture (the shadow pass) where the first went wrong:
+ * a second-read word that is a list word replaces the first-read words in its place when none of them is one, and
+ * stands alone where the first read has nothing. Anything else of the second read is left out.
+ */
+function mergeByPlace(first: PlacedWord[], second: PlacedWord[]): PlacedWord[] {
+  let words = [...first];
+  for (const word of second) {
+    if (!word.own || !isListWord(word.text)) continue;
+    const under = words.filter((w) => w.own && overlapOf(w.box, word.box) >= 0.5 * Math.min(areaOf(w.box), areaOf(word.box)));
+    if (under.some((w) => isListWord(w.text))) continue;
+    words = [...words.filter((w) => !under.includes(w)), word];
+  }
+  return words;
+}
+
+/**
+ * The text of a read laid out from its word boxes when the sheet stands in two or more columns: the heading rows
+ * above the list, then one bulleted line per row of the list, the first column top to bottom, then the next. Each
+ * word is kept or dropped by its own confidence, a second read of a piece of a word is dropped, and a second read of
+ * the picture (the shadow pass) mends the words the first got wrong (mergeByPlace). null when the read has no boxes
+ * or the list is one column: the lines of the read then stand.
+ */
+export function layoutColumns(blocks: OcrBlockInfo[] | null | undefined, second?: OcrBlockInfo[] | null): string | null {
+  if (!blocks || blocks.length === 0) return null;
+  const first = placedWords(blocks);
+  const placed = mergeByPlace(first, second ? placedWords(second, first.length + 1) : []);
+  const words = placed.filter(
+    (w) =>
+      !w.own ||
+      !placed.some((other) => other !== w && other.own && areaOf(other.box) > areaOf(w.box) && overlapOf(w.box, other.box) >= FRAGMENT_SHARE * areaOf(w.box)),
+  );
+
+  // The list's words: of three letters or more, plausible, on no heading line.
+  const anchors = words.filter((w) => {
+    const token = normalizeToken(w.text);
+    return w.own && !w.heading && token.length >= 3 && isPlausibleWord(token);
+  });
+  if (anchors.length < 2 * COLUMN_MIN_WORDS) return null;
+  const height = median(anchors.map((w) => w.box.y1 - w.box.y0));
+  const gutters = findGutters(anchors, height);
+  if (gutters.length === 0) return null;
+
+  // Above the list's first word is the heading: its lines as the recognizer read them (the heading re-read's words
+  // have no boxes of their own), top to bottom.
+  const top = Math.min(...anchors.map((w) => w.box.y0)) - ROW_BREAK_HEIGHTS * height;
+  const above = words.filter((w) => middleY(w.box) < top);
+  const headings = [...new Set(above.map((w) => w.line))]
+    .map((line) => above.filter((w) => w.line === line).sort((a, b) => a.at - b.at))
+    .sort((a, b) => Math.min(...a.map((w) => middleY(w.box))) - Math.min(...b.map((w) => middleY(w.box))))
+    .map((line) => line.map((w) => w.text).join(' '));
+  const items: string[] = [];
+  const listed = words.filter((w) => middleY(w.box) >= top);
+  for (let column = 0; column <= gutters.length; column++) {
+    const from = column === 0 ? -Infinity : gutters[column - 1];
+    const to = column === gutters.length ? Infinity : gutters[column];
+    const inColumn = listed.filter((w) => middleX(w.box) >= from && middleX(w.box) < to);
+    // Where the column's words start: a lone mark anywhere else (a list number whose word was lost, a border) is
+    // not a word; a one-letter word ('I', 'a') stands where the words do.
+    const starts = inColumn.filter((w) => anchors.includes(w)).map((w) => w.box.x0);
+    const start = starts.length > 0 ? median(starts) : null;
+    for (const row of rowsOf(inColumn, height)) {
+      if (row.length === 1 && row[0].text.length === 1 && start !== null && Math.abs(row[0].box.x0 - start) > height) continue;
+      const item = itemOf(row);
+      if (item === '') continue;
+      if (isHeadingLine(item)) headings.push(item);
+      else items.push(`• ${item}`);
+    }
+  }
+  return [...headings, ...items].join('\n');
 }
 
 /**
@@ -737,27 +948,36 @@ export async function recognizeWithOrientationDetection(
   // whole-page read as 'UNIT | |': the unsure words are read again on their own.
   const reread = await rereadWeakHeadingWords(worker, best, imageOps);
 
-  let text = filterLowConfidenceWords(reread.text, reread.blocks);
-
   // Shadow recovery pass: a hand/phone shadow leaves the flattened image with
   // too little contrast in the shadowed region, so individual words drop out
   // even though the rest of the list reads fine. Adaptive binarization against
   // a text-free background erases the shadow completely; one extra recognition
   // on the winning orientation rescues those words. Only dictionary words are
   // merged, so this pass can never introduce garbage tokens.
+  let shadow: { text: string; blocks: OcrBlockInfo[] | null } | null = null;
   if (imageOps.binarizeShadow && best.image instanceof Blob) {
     try {
       const binarized = await imageOps.binarizeShadow(best.image);
       if (binarized) {
         const bytes = new Uint8Array(await binarized.arrayBuffer());
         const { data } = await worker.recognize(bytes, {}, RECOGNIZE_OUTPUT);
-        const shadowText = filterLowConfidenceWords(data.text, data.blocks);
-        text = mergeShadowPassText(text, shadowText);
+        shadow = { text: data.text, blocks: data.blocks ?? null };
       }
     } catch {
       // fail open: the main-pass result stands on its own
     }
   }
+
+  // A sheet in columns is laid out from its word boxes, the shadow read mending words in their places; else the
+  // lines of the read stand, filtered, and the shadow read's missing dictionary words are added at the end.
+  let laidOut: string | null = null;
+  try {
+    laidOut = layoutColumns(reread.blocks, shadow?.blocks);
+  } catch {
+    // fail open: the lines of the read stand
+  }
+  let text = laidOut ?? filterLowConfidenceWords(reread.text, reread.blocks);
+  if (laidOut === null && shadow) text = mergeShadowPassText(text, filterLowConfidenceWords(shadow.text, shadow.blocks));
 
   return {
     text,
