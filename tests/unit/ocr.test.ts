@@ -1217,6 +1217,34 @@ describe('cleanImportedList: his Unit 2 Week 5 sheet', () => {
   });
 });
 
+describe('cleanImportedList: numerals the recognizer read as letters (mw-4pwcuzl)', () => {
+  it('reads "l." as the first number and drops the edge scrap', () => {
+    expect(cleanImportedList('l. cat\n2. dog\n3. bird\nils', { ocr: true }).words).toEqual(['cat', 'dog', 'bird']);
+    expect(cleanImportedList('l. cat\n2. dog\n3. bird\nils').words).toEqual(['cat', 'dog', 'bird']);
+  });
+
+  it('reads I, l, | and O at the start of a numbered line', () => {
+    expect(cleanImportedList('I. cat\n2. dog\nils', { ocr: true }).words).toEqual(['cat', 'dog']);
+    expect(cleanImportedList('| cat\n2. dog\nils', { ocr: true }).words).toEqual(['cat', 'dog']);
+    expect(cleanImportedList('1. cat\nl) dog\nI: bird\nils', { ocr: true }).words).toEqual(['cat', 'dog', 'bird']);
+    expect(cleanImportedList('1. cat\n2. dog\n3. bird\n4. fish\n5. frog\n6. toad\n7. crab\n8. moth\n9. lamb\nlO. seal\nils', { ocr: true }).words)
+      .toEqual(['cat', 'dog', 'bird', 'fish', 'frog', 'toad', 'crab', 'moth', 'lamb', 'seal']);
+  });
+
+  it('names the sheet from its heading when the numerals are mis-read', () => {
+    expect(cleanImportedList('Unit 2\nWeek 5\nl. cat\n2. dog\nils', { ocr: true })).toEqual({ name: 'Unit 2 Week 5', words: ['cat', 'dog'] });
+  });
+
+  it('does not take a word that starts with those letters for a numeral', () => {
+    expect(cleanImportedList('lion\nIsland\nold\nit\n', { ocr: true }).words).toEqual(['lion', 'island', 'old']);
+    expect(cleanImportedList('1. lion\n2. island\n3. old').words).toEqual(['lion', 'island', 'old']);
+  });
+
+  it('drops a lone mis-read numeral in a sheet that is not numbered', () => {
+    expect(cleanImportedList('l.\ncat\ndog').words).toEqual(['cat', 'dog']);
+  });
+});
+
 describe('the spell check never turns a contraction into another word (mw-coyi5b9)', () => {
   it('reads arent as aren\'t, never grant, and wont as won\'t, never want', () => {
     expect(correctOcrWords(['arent', 'wont'])).toEqual(["aren't", "won't"]);

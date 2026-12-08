@@ -32,8 +32,13 @@ const STRUCTURE = new Set(['spelling', 'words', 'word', 'unit', 'week', 'lesson'
 const ALWAYS_STRUCTURE = new Set(['spelling', 'words', 'unit', 'lesson']);
 
 const NUMBERED = /^[([]?\d{1,3}\s*[.):\]-]\s*(\S.*)$|^\d{1,3}\s+(\S.*)$/;
+/**
+ * A number the recognizer read as letters: '1.' as 'l.' or 'I.', '10.' as 'lO.', '1' as '|'. It needs the
+ * separator and a space after it, so a word that starts with those letters ('lion', 'Island') is not one.
+ */
+const MISREAD_NUMBER = /^[([]?(?=[0-9lIO|]{1,3}\s*[.):\]])[0-9lIO|]{1,3}\s*[.):\]]\s+(\S.*)$|^\|\s+(\S.*)$/;
 const BULLETED = /^(?:[•·●▪◦]\s*|[*–—-]\s+)(\S.*)$/;
-const NUMERAL_ONLY = /^[([]?\d{1,3}[.):\])]?$/;
+const NUMERAL_ONLY = /^[([]?\d{1,3}[.):\])]?$|^[([]?[lIO|]{1,3}[.):\])]$|^\|$/;
 /** 'Unit 2', 'Week 5', 'Lesson 12': the part of a heading that names a list. */
 const NUMBERED_HEADING = /\b(unit|week|lesson|chapter|set|term|day|list|test)\s*\.?\s*#?(\d{1,3})\b/gi;
 /** 'Name: ____', 'Date: 8 Dec': a label the child fills in, not a title (a lone 'name' is a word). */
@@ -42,7 +47,7 @@ const MAX_NAME = 60;
 
 /** The text of a numbered or bulleted line without its number or bullet; null for a line that has none. */
 function listedText(line: string): string | null {
-  const match = NUMBERED.exec(line) ?? BULLETED.exec(line);
+  const match = NUMBERED.exec(line) ?? MISREAD_NUMBER.exec(line) ?? BULLETED.exec(line);
   return match ? (match[1] ?? match[2]).trim() : null;
 }
 
