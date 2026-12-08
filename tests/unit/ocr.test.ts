@@ -1,5 +1,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import { cleanWords, normalizeWhitespace, filterImportWords } from '../../src/ocr/utils.ts';
+import { cleanImportedList } from '../../src/ocr/import-clean.ts';
+import { SHEET_NAME, SHEET_TEXT, SHEET_WORDS } from '../fixtures/ocr/unit-2-week-5-sheet';
 import { correctOcrWords } from '../../src/ocr/spell-check.ts';
 import { LocalOcrProvider } from '../../src/ocr/local.ts';
 import { RemoteOcrProvider } from '../../src/ocr/remote.ts';
@@ -1174,5 +1176,69 @@ describe('canvasImageOps.normalize', () => {
     } finally {
       vi.unstubAllGlobals();
     }
+  });
+});
+
+
+// ─── One clean-up for every imported list (mw-coyi5b9) ───────
+
+describe('cleanImportedList: his Unit 2 Week 5 sheet', () => {
+  it('keeps the twelve numbered words, apostrophes and all, and names the list from the heading', () => {
+    const cleaned = cleanImportedList(SHEET_TEXT, { ocr: true });
+    expect(cleaned.words).toEqual(SHEET_WORDS);
+    expect(cleaned.name).toBe(SHEET_NAME);
+  });
+
+  it('reads curly apostrophes as straight ones', () => {
+    expect(cleanImportedList('1. can\u2019t\n2. won\u2019t', { ocr: true }).words).toEqual(["can't", "won't"]);
+  });
+
+  it('has no name for a sheet with no heading', () => {
+    expect(cleanImportedList('1. cat\n2. dog\n3. bird', { ocr: true })).toEqual({ name: null, words: ['cat', 'dog', 'bird'] });
+    expect(cleanImportedList('cat\ndog\nbird', { ocr: true })).toEqual({ name: null, words: ['cat', 'dog', 'bird'] });
+  });
+
+  it('drops heading lines and structure words from a sheet that is not numbered', () => {
+    const cleaned = cleanImportedList('Week 3\nSpelling Words\nbadge\nedge\njudge', { ocr: true });
+    expect(cleaned).toEqual({ name: 'Week 3', words: ['badge', 'edge', 'judge'] });
+  });
+
+  it('names a sheet from a title that is not a unit or a week', () => {
+    expect(cleanImportedList('Silent letters\n1. knight\n2. gnome', { ocr: true })).toEqual({ name: 'Silent Letters', words: ['knight', 'gnome'] });
+  });
+
+  it('keeps short words, phrases and numbered entries when the text is typed or pasted', () => {
+    expect(cleanImportedList('Unit 4\n1. go\n2. ice cream\n3. is, at')).toEqual({ name: 'Unit 4', words: ['go', 'ice cream', 'is', 'at'] });
+    expect(cleanImportedList('go\nis\nat')).toEqual({ name: null, words: ['go', 'is', 'at'] });
+  });
+
+  it('takes a list of answered words the same way', () => {
+    expect(cleanImportedList(['Spelling Words', '1', "aren't", '2. spelling', 'words', "won't"])).toEqual({ name: null, words: ["aren't", "won't"] });
+  });
+});
+
+describe('the spell check never turns a contraction into another word (mw-coyi5b9)', () => {
+  it('reads arent as aren\'t, never grant, and wont as won\'t, never want', () => {
+    expect(correctOcrWords(['arent', 'wont'])).toEqual(["aren't", "won't"]);
+  });
+
+  it('leaves a contraction as read', () => {
+    expect(correctOcrWords(["aren't", "won't", "couldn't", "i've"])).toEqual(["aren't", "won't", "couldn't", "i've"]);
+  });
+});
+
+describe('cleanWords keeps an apostrophe inside a word (mw-coyi5b9)', () => {
+  it("keeps can't and drops a leading or trailing one", () => {
+    expect(cleanWords("can't 'quoted' dogs'")).toEqual(["can't", 'quoted', 'dogs']);
+  });
+});
+
+describe('the on-device read of his sheet (mw-coyi5b9)', () => {
+  it('gives the twelve words and the heading name', async () => {
+    const provider = new LocalOcrProvider(async () => ({ text: SHEET_TEXT, confidence: 0.9 }));
+    const result = await provider.extractWords(new Blob(['x']));
+    expect(result.words).toEqual(SHEET_WORDS);
+    expect(result.name).toBe(SHEET_NAME);
+    for (const bad of ['a', 'spelling', 'words', 'i', 'ils', 'grant', 'want', 'ing']) expect(result.words).not.toContain(bad);
   });
 });

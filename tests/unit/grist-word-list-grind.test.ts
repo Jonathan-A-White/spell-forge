@@ -26,12 +26,12 @@ describe('grinds/word-list.json', () => {
     expect(grind.grind).toBe(1);
     expect(grind.app).toBe('spellforge');
     expect(grind.kind).toBe('word-list');
-    expect(grind.versions).toEqual(['1', '2']);
+    expect(grind.versions).toEqual(['1', '2', '3']);
     expect(grind.model).toBe('sonnet');
     expect(grind.effort).toBe('medium');
     expect(grind.instructions).toBe('grinds/word-list.md');
-    // one answer schema for both versions: version 2 is version 1 and an optional `placed`, so a version 1 request is answered validly too
-    expect(grind.answerSchema).toBe('grinds/word-list-answer-2.schema.json');
+    // one answer schema for every version: each is the one before and an optional field, so an older request is answered validly too
+    expect(grind.answerSchema).toBe('grinds/word-list-answer-3.schema.json');
     expect(grind.attachments).toEqual({
       min: 1,
       max: 4,
@@ -196,4 +196,40 @@ describe('isWordListAnswer', () => {
       expect(isWordListAnswer(sample.answer)).toBe(false);
     });
   }
+});
+
+describe('word-list version 3: the list\'s title (mw-coyi5b9)', () => {
+  const v2 = readJson('grinds/word-list-answer-2.schema.json') as { properties: Record<string, unknown> };
+  const v3 = readJson('grinds/word-list-answer-3.schema.json') as { required: string[]; additionalProperties: boolean; properties: Record<string, { type?: string; maxLength?: number }> };
+  const request3 = readJson('grinds/word-list-request-3.schema.json') as { properties: Record<string, { const?: string }> };
+  const request2 = readJson('grinds/word-list-request-2.schema.json') as { properties: Record<string, unknown> };
+
+  it('is answer 2 and an optional `title`; the old answers are still read', () => {
+    expect(v3.additionalProperties).toBe(false);
+    expect(v3.required).toEqual(['words']);
+    expect(Object.keys(v3.properties).sort()).toEqual(['confidence', 'notes', 'placed', 'title', 'words']);
+    expect(v3.properties.title.type).toBe('string');
+    for (const [key, value] of Object.entries(v2.properties)) expect(v3.properties[key]).toEqual(value);
+    expect(isWordListAnswer({ words: ['badge'], placed: [{ word: 'badge' }] })).toBe(true);
+  });
+
+  it('asks as request 2 does, as version 3', () => {
+    expect(request3.properties.schemaVersion.const).toBe('3');
+    expect(Object.keys(request3.properties).sort()).toEqual(Object.keys(request2.properties).sort());
+  });
+
+  it('agrees with the guard: a title is a string no longer than the schema says', () => {
+    const max = v3.properties.title.maxLength as number;
+    expect(isWordListAnswer({ words: ['cat'], title: 'Unit 2 Week 5' })).toBe(true);
+    expect(isWordListAnswer({ words: ['cat'], title: 'x'.repeat(max) })).toBe(true);
+    expect(isWordListAnswer({ words: ['cat'], title: 'x'.repeat(max + 1) })).toBe(false);
+    expect(isWordListAnswer({ words: ['cat'], title: 3 })).toBe(false);
+    expect(isWordListAnswer({ words: [], title: 'Unit 2 Week 5' })).toBe(true);
+  });
+
+  it('asks the mill for the title and only the spelling words', () => {
+    const instructions = readFileSync(join(root, 'grinds/word-list.md'), 'utf8');
+    expect(instructions).toMatch(/`title`/);
+    expect(instructions).toMatch(/Unit 2 Week 5/);
+  });
 });

@@ -25,6 +25,8 @@ import {
 } from '../../src/features/word-lists/photo-import';
 import type { PhotoImportDeps } from '../../src/features/word-lists/photo-import';
 import { addWordsToList } from '../../src/features/word-lists/add-words';
+import { LocalOcrProvider, OcrManagerImpl, RemoteOcrProvider } from '../../src/ocr';
+import { SHEET_NAME, SHEET_TEXT, SHEET_WORDS } from '../fixtures/ocr/unit-2-week-5-sheet';
 
 const T0 = new Date('2026-10-01T10:00:00Z');
 const minutes = (n: number) => new Date(T0.getTime() + n * 60_000);
@@ -132,13 +134,13 @@ describe('sending a photo to the factory', () => {
 describe('placing the words on the spelling graph (mw-79en7t.16)', () => {
   const nodeOfWord = async (text: string) => (await wordRepo.getByListId(listId)).find((w) => w.text === text);
 
-  it('asks version 2 and passes the nodes of the graph in the request', async () => {
+  it('asks version 3 and passes the nodes of the graph in the request', async () => {
     const deps = makeDeps();
     await start(deps);
     const [params] = deps.sendGrist.mock.calls[0];
     expect(params.header).toEqual(WORD_LIST_GRIND);
-    expect(WORD_LIST_GRIND.v).toBe('2');
-    expect(params.input).toMatchObject({ schemaVersion: '2', requestType: 'word-list', language: 'en' });
+    expect(WORD_LIST_GRIND.v).toBe('3');
+    expect(params.input).toMatchObject({ schemaVersion: '3', requestType: 'word-list', language: 'en' });
     const ids = (params.input.nodes as { id: string }[]).map((n) => n.id);
     expect(ids).toContain('short-vowel-dge');
     expect(ids.every((id) => spellingGraph.byId.has(id))).toBe(true);
@@ -467,5 +469,77 @@ describe('the newest import of a list (mw-6ww.175.63)', () => {
       await waitFor(() => expect(result.current).toBe('failed'));
       unmount();
     }
+  });
+});
+
+// mw-coyi5b9: his Unit 2 Week 5 sheet, read on the device and by the factory: the same twelve words and the same name.
+describe('his Unit 2 Week 5 sheet (mw-coyi5b9)', () => {
+  const sheetManager = (): OcrManager =>
+    new OcrManagerImpl(new LocalOcrProvider(async () => ({ text: SHEET_TEXT, confidence: 0.9 })), new RemoteOcrProvider());
+  const listName = async () => (await wordListRepo.getById(listId))?.name;
+  const defaultName = 'Photo list 8 Dec';
+  const withName = (name: string) => wordListRepo.update(listId, { name });
+  const sheetAnswer = (): Read => ({
+    answer: { status: 'answered', answer: { title: SHEET_NAME, words: SHEET_WORDS } } as GristAnswer<WordListAnswer>,
+    next: 1,
+  });
+
+  it('on the device: lands exactly the twelve words, apostrophes kept, and names the list from the heading', async () => {
+    await withName(defaultName);
+    const deps = makeDeps({ isOnline: () => false, ocrManager: sheetManager() });
+    await start(deps);
+    expect(await wordTexts()).toEqual([...SHEET_WORDS].sort());
+    for (const bad of ['a', 'spelling', 'words', 'i', 'ils', 'grant', 'want']) expect(await wordTexts()).not.toContain(bad);
+    expect(await listName()).toBe(SHEET_NAME);
+  });
+
+  it('on the device: names a list that has no name yet', async () => {
+    await withName('');
+    await start(makeDeps({ isOnline: () => false, ocrManager: sheetManager() }));
+    expect(await listName()).toBe(SHEET_NAME);
+  });
+
+  it('on the device: never replaces a name the parent typed', async () => {
+    await withName('Friday test');
+    await start(makeDeps({ isOnline: () => false, ocrManager: sheetManager() }));
+    expect(await listName()).toBe('Friday test');
+    expect(await wordTexts()).toEqual([...SHEET_WORDS].sort());
+  });
+
+  it('on the device: a sheet with no heading keeps the default name', async () => {
+    await withName(defaultName);
+    const noHeading = new OcrManagerImpl(
+      new LocalOcrProvider(async () => ({ text: '1. contain\n2. front\n3. badge\n4. judge', confidence: 0.9 })),
+      new RemoteOcrProvider(),
+    );
+    await start(makeDeps({ isOnline: () => false, ocrManager: noHeading }));
+    expect(await listName()).toBe(defaultName);
+  });
+
+  it('from the factory: the answer\'s title names the list and its words land', async () => {
+    await withName(defaultName);
+    const deps = makeDeps({ readAnswer: vi.fn(async () => sheetAnswer()) });
+    await start(deps);
+    await pollPhotoImports(T0, deps);
+    expect(await listName()).toBe(SHEET_NAME);
+    expect(await wordTexts()).toEqual([...SHEET_WORDS].sort());
+  });
+
+  it('from the factory: heading words and numerals in the words are dropped, and a typed name stays', async () => {
+    await withName('Friday test');
+    const answer: Read = { answer: { status: 'answered', answer: { title: SHEET_NAME, words: ['Spelling Words', '1', "aren't", "won't"] } } as GristAnswer<WordListAnswer>, next: 1 };
+    const deps = makeDeps({ readAnswer: vi.fn(async () => answer) });
+    await start(deps);
+    await pollPhotoImports(T0, deps);
+    expect(await listName()).toBe('Friday test');
+    expect(await wordTexts()).toEqual(["aren't", "won't"]);
+  });
+
+  it('from the factory: an answer with no title (version 1 or 2) leaves the name alone', async () => {
+    await withName(defaultName);
+    const deps = makeDeps({ readAnswer: vi.fn(async () => answered(['badge', 'edge'])) });
+    await start(deps);
+    await pollPhotoImports(T0, deps);
+    expect(await listName()).toBe(defaultName);
   });
 });

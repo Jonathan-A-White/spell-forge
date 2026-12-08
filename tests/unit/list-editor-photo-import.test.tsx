@@ -264,3 +264,78 @@ describe('ListEditor photo import: after the read', () => {
     expect(screen.getByTestId('camera-import-btn')).toBeEnabled();
   });
 });
+
+
+// mw-coyi5b9: the heading of the sheet names the list, unless the parent named it.
+describe('ListEditor photo import: the name from the heading', () => {
+  const nameField = () => screen.getByPlaceholderText('e.g., Week 12') as HTMLInputElement;
+  /** The import renamed the saved list, as startPhotoImport does when the sheet has a heading. */
+  const importNames = (name: string) =>
+    imports.start.mockImplementation(async () => {
+      await db.wordLists.put(makeList({ id: 'new-list', name, source: 'camera' }));
+    });
+
+  it('shows the name the import gave a list that was saved under the default', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(2026, 11, 8, 12, 0, 0));
+    importNames('Unit 2 Week 5');
+    renderEditor();
+    pickPhoto();
+    await waitFor(() => expect(nameField()).toHaveValue('Unit 2 Week 5'));
+  });
+
+  it('keeps the name the parent typed', async () => {
+    importNames('Unit 2 Week 5');
+    renderEditor();
+    fireEvent.change(nameField(), { target: { value: 'Friday test' } });
+    pickPhoto();
+    await waitFor(() => expect(imports.start).toHaveBeenCalled());
+    expect(nameField()).toHaveValue('Friday test');
+  });
+
+  it('keeps a name the parent typed while the photo was being read', async () => {
+    let release: () => void = () => undefined;
+    imports.start.mockImplementation(
+      () =>
+        new Promise<void>((resolve) => {
+          release = () => {
+            void db.wordLists.put(makeList({ id: 'new-list', name: 'Unit 2 Week 5', source: 'camera' })).then(() => resolve());
+          };
+        }),
+    );
+    renderEditor();
+    pickPhoto();
+    await waitFor(() => expect(imports.start).toHaveBeenCalled());
+    fireEvent.change(nameField(), { target: { value: 'Friday test' } });
+    release();
+    await waitFor(() => expect(db.wordLists.get('new-list')).resolves.toBeTruthy());
+    await act(async () => undefined);
+    expect(nameField()).toHaveValue('Friday test');
+  });
+});
+
+describe('ListEditor: pasting a sheet into the words (mw-coyi5b9)', () => {
+  const paste = (text: string) =>
+    fireEvent.paste(textarea(), { clipboardData: { getData: (type: string) => (type === 'text' ? text : '') } });
+
+  it("keeps only the numbered words, apostrophes and all, and names an unnamed list from the heading", () => {
+    renderEditor();
+    paste("ing.\nUNIT 2\nWEEK 5\nSpelling Words\n1. I've\n2. aren't\n3. won't\n4. front\nils");
+    expect(lines()).toEqual(["i've", "aren't", "won't", 'front']);
+    expect(screen.getByPlaceholderText('e.g., Week 12')).toHaveValue('Unit 2 Week 5');
+  });
+
+  it('never replaces a name that is typed', () => {
+    renderEditor();
+    fireEvent.change(screen.getByPlaceholderText('e.g., Week 12'), { target: { value: 'Friday test' } });
+    paste('Unit 2\n1. cat\n2. dog');
+    expect(screen.getByPlaceholderText('e.g., Week 12')).toHaveValue('Friday test');
+    expect(lines()).toEqual(['cat', 'dog']);
+  });
+
+  it('leaves a one-line paste to the browser', () => {
+    renderEditor();
+    const prevented = !fireEvent.paste(textarea(), { clipboardData: { getData: () => 'cat, dog' } });
+    expect(prevented).toBe(false);
+  });
+});
