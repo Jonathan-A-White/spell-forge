@@ -1,5 +1,12 @@
 [
   {
+    "version": "0.2.58",
+    "date": "2026-12-08",
+    "story": "mw-coyi5b9",
+    "kind": "fixed",
+    "text": "Importing a spelling list from a photo now names the list from its heading (like Unit 2 Week 5), keeps only the numbered spelling words and keeps their apostrophes (aren't, won't)."
+  },
+  {
     "version": "0.2.57",
     "date": "2026-12-05",
     "story": "mw-g2cslw4.76",
