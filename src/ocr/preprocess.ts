@@ -1,21 +1,35 @@
 // src/ocr/preprocess.ts — image preprocessing utilities for OCR
 
 import { cleanWords } from './utils.ts';
+import { HEADING_WORDS } from './import-clean.ts';
 import { WORD_SET } from './word-list.ts';
 
 /** Minimal word/block shapes from Tesseract.js `blocks` output. */
+export interface OcrBox {
+  x0: number;
+  y0: number;
+  x1: number;
+  y1: number;
+}
 export interface OcrWordInfo {
   text: string;
   confidence: number;
+  bbox?: OcrBox;
+}
+export interface OcrLineInfo {
+  words: OcrWordInfo[];
+  bbox?: OcrBox;
 }
 export interface OcrBlockInfo {
-  paragraphs: Array<{ lines: Array<{ words: OcrWordInfo[] }> }>;
+  paragraphs: Array<{ lines: OcrLineInfo[] }>;
 }
 
 /**
  * A minimal Tesseract.js worker interface for orientation detection.
  */
 export interface OcrWorker {
+  /** Tesseract.js's worker option setter; the heading re-read uses it for the single-line page mode. */
+  setParameters?(params: Record<string, string>): Promise<unknown>;
   recognize(
     image: unknown,
     opts?: Record<string, unknown>,
@@ -62,6 +76,12 @@ export interface ImageOps {
    * Returns null when unavailable/failed.
    */
   binarizeShadow?(image: Blob): Promise<Blob | null>;
+  /**
+   * Cut a box (pixels of the given image, clamped to its edges) out of the image, as the paper around it shows,
+   * with no border added, and scale the cut (1 keeps its size). Used to read the heading's weak words again on their own. Optional; the pipeline
+   * skips the pass when absent. Returns null when unavailable/failed.
+   */
+  crop?(image: Blob, box: OcrBox, scale?: number): Promise<Blob | null>;
 }
 
 /**
@@ -564,6 +584,35 @@ export const canvasImageOps: ImageOps = {
     }
   },
 
+  async crop(image: Blob, box: OcrBox, scale = 1): Promise<Blob | null> {
+    if (typeof OffscreenCanvas === 'undefined' || typeof createImageBitmap === 'undefined') {
+      return null;
+    }
+    try {
+      const bitmap = await createImageBitmap(image);
+      try {
+        const x0 = Math.max(0, Math.floor(box.x0));
+        const y0 = Math.max(0, Math.floor(box.y0));
+        const width = Math.min(bitmap.width, Math.ceil(box.x1)) - x0;
+        const height = Math.min(bitmap.height, Math.ceil(box.y1)) - y0;
+        if (width < 1 || height < 1) return null;
+        const outWidth = Math.max(1, Math.round(width * scale));
+        const outHeight = Math.max(1, Math.round(height * scale));
+        const canvas = new OffscreenCanvas(outWidth, outHeight);
+        const ctx = canvas.getContext('2d');
+        if (!ctx) return null;
+        ctx.imageSmoothingQuality = 'high';
+        ctx.drawImage(bitmap, x0, y0, width, height, 0, 0, outWidth, outHeight);
+        const result = await canvas.convertToBlob({ type: 'image/jpeg', quality: 0.92 });
+        return result.size > 0 ? result : null;
+      } finally {
+        bitmap.close();
+      }
+    } catch {
+      return null;
+    }
+  },
+
   async binarizeShadow(image: Blob): Promise<Blob | null> {
     if (typeof OffscreenCanvas === 'undefined' || typeof createImageBitmap === 'undefined') {
       return null;
@@ -684,7 +733,11 @@ export async function recognizeWithOrientationDetection(
     }
   }
 
-  let text = filterLowConfidenceWords(best.text, best.blocks);
+  // Heading pass: a heading set in two fonts (a big outlined 'UNIT 2' beside a thin 'WEEK 5') comes out of the
+  // whole-page read as 'UNIT | |': the unsure words are read again on their own.
+  const reread = await rereadWeakHeadingWords(worker, best, imageOps);
+
+  let text = filterLowConfidenceWords(reread.text, reread.blocks);
 
   // Shadow recovery pass: a hand/phone shadow leaves the flattened image with
   // too little contrast in the shadowed region, so individual words drop out
@@ -710,6 +763,205 @@ export async function recognizeWithOrientationDetection(
     text,
     confidence: best.confidence / 100,
   };
+}
+
+/**
+ * The heading re-read cuts the heading line's unsure letters out of the page and reads them alone, several ways:
+ * how much paper is kept beside and above them (never a white border, see the note on padding above) and how big
+ * the cut is read. Tesseract's layout reads a few pixels of difference differently (one cut drops the numeral,
+ * another the word), so every way is tried and the read with the most heading words and numerals stands.
+ */
+const REREAD_MARGINS = [
+  { across: 0.12, down: 0.02 },
+  { across: 0.25, down: 0.1 },
+] as const;
+const REREAD_SCALES = [1, 0.5, 2] as const;
+
+/**
+ * A cut of one heading line is read as a single line (page mode 7); the worker goes back to the page mode it
+ * starts with (Tesseract's own default, one block of text: 6), so the reads that follow are as they were.
+ */
+const SINGLE_LINE_PAGE_MODE = '7';
+const WORKER_PAGE_MODE = '6';
+
+/**
+ * A letter that stands this much shorter or taller than the one before it starts a new piece of its word: a heavy
+ * '2' beside a thin 'WEEK' is two things the recognizer has joined into '2witcs'.
+ */
+const SIZE_BREAK = 0.2;
+
+/** Whether the whole-page filter would drop this word for its confidence. */
+function isWeakWord(word: OcrWordInfo): boolean {
+  const token = normalizeToken(word.text);
+  if (token.length >= LONG_WORD_MIN_LENGTH && WORD_SET.has(token)) return false;
+  return word.confidence < WORD_CONFIDENCE_FLOOR;
+}
+
+/** A weak word with a letter or a digit in it: a stray '|' or '=' is a border, not a word to read again. */
+function isWeakReadable(word: OcrWordInfo): boolean {
+  return isWeakWord(word) && /[a-z0-9]/i.test(word.text);
+}
+
+function isHeadingWord(text: string): boolean {
+  return (HEADING_WORDS as readonly string[]).includes(text.toLowerCase().replace(/[^a-z]/g, ''));
+}
+
+/**
+ * The heading line of a read: the topmost line that holds a sure word of three letters or more (lines above it
+ * are texture and borders). Needs boxes on the line and its words.
+ */
+function findHeadingLine(blocks: OcrBlockInfo[]): { line: OcrLineInfo; box: OcrBox } | null {
+  const lines: Array<{ line: OcrLineInfo; box: OcrBox }> = [];
+  for (const block of blocks) {
+    for (const paragraph of block.paragraphs) {
+      for (const line of paragraph.lines) {
+        if (line.bbox && line.words.every((w) => w.bbox)) lines.push({ line, box: line.bbox });
+      }
+    }
+  }
+  lines.sort((a, b) => a.box.y0 - b.box.y0);
+  return (
+    lines.find(({ line }) =>
+      line.words.some((w) => !isWeakWord(w) && normalizeToken(w.text).length >= 3),
+    ) ?? null
+  );
+}
+
+/**
+ * A word as pieces. A word with letter boxes is cut where the letters change size; a piece of digits the recognizer
+ * was sure of, letter by letter, stays as read (the '2' of '2witcs'); the rest is left to be read again.
+ */
+function piecesOf(word: OcrWordInfo): Array<{ word: OcrWordInfo; weak: boolean }> {
+  const symbols = (word as { symbols?: Array<{ text: string; confidence: number; bbox?: OcrBox }> }).symbols;
+  if (!isWeakReadable(word) || !symbols || symbols.length < 2 || symbols.some((sy) => !sy.bbox)) {
+    return [{ word, weak: isWeakReadable(word) }];
+  }
+  const groups: Array<typeof symbols> = [[]];
+  let reference = 0;
+  for (const symbol of symbols) {
+    const size = symbol.bbox!.y1 - symbol.bbox!.y0;
+    const group = groups[groups.length - 1];
+    if (group.length > 0 && Math.abs(size - reference) > SIZE_BREAK * reference) groups.push([]);
+    const current = groups[groups.length - 1];
+    if (current.length === 0) reference = size;
+    current.push(symbol);
+  }
+  if (groups.length < 2) return [{ word, weak: true }];
+  return groups.map((group) => {
+    const text = group.map((sy) => sy.text).join('');
+    const confidence = Math.min(...group.map((sy) => sy.confidence));
+    const bbox: OcrBox = {
+      x0: Math.min(...group.map((sy) => sy.bbox!.x0)),
+      y0: Math.min(...group.map((sy) => sy.bbox!.y0)),
+      x1: Math.max(...group.map((sy) => sy.bbox!.x1)),
+      y1: Math.max(...group.map((sy) => sy.bbox!.y1)),
+    };
+    const sureDigits = /^\d+$/.test(text) && confidence >= WORD_CONFIDENCE_FLOOR;
+    return { word: { text, confidence, bbox }, weak: !sureDigits };
+  });
+}
+
+/** What a read of a cut is worth to a heading: its heading words and numerals; null when it has no heading word. */
+function scoreHeadingRead(words: OcrWordInfo[]): { score: number; kept: OcrWordInfo[] } | null {
+  const headings = words.filter((w) => isHeadingWord(w.text));
+  if (headings.length === 0) return null;
+  const numerals = words.filter((w) => /^\d{1,3}$/.test(w.text));
+  const kept = words
+    .filter((w) => isHeadingWord(w.text) || /^\d{1,3}$/.test(w.text) || !isWeakWord(w))
+    .map((w) => ({ text: w.text, confidence: Math.max(w.confidence, WORD_CONFIDENCE_FLOOR) }));
+  return { score: headings.length * 10 + numerals.length * 3, kept };
+}
+
+/**
+ * Re-read the unsure words of the heading line on the winning image. A run of them beside the sure ones is cut out
+ * with its paper and recognized alone, so a thin 'WEEK 5' next to a heavy 'UNIT 2' is no longer read as one line of
+ * two sizes. Only a read that holds a heading word (unit, week, ...) replaces them, and the numerals read beside it
+ * come with it; everything else stands, and any failure leaves the read as it was.
+ */
+async function rereadWeakHeadingWords(
+  worker: OcrWorker,
+  best: OrientationResult,
+  imageOps: ImageOps,
+): Promise<{ text: string; blocks: OcrBlockInfo[] | null }> {
+  const unchanged = { text: best.text, blocks: best.blocks };
+  if (!imageOps.crop || !best.blocks || !(best.image instanceof Blob)) return unchanged;
+  const setMode = async (mode: string) => {
+    try {
+      await worker.setParameters?.({ tessedit_pageseg_mode: mode });
+    } catch {
+      // the worker keeps the mode it has
+    }
+  };
+  await setMode(SINGLE_LINE_PAGE_MODE);
+  try {
+    const heading = findHeadingLine(best.blocks);
+    if (!heading) return unchanged;
+    const { line, box } = heading;
+    const height = box.y1 - box.y0;
+
+    const pieces = line.words.flatMap(piecesOf);
+    const words: OcrWordInfo[] = [];
+    let changed = false;
+    for (let i = 0; i < pieces.length; ) {
+      if (!pieces[i].weak) {
+        words.push(pieces[i++].word);
+        continue;
+      }
+      let end = i;
+      while (end < pieces.length && pieces[end].weak) end++;
+      const run = pieces.slice(i, end).map((piece) => piece.word);
+      i = end;
+
+      let chosen: { score: number; kept: OcrWordInfo[] } | null = null;
+      for (const margin of REREAD_MARGINS) {
+        for (const scale of REREAD_SCALES) {
+          const cut = await imageOps.crop(
+            best.image,
+            {
+              x0: Math.min(...run.map((w) => w.bbox!.x0)) - height * margin.across,
+              y0: box.y0 - height * margin.down,
+              x1: Math.max(...run.map((w) => w.bbox!.x1)) + height * margin.across,
+              y1: box.y1 + height * margin.down,
+            },
+            scale,
+          );
+          if (!cut) continue;
+          const { data } = await worker.recognize(new Uint8Array(await cut.arrayBuffer()), {}, RECOGNIZE_OUTPUT);
+          const read = (data.blocks ?? []).flatMap((b) => b.paragraphs.flatMap((p) => p.lines.flatMap((l) => l.words)));
+          const scored = scoreHeadingRead(read);
+          if (scored && (!chosen || scored.score > chosen.score)) chosen = scored;
+        }
+      }
+      if (!chosen) {
+        words.push(...run);
+        continue;
+      }
+      words.push(...chosen.kept);
+      changed = true;
+    }
+    if (!changed) return unchanged;
+
+    // The same line in the read's text, the way the whole page gave it, is the one to replace.
+    const collapse = (value: string) => value.trim().split(/\s+/).join(' ');
+    const before = collapse(line.words.map((w) => w.text).join(' '));
+    const lines = best.text.split(/\r?\n/);
+    const at = lines.findIndex((l) => collapse(l) === before);
+    if (at < 0) return unchanged;
+    lines[at] = words.map((w) => w.text).join(' ');
+
+    const blocks = best.blocks.map((block) => ({
+      ...block,
+      paragraphs: block.paragraphs.map((paragraph) => ({
+        ...paragraph,
+        lines: paragraph.lines.map((l) => (l === line ? { ...l, words } : l)),
+      })),
+    }));
+    return { text: lines.join('\n'), blocks };
+  } catch {
+    return unchanged;
+  } finally {
+    await setMode(WORKER_PAGE_MODE);
+  }
 }
 
 interface OrientationResult {

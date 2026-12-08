@@ -391,6 +391,122 @@ describe('recognizeWithOrientationDetection', () => {
   });
 });
 
+// ─── the heading re-read (mw-coowtsp) ───────────────────────
+
+describe('recognizeWithOrientationDetection: the heading read again', () => {
+  const box = (x0: number, y0: number, x1: number, y1: number) => ({ x0, y0, x1, y1 });
+  const symbol = (text: string, x0: number, y0: number, x1: number, y1: number, confidence = 95) => ({
+    text, confidence, bbox: box(x0, y0, x1, y1),
+  });
+  // His page as the whole-page read gave it: 'UNIT' sure, then '2witcs' at confidence 0 (a heavy '2' joined to a thin
+  // 'WEEK 5' the recognizer read as letters), then a stray '|'; and a list below.
+  const pageBlocks = (): OcrBlockInfo[] => {
+    const heading = {
+      bbox: box(241, 273, 1118, 411),
+      words: [
+        { text: 'UNIT', confidence: 93, bbox: box(241, 273, 590, 406) },
+        {
+          text: '2witcs', confidence: 0, bbox: box(638, 278, 988, 411),
+          symbols: [
+            symbol('2', 638, 278, 721, 411, 98), symbol('w', 742, 298, 789, 396, 90), symbol('i', 797, 301, 826, 398),
+            symbol('t', 836, 302, 865, 399), symbol('c', 872, 302, 908, 400), symbol('s', 951, 302, 988, 400),
+          ],
+        },
+        { text: '|', confidence: 21, bbox: box(1049, 313, 1118, 387) },
+      ],
+    };
+    const list = {
+      bbox: box(300, 700, 1000, 760),
+      words: ['badge', 'edge', 'judge', 'pace', 'mice'].map((text, n) => ({
+        text, confidence: 90, bbox: box(300 + n * 120, 700, 400 + n * 120, 760),
+      })),
+    };
+    return [{ paragraphs: [{ lines: [heading, list] }] }];
+  };
+  const PAGE_TEXT = 'UNIT 2witcs |\nbadge edge judge pace mice\n';
+
+  /** A recognizer that gives the page, then reads each cut as `reads[n]` (the cut is its box as JSON). */
+  function setup(cutRead: (cut: { x0: number; x1: number; scale: number }) => string | null) {
+    const modes: string[] = [];
+    const cuts: Array<{ x0: number; x1: number; scale: number }> = [];
+    const ops: ImageOps = {
+      normalize: async () => new Blob(['page'], { type: 'image/jpeg' }),
+      rotate: async () => null,
+      rotateSmall: async () => null,
+      crop: async (_image, b, scale = 1) => {
+        const cut = { x0: b.x0, x1: b.x1, scale };
+        cuts.push(cut);
+        return new Blob([JSON.stringify(cut)], { type: 'image/jpeg' });
+      },
+    };
+    const worker: OcrWorker = {
+      setParameters: async (params) => {
+        modes.push(params.tessedit_pageseg_mode);
+      },
+      recognize: async (image) => {
+        const body = new TextDecoder().decode(image as Uint8Array);
+        if (!body.startsWith('{')) return { data: { text: PAGE_TEXT, confidence: 85, blocks: pageBlocks() } };
+        const read = cutRead(JSON.parse(body));
+        if (read === null) return { data: { text: '', confidence: 0, blocks: [] } };
+        const words = read.split(' ').map((text) => ({ text, confidence: 45 }));
+        return { data: { text: read, confidence: 45, blocks: [{ paragraphs: [{ lines: [{ words }] }] }] } };
+      },
+    };
+    return { ops, worker, modes, cuts };
+  }
+  const photo = () => new Blob(['photo'], { type: 'image/jpeg' });
+
+  it('reads the unsure part of the heading on its own and names the list from it', async () => {
+    const { ops, worker, modes, cuts } = setup(() => 'WEEK 5');
+    const result = await recognizeWithOrientationDetection(worker, photo(), ops);
+
+    expect(result.text).toBe('UNIT 2 WEEK 5\nbadge edge judge pace mice');
+    expect(cleanImportedList(result.text, { ocr: true }).name).toBe('Unit 2 Week 5');
+    // The cut is the thin 'WEEK 5' (from x 742), not the whole word from the heavy '2' (x 638): only a margin of
+    // paper reaches back toward it.
+    expect(cuts.length).toBeGreaterThan(0);
+    for (const cut of cuts) expect(cut.x0).toBeGreaterThan(690);
+    // Read as one line, then the worker goes back to the page mode it starts with.
+    expect(modes).toEqual(['7', '6']);
+  });
+
+  it('keeps the read with the most heading words and numerals of the ways it tries', async () => {
+    const { ops, worker } = setup((cut) => (cut.scale === 2 ? 'WEEK 5' : cut.scale === 1 ? 'WEEK §' : 'EEL ©'));
+    const result = await recognizeWithOrientationDetection(worker, photo(), ops);
+    expect(result.text.split('\n')[0]).toBe('UNIT 2 WEEK 5');
+  });
+
+  it('leaves the read as it was when the second read holds no heading word', async () => {
+    const { ops, worker } = setup(() => 'EEL ©');
+    const result = await recognizeWithOrientationDetection(worker, photo(), ops);
+    expect(result.text).toBe('UNIT\nbadge edge judge pace mice');
+  });
+
+  it('leaves the read as it was when the cut gives nothing or ImageOps cannot cut', async () => {
+    const silent = setup(() => null);
+    expect((await recognizeWithOrientationDetection(silent.worker, photo(), silent.ops)).text).toBe('UNIT\nbadge edge judge pace mice');
+
+    const noCrop = setup(() => 'WEEK 5');
+    delete noCrop.ops.crop;
+    expect((await recognizeWithOrientationDetection(noCrop.worker, photo(), noCrop.ops)).text).toBe('UNIT\nbadge edge judge pace mice');
+    expect(noCrop.modes).toEqual([]);
+  });
+
+  it('does not read again a page whose boxes are not given', async () => {
+    const { ops, worker, cuts } = setup(() => 'WEEK 5');
+    const plain: OcrWorker = {
+      ...worker,
+      recognize: async (image) => {
+        const result = await worker.recognize(image);
+        return { data: { ...result.data, blocks: result.data.blocks?.map((b) => ({ paragraphs: b.paragraphs.map((p) => ({ lines: p.lines.map((l) => ({ words: l.words.map(({ text, confidence }) => ({ text, confidence })) })) })) })) } };
+      },
+    };
+    const result = await recognizeWithOrientationDetection(plain, photo(), ops);
+    expect(cuts).toEqual([]);
+    expect(result.text).toBe('UNIT\nbadge edge judge pace mice');
+  });
+});
+
 // ─── scoreRecognizedText ────────────────────────────────────
 
 describe('scoreRecognizedText', () => {

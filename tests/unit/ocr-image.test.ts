@@ -1,19 +1,21 @@
 // @vitest-environment node
 /// <reference types="node" />
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
+import { homedir } from 'node:os';
 import { resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import sharp from 'sharp';
 import { cleanWords, normalizeWhitespace } from '../../src/ocr/utils.ts';
 import { correctOcrWords } from '../../src/ocr/spell-check.ts';
+import { cleanImportedList } from '../../src/ocr/import-clean.ts';
 import {
   binarizeWithBackground,
   blockMaxBackground,
   flattenWithBackground,
   recognizeWithOrientationDetection,
 } from '../../src/ocr/preprocess.ts';
-import type { ImageOps } from '../../src/ocr/preprocess.ts';
+import type { ImageOps, OcrBox } from '../../src/ocr/preprocess.ts';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 
@@ -194,6 +196,21 @@ function createSharpImageOps(): ImageOps {
       const out = await sharp(img, {
         raw: { width: info.width, height: info.height, channels: 4 },
       })
+        .jpeg({ quality: 92 })
+        .toBuffer();
+      return new Blob([new Uint8Array(out)], { type: 'image/jpeg' });
+    },
+    async crop(image: Blob, box: OcrBox, scale = 1): Promise<Blob | null> {
+      const input = Buffer.from(await image.arrayBuffer());
+      const { width = 0, height = 0 } = await sharp(input).metadata();
+      const left = Math.max(0, Math.floor(box.x0));
+      const top = Math.max(0, Math.floor(box.y0));
+      const w = Math.min(width, Math.ceil(box.x1)) - left;
+      const h = Math.min(height, Math.ceil(box.y1)) - top;
+      if (w < 1 || h < 1) return null;
+      const out = await sharp(input)
+        .extract({ left, top, width: w, height: h })
+        .resize({ width: Math.max(1, Math.round(w * scale)) })
         .jpeg({ quality: 92 })
         .toBuffer();
       return new Blob([new Uint8Array(out)], { type: 'image/jpeg' });
@@ -388,6 +405,44 @@ describe('OCR real-photo regression suite', () => {
       const known = new Set([...visible, 'challenge', 'words']);
       const strays = words.filter((w) => !known.has(w));
       expect(strays.length, `too much garbage: ${strays.join(' ')}`).toBeLessThanOrEqual(3);
+    },
+    300_000,
+  );
+});
+
+// ─── His Unit 2 Week 5 sheet: the heading (mw-coowtsp) ───────────────────────
+//
+// The photo is a child's school worksheet and is never committed: this runs on the laptop that holds it
+// (MW_UNIT2_PHOTO names another path) and is skipped where it is absent. Its heading is a big outlined 'UNIT 2'
+// with a thin 'WEEK 5' beside it, in a different font from the list, and the whole-page read gave 'UNIT | |'.
+const UNIT2_PHOTO =
+  process.env.MW_UNIT2_PHOTO ??
+  resolve(
+    homedir(),
+    '.local/state/mw/postern/inbox/direct-e454a56be1f32341341a27f583b86699c1c3824af8e56170a548f842d4fee391-2.jpg',
+  );
+
+describe.skipIf(!existsSync(UNIT2_PHOTO))('his Unit 2 Week 5 photo (mw-coowtsp)', () => {
+  let worker: Tesseract.Worker;
+
+  beforeAll(async () => {
+    worker = await createTestWorker();
+  }, 120_000);
+
+  afterAll(async () => {
+    await worker.terminate();
+  });
+
+  it(
+    'names the list from the heading and still gives the twelve words',
+    async () => {
+      const blob = new Blob([new Uint8Array(readFileSync(UNIT2_PHOTO))], { type: 'image/jpeg' });
+      const { text } = await recognizeWithOrientationDetection(worker, blob, createSharpImageOps());
+      const cleaned = cleanImportedList(text, { ocr: true });
+      expect(cleaned.name, `the read was: ${JSON.stringify(text)}`).toBe('Unit 2 Week 5');
+      expect(cleaned.words).toEqual([
+        "i've", "let's", "can't", "aren't", "didn't", "won't", "couldn't", "wouldn't", "you've", "doesn't", 'contain', 'front',
+      ]);
     },
     300_000,
   );

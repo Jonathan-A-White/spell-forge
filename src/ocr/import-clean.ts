@@ -39,8 +39,10 @@ const NUMBERED = /^[([]?\d{1,3}\s*[.):\]-]\s*(\S.*)$|^\d{1,3}\s+(\S.*)$/;
 const MISREAD_NUMBER = /^[([]?(?=[0-9lIO|]{1,3}\s*[.):\]])[0-9lIO|]{1,3}\s*[.):\]]\s+(\S.*)$|^\|\s+(\S.*)$/;
 const BULLETED = /^(?:[•·●▪◦]\s*|[*–—-]\s+)(\S.*)$/;
 const NUMERAL_ONLY = /^[([]?\d{1,3}[.):\])]?$|^[([]?[lIO|]{1,3}[.):\])]$|^\|$/;
+/** The words that, with a number, name a list: 'Unit 2', 'Week 5', 'Lesson 12'. */
+export const HEADING_WORDS = ['unit', 'week', 'lesson', 'chapter', 'set', 'term', 'day', 'list', 'test'] as const;
 /** 'Unit 2', 'Week 5', 'Lesson 12': the part of a heading that names a list. */
-const NUMBERED_HEADING = /\b(unit|week|lesson|chapter|set|term|day|list|test)\s*\.?\s*#?(\d{1,3})\b/gi;
+const NUMBERED_HEADING = new RegExp(`\\b(${HEADING_WORDS.join('|')})\\s*\\.?\\s*#?(\\d{1,3})\\b`, 'gi');
 /** 'Name: ____', 'Date: 8 Dec': a label the child fills in, not a title (a lone 'name' is a word). */
 const LABEL_LINE = /^(name|date|class|teacher|score|grade)\b\s*(:|_{2,}|\.{3,})/i;
 const MAX_NAME = 60;
