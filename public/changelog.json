@@ -1,5 +1,12 @@
 [
   {
+    "version": "0.2.62",
+    "date": "2026-12-09",
+    "story": "mw-1ycslbv",
+    "kind": "fixed",
+    "text": "A photo of a two-column spelling sheet read on the phone now keeps the words in the sheet's order and no longer adds a stray 'i'."
+  },
+  {
     "version": "0.2.61",
     "date": "2026-12-08",
     "story": "mw-coowtsp",
