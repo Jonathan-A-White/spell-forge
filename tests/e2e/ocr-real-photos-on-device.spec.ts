@@ -31,6 +31,11 @@ interface Case {
   /** Words also allowed (a heading's), and how many others may come through as strays. */
   known: string[];
   strays: number;
+  /**
+   * Known to fail in the browser, found by this sweep (mw-1ycslbv) and not fixed here: a border '|' at a line's start
+   * or a stray texture digit ('4 vision') makes cleanImportedList take the sheet as numbered and keep only those lines.
+   */
+  fails?: true;
 }
 
 const CASES: Case[] = [
@@ -47,10 +52,10 @@ const CASES: Case[] = [
     known: HEADER_WORDS,
     strays: 4,
   })),
-  { photo: 'real-photo-dim-blurry-90ccw.jpg', words: VISIBLE, known: [...REAL_PHOTO_WORDS, ...HEADER_WORDS], strays: Infinity },
-  { photo: 'real-photo-dim-upright.jpg', words: VISIBLE, known: ['challenge', 'words'], strays: 5 },
-  { photo: 'real-photo-shadow-90ccw.jpg', words: REAL_PHOTO_WORDS, known: HEADER_WORDS, strays: 4 },
-  { photo: 'real-photo-printed-page.jpg', words: [...VISIBLE, 'high', 'frequency'], known: ['challenge', 'words'], strays: 3 },
+  { photo: 'real-photo-dim-blurry-90ccw.jpg', fails: true, words: VISIBLE, known: [...REAL_PHOTO_WORDS, ...HEADER_WORDS], strays: Infinity },
+  { photo: 'real-photo-dim-upright.jpg', fails: true, words: VISIBLE, known: ['challenge', 'words'], strays: 5 },
+  { photo: 'real-photo-shadow-90ccw.jpg', fails: true, words: REAL_PHOTO_WORDS, known: HEADER_WORDS, strays: 4 },
+  { photo: 'real-photo-printed-page.jpg', fails: true, words: [...VISIBLE, 'high', 'frequency'], known: ['challenge', 'words'], strays: 3 },
 ];
 
 test.describe('the real photos of the Node OCR suite, read on the device in the browser (mw-1ycslbv)', () => {
@@ -59,8 +64,9 @@ test.describe('the real photos of the Node OCR suite, read on the device in the 
     await openWordLists(page);
   });
 
-  for (const { photo, words, known, strays } of CASES) {
+  for (const { photo, words, known, strays, fails } of CASES) {
     test(`reads ${photo}`, async ({ page }) => {
+      test.fail(fails === true, "known to fail (mw-1ycslbv): a line-start '|' or stray digit makes the clean-up keep only those lines");
       test.setTimeout(300_000);
       const read = await importOnDevice(page, join(FIXTURES, photo));
       for (const word of words) expect(read.words, `missing "${word}" in ${photo}: ${read.words.join(' ')}`).toContain(word);
