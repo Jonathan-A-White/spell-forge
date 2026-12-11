@@ -1,5 +1,12 @@
 [
   {
+    "version": "0.2.63",
+    "date": "2026-12-11",
+    "story": "mw-0q5wy2n",
+    "kind": "fixed",
+    "text": "the learning screen no longer keeps the hints of the earlier tries and the earlier word on screen when a new try or word starts."
+  },
+  {
     "version": "0.2.62",
     "date": "2026-12-09",
     "story": "mw-1ycslbv",
