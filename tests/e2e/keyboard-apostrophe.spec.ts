@@ -9,6 +9,7 @@ import type { ChildProcess } from 'node:child_process';
 import { killGroup, spawnGroup } from '../support/spawned-processes';
 import { previewPort } from '../support/preview-port';
 import { shot } from './shot';
+import { noTapGuard } from './tap-guard';
 
 test.use({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block' });
 
@@ -46,6 +47,7 @@ test.beforeAll(async ({ browser }) => {
 test.afterAll(() => killGroup(server));
 
 test("the bottom row carries an apostrophe and fits at 390x844, and let's can be typed and passed", async ({ page }) => {
+  await noTapGuard(page);
   await page.goto(PAGE_URL);
 
   // The bottom row: z x c v b n m ' then Backspace, each inside the window, in order, none overlapping the next.
