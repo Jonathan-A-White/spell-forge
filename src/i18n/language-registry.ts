@@ -44,7 +44,7 @@ const LANGUAGES: Record<LanguageCode, LanguageConfig> = {
     extraCharacters: [],
     keyboardRows: [
       ['q', 'w', 'e', 'r', 't', 'y', 'u', 'i', 'o', 'p'],
-      ['a', 's', 'd', 'f', 'g', 'h', 'j', 'k', 'l'],
+      ['a', 's', 'd', 'f', 'g', 'h', 'j', 'k', 'l', '-'],
       ['z', 'x', 'c', 'v', 'b', 'n', 'm', "'"],
     ],
   },
@@ -63,7 +63,7 @@ const LANGUAGES: Record<LanguageCode, LanguageConfig> = {
     keyboardRows: [
       ['q', 'w', 'e', 'r', 't', 'y', 'u', 'i', 'o', 'p'],
       ['a', 's', 'd', 'f', 'g', 'h', 'j', 'k', 'l', '\u00f1'],
-      ['z', 'x', 'c', 'v', 'b', 'n', 'm'],
+      ['z', 'x', 'c', 'v', 'b', 'n', 'm', '-'],
     ],
     accentRow: ['\u00e1', '\u00e9', '\u00ed', '\u00f3', '\u00fa', '\u00fc'],
   },

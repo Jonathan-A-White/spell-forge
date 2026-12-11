@@ -1,6 +1,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import { SpellingInput } from '../../src/features/practice/spelling-input';
+import { CustomKeyboard } from '../../src/features/practice/custom-keyboard';
 
 /** Helper: type a word by clicking keys on the custom keyboard */
 function typeOnKeyboard(word: string) {
@@ -187,5 +188,34 @@ describe('SpellingInput apostrophe key (mw-2y20jqq)', () => {
     const backspace = screen.getByRole('button', { name: 'Backspace' });
     expect(m.nextElementSibling).toBe(apostrophe);
     expect(apostrophe.nextElementSibling).toBe(backspace);
+  });
+});
+
+describe('SpellingInput hyphen key (mw-8v1tql6)', () => {
+  it('lets a child type well-known on the keyboard and get it right', () => {
+    const onComplete = vi.fn();
+    render(<SpellingInput word="well-known" onComplete={onComplete} tapTargetSize={48} />);
+
+    for (const ch of 'well-known') {
+      fireEvent.click(screen.getByRole('button', { name: ch }));
+    }
+    fireEvent.click(screen.getByRole('button', { name: 'Check' }));
+
+    expect(onComplete).toHaveBeenCalledWith(true, expect.any(Number), 0);
+  });
+
+  it('types a hyphen from a physical keyboard too', () => {
+    const onComplete = vi.fn();
+    render(<SpellingInput word="well-known" onComplete={onComplete} tapTargetSize={48} />);
+    const display = getDisplay();
+    for (const key of 'well-known') fireEvent.keyDown(display, { key });
+    fireEvent.click(screen.getByRole('button', { name: 'Check' }));
+
+    expect(onComplete).toHaveBeenCalledWith(true, expect.any(Number), 0);
+  });
+
+  it('has a hyphen key on the Spanish keyboard as well', () => {
+    render(<CustomKeyboard language="es" onKey={vi.fn()} onBackspace={vi.fn()} onSubmit={vi.fn()} />);
+    expect(screen.getByRole('button', { name: '-' })).toBeInTheDocument();
   });
 });

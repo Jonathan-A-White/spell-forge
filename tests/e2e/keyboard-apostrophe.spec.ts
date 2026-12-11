@@ -66,6 +66,18 @@ test("the bottom row carries an apostrophe and fits at 390x844, and let's can be
     expect(boxes[i].y, `${names[i]} is on the same row`).toBeCloseTo(boxes[0].y, 0);
   }
 
+  // The middle row now ends in a hyphen (mw-8v1tql6): a s d f g h j k l -, each inside the window and wide enough to tap.
+  const middle = [];
+  for (const name of ['a', 's', 'd', 'f', 'g', 'h', 'j', 'k', 'l', '-']) {
+    const box = await page.getByRole('button', { name, exact: true }).boundingBox();
+    expect(box, `${name} has a box`).not.toBeNull();
+    expect(box!.x, `${name} left`).toBeGreaterThanOrEqual(0);
+    expect(box!.x + box!.width, `${name} right`).toBeLessThanOrEqual(390);
+    expect(box!.width, `${name} is wide enough to tap`).toBeGreaterThanOrEqual(30);
+    middle.push(box!);
+  }
+  for (let i = 1; i < middle.length; i++) expect(middle[i].x).toBeGreaterThanOrEqual(middle[i - 1].x + middle[i - 1].width - 0.5);
+
   for (const key of ['l', 'e', 't', "'", 's']) await page.getByRole('button', { name: key, exact: true }).click();
   await shot(page, 'keyboard-apostrophe');
   await page.getByRole('button', { name: 'Check', exact: true }).click();
