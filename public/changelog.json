@@ -1,5 +1,12 @@
 [
   {
+    "version": "0.2.65",
+    "date": "2026-12-11",
+    "story": "mw-2y20jqq",
+    "kind": "fixed",
+    "text": "the on-screen keyboard now has an apostrophe key, so words like let's and don't can be typed."
+  },
+  {
     "version": "0.2.64",
     "date": "2026-12-11",
     "story": "mw-0cmj09r",
