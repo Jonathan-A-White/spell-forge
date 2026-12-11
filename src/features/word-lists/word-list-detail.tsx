@@ -4,6 +4,7 @@ import { useState } from 'react';
 import type { WordList, Word, WordStats, WordLearningProgress, TestResult } from '../../contracts/types';
 import { computeProgressPercent } from '../../core/mastery';
 import { QrShare } from './qr-share';
+import { cleanWordText } from './add-words';
 
 interface WordListDetailProps {
   list: WordList;
@@ -49,7 +50,7 @@ export function WordListDetail({
 
   const saveEdit = () => {
     if (!editingWordId) return;
-    const trimmed = editText.trim().toLowerCase();
+    const trimmed = cleanWordText(editText);
     if (trimmed && trimmed !== words.find((w) => w.id === editingWordId)?.text) {
       onUpdateWord(editingWordId, trimmed);
     }
@@ -63,7 +64,7 @@ export function WordListDetail({
   };
 
   const handleAddWord = () => {
-    const trimmed = newWordText.trim().toLowerCase();
+    const trimmed = cleanWordText(newWordText);
     if (!trimmed) return;
     // Check for duplicate
     if (words.some((w) => w.text === trimmed)) {

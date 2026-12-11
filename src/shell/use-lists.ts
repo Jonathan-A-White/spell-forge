@@ -8,7 +8,7 @@ import { wordRepo } from '../data/repositories/word-repo';
 import { statsRepo } from '../data/repositories/stats-repo';
 import { testResultRepo } from '../data/repositories/test-result-repo';
 import { computeTestDemotion } from '../core/spaced-rep';
-import { addWordsToList } from '../features/word-lists/add-words';
+import { addWordsToList, normalizeWords } from '../features/word-lists/add-words';
 import { forgetSettledPhotoImports } from '../features/word-lists/photo-import';
 import type { QrWordListPayload } from '../features/word-lists/qr-codec';
 import { eventBus } from './services';
@@ -166,7 +166,7 @@ export function useLists(learner: Learner, setView: (view: ViewId) => void) {
         archived: false,
       });
 
-      for (const wordText of payload.w) {
+      for (const wordText of normalizeWords(payload.w)) {
         const word = newWord(activeProfile.id, list.id, wordText);
         await wordRepo.create(word);
         await statsRepo.create(newStats(activeProfile.id, word.id));

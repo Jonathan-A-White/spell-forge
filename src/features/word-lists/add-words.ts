@@ -13,11 +13,16 @@ export interface AddWordsParams {
   placed?: readonly PlacedWord[];
 }
 
-/** Trim, lowercase, drop blanks and repeats: what the editor's Save and a photo import both keep. */
+/** One word as it is kept: trimmed, lowercase, any curly or slanted apostrophe made the straight one the on-screen keyboard types. */
+export function cleanWordText(word: string): string {
+  return word.trim().toLowerCase().replace(/[\u2018\u2019\u02bc\u00b4`]/g, "'");
+}
+
+/** Clean each word, drop blanks and repeats: what the editor's Save and a photo import both keep. */
 export function normalizeWords(words: string[]): string[] {
   const seen = new Set<string>();
   for (const word of words) {
-    const text = word.trim().toLowerCase();
+    const text = cleanWordText(word);
     if (text.length > 0) seen.add(text);
   }
   return [...seen];
