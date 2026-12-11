@@ -596,10 +596,13 @@ export function LearningScreen({
         )}
 
         {/* Memory aid — shown at Stage 0, different aid each rep. Auto-expanded
-            on the first rep of a new word, collapsible after. */}
+            on the first rep of a new word, collapsible after. The key has its
+            own prefix: it is a sibling of the input, whose key is also word id
+            and a count, and two siblings with one key made React keep the
+            earlier reps' hints on screen (mw-0q5wy2n). */}
         {currentMemoryAid && (
           <CollapsibleHints
-            key={`${sessionState.currentWord.id}-${wordDisplay.successes}`}
+            key={`hint-${sessionState.currentWord.id}-${wordDisplay.successes}`}
             label={HINT_LABELS[currentMemoryAid.type]}
             icon={HINT_ICONS[currentMemoryAid.type]}
             defaultExpanded={wordDisplay.successes === 0}
@@ -635,7 +638,7 @@ export function LearningScreen({
 
         {/* Input component — always uses QWERTY keyboard */}
         <KeyboardInput
-          key={`${testOutMode ? 'testout-' : ''}${sessionState.currentWord.id}-${displayKey}`}
+          key={`input-${testOutMode ? 'testout-' : ''}${sessionState.currentWord.id}-${displayKey}`}
           word={sessionState.currentWord.text}
           onComplete={handleWordComplete}
           tapTargetSize={profile.settings.tapTargetSize}
