@@ -23,6 +23,7 @@ export function SpellingInput({ word, onComplete, scaffolding, patterns, tapTarg
   const [attempt, setAttempt] = useState('');
   const [retypeCount, setRetypeCount] = useState(0);
   const [retypeValue, setRetypeValue] = useState('');
+  const [retypeWrong, setRetypeWrong] = useState(false);
   const [wordVisible, setWordVisible] = useState(true);
   const [startTime] = useState(() => Date.now());
 
@@ -61,9 +62,11 @@ export function SpellingInput({ word, onComplete, scaffolding, patterns, tapTarg
       // Wrong retype — clear and let them try again
       hapticError();
       setRetypeValue('');
+      setRetypeWrong(true);
       return;
     }
 
+    setRetypeWrong(false);
     const newCount = retypeCount + 1;
     if (newCount >= REQUIRED_RETYPES) {
       // Done retyping — move on (counted as incorrect since initial attempt was wrong)
@@ -82,6 +85,7 @@ export function SpellingInput({ word, onComplete, scaffolding, patterns, tapTarg
     setPhase('retype');
     setRetypeCount(0);
     setRetypeValue('');
+    setRetypeWrong(false);
     setWordVisible(true);
   }, []);
 
@@ -177,14 +181,21 @@ export function SpellingInput({ word, onComplete, scaffolding, patterns, tapTarg
 
       <SpellingField
         value={retypeValue}
-        onChange={setRetypeValue}
+        onChange={(next) => {
+          setRetypeWrong(false);
+          setRetypeValue(next);
+        }}
         onSubmit={handleRetypeSubmit}
         placeholder="Type the word..."
         tapTargetSize={tapTargetSize}
         fontSize={fontSize}
         submitLabel="Submit"
         ariaLabel="Retype the word correctly"
+        displayClassName={retypeWrong ? 'border-red-400 bg-red-50' : undefined}
       />
+      <p role="status" className="text-red-600 font-medium min-h-[1.5em]">
+        {retypeWrong ? 'Not quite, try again' : ''}
+      </p>
     </div>
   );
 }
