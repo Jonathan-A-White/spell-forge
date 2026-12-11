@@ -76,7 +76,7 @@ src/
 ├── contracts/          # Central type definitions (types.ts) and event bus (events.ts)
 ├── core/               # phonics/, spaced-rep/ (SM-2), word-selection/, adaptive/, learning/, memory-aids/
 ├── data/
-│   ├── db.ts           # Dexie schema (v16; each bump repeats the full stores map with a // vN: comment)
+│   ├── db.ts           # Dexie schema (v17; each bump repeats the full stores map with a // vN: comment)
 │   ├── import-export.ts # JSON backup/restore with merge strategies
 │   └── repositories/   # plain exported objects; UI imports the repository, never `db`
 ├── audio/              # word helpers over voice-kit/speech, the tutor's voice, recorder
