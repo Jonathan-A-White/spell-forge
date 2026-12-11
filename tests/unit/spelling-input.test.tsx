@@ -166,3 +166,26 @@ describe('SpellingInput', () => {
     expect(display.textContent).toContain('cat');
   });
 });
+
+describe('SpellingInput apostrophe key (mw-2y20jqq)', () => {
+  it("lets a child type let's on the keyboard and get it right", () => {
+    const onComplete = vi.fn();
+    render(<SpellingInput word="let's" onComplete={onComplete} tapTargetSize={48} />);
+
+    for (const ch of ["l", "e", "t", "'", "s"]) {
+      fireEvent.click(screen.getByRole('button', { name: ch }));
+    }
+    fireEvent.click(screen.getByRole('button', { name: 'Check' }));
+
+    expect(onComplete).toHaveBeenCalledWith(true, expect.any(Number), 0);
+  });
+
+  it('puts the apostrophe after m at the end of the bottom row, before backspace', () => {
+    render(<SpellingInput word="don't" onComplete={vi.fn()} tapTargetSize={48} />);
+    const m = screen.getByRole('button', { name: 'm' });
+    const apostrophe = screen.getByRole('button', { name: "'" });
+    const backspace = screen.getByRole('button', { name: 'Backspace' });
+    expect(m.nextElementSibling).toBe(apostrophe);
+    expect(apostrophe.nextElementSibling).toBe(backspace);
+  });
+});
