@@ -1,5 +1,12 @@
 [
   {
+    "version": "0.2.66",
+    "date": "2026-12-11",
+    "story": "mw-o3u8b4u",
+    "kind": "fixed",
+    "text": "a word with a curly apostrophe, typed from a phone's own keyboard, is now kept with a plain apostrophe, so the child can type it."
+  },
+  {
     "version": "0.2.65",
     "date": "2026-12-11",
     "story": "mw-2y20jqq",
