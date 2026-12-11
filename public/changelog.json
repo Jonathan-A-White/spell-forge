@@ -1,5 +1,12 @@
 [
   {
+    "version": "0.2.64",
+    "date": "2026-12-11",
+    "story": "mw-0cmj09r",
+    "kind": "fixed",
+    "text": "A wrong spelling check now says \"Not quite, try again\" and keeps it on screen until the next key, instead of a quick red flash."
+  },
+  {
     "version": "0.2.63",
     "date": "2026-12-11",
     "story": "mw-0q5wy2n",
