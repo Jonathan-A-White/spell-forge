@@ -1,7 +1,6 @@
 // src/features/learning/keyboard-input.tsx — Free-form text input for boss levels and stage 3
 
 import { useState, useCallback } from 'react';
-import { useAlive } from 'pwa-kit/alive';
 import { SpellingField } from '../practice/custom-keyboard';
 import { hapticSuccess, hapticError } from '../../core/haptics';
 
@@ -16,7 +15,6 @@ export function KeyboardInput({ word, onComplete, tapTargetSize }: KeyboardInput
   const [wrongFlash, setWrongFlash] = useState(false);
   const [mistakeCount, setMistakeCount] = useState(0);
   const [startTime] = useState(() => Date.now());
-  const alive = useAlive();
 
   const handleSubmit = useCallback(() => {
     const trimmed = value.trim();
@@ -30,13 +28,16 @@ export function KeyboardInput({ word, onComplete, tapTargetSize }: KeyboardInput
     } else {
       hapticError();
       setMistakeCount((prev) => prev + 1);
+      // The word and the red border stay until the next key (mw-0cmj09r).
       setWrongFlash(true);
-      setTimeout(() => {
-        if (alive()) setWrongFlash(false);
-      }, 300);
       setValue('');
     }
-  }, [value, word, onComplete, startTime, mistakeCount, alive]);
+  }, [value, word, onComplete, startTime, mistakeCount]);
+
+  const handleChange = useCallback((next: string) => {
+    setWrongFlash(false);
+    setValue(next);
+  }, []);
 
   const fontSize = `${Math.max(16, tapTargetSize * 0.4)}px`;
 
@@ -44,7 +45,7 @@ export function KeyboardInput({ word, onComplete, tapTargetSize }: KeyboardInput
     <div className="flex flex-col items-center gap-4 w-full max-w-md">
       <SpellingField
         value={value}
-        onChange={setValue}
+        onChange={handleChange}
         onSubmit={handleSubmit}
         placeholder="Type the word..."
         tapTargetSize={tapTargetSize}
@@ -53,6 +54,9 @@ export function KeyboardInput({ word, onComplete, tapTargetSize }: KeyboardInput
         ariaLabel="Type the spelling word"
         displayClassName={wrongFlash ? 'border-red-400 bg-red-50' : undefined}
       />
+      <p role="status" className="text-red-600 font-medium min-h-[1.5em]">
+        {wrongFlash ? 'Not quite, try again' : ''}
+      </p>
     </div>
   );
 }
