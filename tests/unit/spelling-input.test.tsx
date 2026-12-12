@@ -219,3 +219,44 @@ describe('SpellingInput hyphen key (mw-8v1tql6)', () => {
     expect(screen.getByRole('button', { name: '-' })).toBeInTheDocument();
   });
 });
+
+describe('SpellingInput space key (mw-w4587eo)', () => {
+  it('lets a child type ice cream on the keyboard and get it right', () => {
+    const onComplete = vi.fn();
+    render(<SpellingInput word="ice cream" onComplete={onComplete} tapTargetSize={48} />);
+
+    for (const ch of 'ice cream') {
+      fireEvent.click(screen.getByRole('button', { name: ch === ' ' ? 'Space' : ch }));
+    }
+    fireEvent.click(screen.getByRole('button', { name: 'Check' }));
+
+    expect(onComplete).toHaveBeenCalledWith(true, expect.any(Number), 0);
+  });
+
+  it('types a space from a physical keyboard too', () => {
+    const onComplete = vi.fn();
+    render(<SpellingInput word="ice cream" onComplete={onComplete} tapTargetSize={48} />);
+    const display = getDisplay();
+    for (const key of 'ice cream') fireEvent.keyDown(display, { key });
+    fireEvent.click(screen.getByRole('button', { name: 'Check' }));
+
+    expect(onComplete).toHaveBeenCalledWith(true, expect.any(Number), 0);
+  });
+
+  it('ignores a space at the start and a second space in a row', () => {
+    render(<SpellingInput word="ice cream" onComplete={vi.fn()} tapTargetSize={48} />);
+    const space = screen.getByRole('button', { name: 'Space' });
+    fireEvent.click(space);
+    expect(getDisplay().textContent).not.toMatch(/^\s/);
+    typeOnKeyboard('ice');
+    fireEvent.click(space);
+    fireEvent.click(space);
+    typeOnKeyboard('cream');
+    expect(getDisplay().textContent).toContain('ice cream');
+  });
+
+  it('has a space key on the Spanish keyboard as well', () => {
+    render(<CustomKeyboard language="es" onKey={vi.fn()} onBackspace={vi.fn()} onSubmit={vi.fn()} />);
+    expect(screen.getByRole('button', { name: 'Space' })).toBeInTheDocument();
+  });
+});

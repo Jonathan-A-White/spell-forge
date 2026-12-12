@@ -37,6 +37,11 @@ function getKeyboardLayout(language: string): { rows: string[][]; accentRow?: st
   };
 }
 
+/** A space goes between two parts of a word: never first, never twice in a row. */
+function canAddSpace(value: string): boolean {
+  return value.length > 0 && !value.endsWith(' ');
+}
+
 export function CustomKeyboard({
   onKey,
   onBackspace,
@@ -104,6 +109,18 @@ export function CustomKeyboard({
           )}
         </div>
       ))}
+      {/* A wide space bar: a list word can hold a space ("ice cream"), and a letter row has no room for one. */}
+      <button
+        type="button"
+        onMouseDown={preventFocusLoss}
+        onClick={() => { if (!disabled) { hapticTap(); onKey(' '); } }}
+        disabled={disabled}
+        className="w-3/5 rounded-lg bg-sf-surface border border-sf-border font-bold text-sf-heading active:bg-sf-primary active:text-sf-primary-text transition-colors disabled:opacity-40"
+        style={{ minHeight: `${keySize}px`, fontSize }}
+        aria-label="Space"
+      >
+        space
+      </button>
       <button
         type="button"
         onMouseDown={preventFocusLoss}
@@ -190,7 +207,10 @@ export function SpellingField({
           ...(config.accentRow ?? []),
           ...(config.keyboardRows?.flat() ?? []),
         ]);
-        if (allowedChars.has(lower)) {
+        if (lower === ' ') {
+          e.preventDefault();
+          if (canAddSpace(value)) onChange(value + ' ');
+        } else if (allowedChars.has(lower)) {
           e.preventDefault();
           onChange(value + lower);
         }
@@ -200,7 +220,10 @@ export function SpellingField({
   );
 
   const handleKey = useCallback(
-    (key: string) => onChange(value + key),
+    (key: string) => {
+      if (key === ' ' && !canAddSpace(value)) return;
+      onChange(value + key);
+    },
     [value, onChange],
   );
 

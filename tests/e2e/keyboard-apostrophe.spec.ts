@@ -78,6 +78,15 @@ test("the bottom row carries an apostrophe and fits at 390x844, and let's can be
   }
   for (let i = 1; i < middle.length; i++) expect(middle[i].x).toBeGreaterThanOrEqual(middle[i - 1].x + middle[i - 1].width - 0.5);
 
+  // The space bar (mw-w4587eo) sits under the letter rows, inside the window, below the bottom row and above Check.
+  const space = await page.getByRole('button', { name: 'Space', exact: true }).boundingBox();
+  const check = await page.getByRole('button', { name: 'Check', exact: true }).boundingBox();
+  expect(space, 'Space has a box').not.toBeNull();
+  expect(space!.x).toBeGreaterThanOrEqual(0);
+  expect(space!.x + space!.width).toBeLessThanOrEqual(390);
+  expect(space!.y).toBeGreaterThanOrEqual(boxes[0].y + boxes[0].height - 0.5);
+  expect(check!.y).toBeGreaterThanOrEqual(space!.y + space!.height - 0.5);
+
   for (const key of ['l', 'e', 't', "'", 's']) await page.getByRole('button', { name: key, exact: true }).click();
   await shot(page, 'keyboard-apostrophe');
   await page.getByRole('button', { name: 'Check', exact: true }).click();
