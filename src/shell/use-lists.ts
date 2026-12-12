@@ -8,7 +8,7 @@ import { wordRepo } from '../data/repositories/word-repo';
 import { statsRepo } from '../data/repositories/stats-repo';
 import { testResultRepo } from '../data/repositories/test-result-repo';
 import { computeTestDemotion } from '../core/spaced-rep';
-import { addWordsToList, normalizeWords } from '../features/word-lists/add-words';
+import { addWordsToList, cleanWordText, normalizeWords } from '../features/word-lists/add-words';
 import { forgetSettledPhotoImports } from '../features/word-lists/photo-import';
 import type { QrWordListPayload } from '../features/word-lists/qr-codec';
 import { eventBus } from './services';
@@ -248,7 +248,7 @@ export function useLists(learner: Learner, setView: (view: ViewId) => void) {
 
   const handleUpdateWord = useCallback(
     async (wordId: string, newText: string) => {
-      await wordRepo.update(wordId, { text: newText });
+      await wordRepo.update(wordId, { text: cleanWordText(newText) });
       await refreshListData();
     },
     [refreshListData],
@@ -265,7 +265,7 @@ export function useLists(learner: Learner, setView: (view: ViewId) => void) {
   const handleAddWordToList = useCallback(
     async (text: string) => {
       if (!activeProfile || !viewingList) return;
-      const word = newWord(activeProfile.id, viewingList.id, text);
+      const word = newWord(activeProfile.id, viewingList.id, cleanWordText(text));
       await wordRepo.create(word);
       await statsRepo.create(newStats(activeProfile.id, word.id));
       await refreshListData();
