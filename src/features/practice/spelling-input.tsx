@@ -4,6 +4,7 @@ import { useState, useCallback, useEffect } from 'react';
 import { SpellingComparison } from './spelling-comparison';
 import { SpellingField } from './custom-keyboard';
 import { hapticSuccess, hapticError } from '../../core/haptics';
+import { sameSpelling } from '../../i18n/spelling-fold';
 import type { DetectedPattern } from '../../contracts/types';
 
 interface SpellingInputProps {
@@ -12,13 +13,15 @@ interface SpellingInputProps {
   scaffolding?: { chunks: string[]; hints: string[] } | null;
   patterns?: DetectedPattern[];
   tapTargetSize: number;
+  /** The keyboard's language (English when absent): a letter it has no key for is graded as its base letter. */
+  language?: string;
 }
 
 type Phase = 'input' | 'comparison' | 'retype';
 
 const REQUIRED_RETYPES = 2;
 
-export function SpellingInput({ word, onComplete, scaffolding, patterns, tapTargetSize }: SpellingInputProps) {
+export function SpellingInput({ word, onComplete, scaffolding, patterns, tapTargetSize, language = 'en' }: SpellingInputProps) {
   const [phase, setPhase] = useState<Phase>('input');
   const [attempt, setAttempt] = useState('');
   const [retypeCount, setRetypeCount] = useState(0);
@@ -43,7 +46,7 @@ export function SpellingInput({ word, onComplete, scaffolding, patterns, tapTarg
     const trimmed = attempt.trim().toLowerCase();
     if (trimmed.length === 0) return;
 
-    if (trimmed === targetWord) {
+    if (sameSpelling(trimmed, targetWord, language)) {
       // Correct on first try — move on immediately
       hapticSuccess();
       const responseTimeMs = Date.now() - startTime;
@@ -54,11 +57,11 @@ export function SpellingInput({ word, onComplete, scaffolding, patterns, tapTarg
       setAttempt(trimmed); // preserve the user's attempt for recording
       setPhase('comparison');
     }
-  }, [attempt, targetWord, startTime, onComplete]);
+  }, [attempt, targetWord, startTime, onComplete, language]);
 
   const handleRetypeSubmit = useCallback(() => {
     const trimmed = retypeValue.trim().toLowerCase();
-    if (trimmed !== targetWord) {
+    if (!sameSpelling(trimmed, targetWord, language)) {
       // Wrong retype — clear and let them try again
       hapticError();
       setRetypeValue('');
@@ -79,7 +82,7 @@ export function SpellingInput({ word, onComplete, scaffolding, patterns, tapTarg
       setRetypeValue('');
       setWordVisible(true);
     }
-  }, [retypeValue, targetWord, retypeCount, startTime, onComplete, attempt]);
+  }, [retypeValue, targetWord, retypeCount, startTime, onComplete, attempt, language]);
 
   const handleStartRetype = useCallback(() => {
     setPhase('retype');
@@ -125,6 +128,7 @@ export function SpellingInput({ word, onComplete, scaffolding, patterns, tapTarg
           fontSize={fontSize}
           submitLabel="Check"
           ariaLabel="Type the spelling word"
+          language={language}
         />
       </div>
     );
@@ -139,6 +143,7 @@ export function SpellingInput({ word, onComplete, scaffolding, patterns, tapTarg
           correct={targetWord}
           fontSize={fontSize}
           patterns={patterns}
+          language={language}
         />
 
         <button
@@ -191,6 +196,7 @@ export function SpellingInput({ word, onComplete, scaffolding, patterns, tapTarg
         fontSize={fontSize}
         submitLabel="Submit"
         ariaLabel="Retype the word correctly"
+        language={language}
         displayClassName={retypeWrong ? 'border-red-400 bg-red-50' : undefined}
       />
       <p role="status" className="text-red-600 font-medium min-h-[1.5em]">

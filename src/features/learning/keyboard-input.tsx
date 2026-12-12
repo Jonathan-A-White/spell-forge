@@ -2,15 +2,18 @@
 
 import { useState, useCallback } from 'react';
 import { SpellingField } from '../practice/custom-keyboard';
+import { sameSpelling } from '../../i18n/spelling-fold';
 import { hapticSuccess, hapticError } from '../../core/haptics';
 
 interface KeyboardInputProps {
   word: string;
   onComplete: (correct: boolean, responseTimeMs: number, mistakes: number) => void;
   tapTargetSize: number;
+  /** The keyboard's language (English when absent): a letter it has no key for is graded as its base letter. */
+  language?: string;
 }
 
-export function KeyboardInput({ word, onComplete, tapTargetSize }: KeyboardInputProps) {
+export function KeyboardInput({ word, onComplete, tapTargetSize, language = 'en' }: KeyboardInputProps) {
   const [value, setValue] = useState('');
   const [wrongFlash, setWrongFlash] = useState(false);
   const [mistakeCount, setMistakeCount] = useState(0);
@@ -22,7 +25,7 @@ export function KeyboardInput({ word, onComplete, tapTargetSize }: KeyboardInput
 
     const responseTimeMs = Date.now() - startTime;
 
-    if (trimmed.toLowerCase() === word.toLowerCase()) {
+    if (sameSpelling(trimmed, word, language)) {
       hapticSuccess();
       onComplete(true, responseTimeMs, mistakeCount);
     } else {
@@ -32,7 +35,7 @@ export function KeyboardInput({ word, onComplete, tapTargetSize }: KeyboardInput
       setWrongFlash(true);
       setValue('');
     }
-  }, [value, word, onComplete, startTime, mistakeCount]);
+  }, [value, word, onComplete, startTime, mistakeCount, language]);
 
   const handleChange = useCallback((next: string) => {
     setWrongFlash(false);
@@ -52,6 +55,7 @@ export function KeyboardInput({ word, onComplete, tapTargetSize }: KeyboardInput
         fontSize={fontSize}
         submitLabel="Check"
         ariaLabel="Type the spelling word"
+        language={language}
         displayClassName={wrongFlash ? 'border-red-400 bg-red-50' : undefined}
       />
       <p role="status" className="text-red-600 font-medium min-h-[1.5em]">

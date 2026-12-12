@@ -3,6 +3,7 @@
 import { useState, useCallback, useMemo, useRef, useEffect } from 'react';
 import { shuffle } from '../../core/shuffle';
 import { SpellingField } from './custom-keyboard';
+import { sameSpelling } from '../../i18n/spelling-fold';
 import { hapticSuccess, hapticError } from '../../core/haptics';
 
 interface SpellingQuizProps {
@@ -196,7 +197,7 @@ export function SpellingQuiz({ words, onComplete, onSpeak, audioBusy, tapTargetS
       correct = selectedOption === currentQuestion.word.toLowerCase();
     } else {
       userAnswer = inputValue.trim().toLowerCase();
-      correct = userAnswer === currentQuestion.word.toLowerCase();
+      correct = sameSpelling(userAnswer, currentQuestion.word);
     }
 
     if (correct) hapticSuccess();

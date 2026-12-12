@@ -2,6 +2,8 @@ import { describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import { SpellingInput } from '../../src/features/practice/spelling-input';
 import { CustomKeyboard } from '../../src/features/practice/custom-keyboard';
+import { SpellingComparison } from '../../src/features/practice/spelling-comparison';
+import { KeyboardInput } from '../../src/features/learning/keyboard-input';
 
 /** Helper: type a word by clicking keys on the custom keyboard */
 function typeOnKeyboard(word: string) {
@@ -258,5 +260,67 @@ describe('SpellingInput space key (mw-w4587eo)', () => {
   it('has a space key on the Spanish keyboard as well', () => {
     render(<CustomKeyboard language="es" onKey={vi.fn()} onBackspace={vi.fn()} onSubmit={vi.fn()} />);
     expect(screen.getByRole('button', { name: 'Space' })).toBeInTheDocument();
+  });
+  describe('a letter the keyboard has no key for', () => {
+    it('grades "café" right when "cafe" is typed on the English keyboard', () => {
+      const onComplete = vi.fn();
+      render(<SpellingInput word="café" onComplete={onComplete} tapTargetSize={48} />);
+
+      typeOnKeyboard('cafe');
+      fireEvent.click(screen.getByRole('button', { name: 'Check' }));
+
+      expect(onComplete).toHaveBeenCalledWith(true, expect.any(Number), 0);
+    });
+
+    it('still shows the word with its accent after a wrong try, and takes "cafe" as the retype', () => {
+      const onComplete = vi.fn();
+      render(<SpellingInput word="café" onComplete={onComplete} tapTargetSize={48} />);
+
+      typeOnKeyboard('cafs');
+      fireEvent.click(screen.getByRole('button', { name: 'Check' }));
+      expect(screen.getByText('Not quite right')).toBeInTheDocument();
+      fireEvent.click(screen.getByRole('button', { name: 'Now type it correctly' }));
+      expect(screen.getByText('café')).toBeInTheDocument();
+
+      for (let i = 0; i < 2; i++) {
+        typeOnKeyboard('cafe');
+        fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
+      }
+      expect(onComplete).toHaveBeenCalledWith(false, expect.any(Number), 1, 'cafs');
+    });
+
+    it('shows "Correct!" in the comparison when only the accent differs from the word', () => {
+      render(<SpellingComparison attempt="cafe" correct="café" fontSize="18px" />);
+      expect(screen.getByText('Correct!')).toBeInTheDocument();
+    });
+
+    it('still grades a letter the keyboard HAS exactly: Spanish "niño" typed "nino" is wrong', () => {
+      const onComplete = vi.fn();
+      render(<SpellingInput word="niño" language="es" onComplete={onComplete} tapTargetSize={48} />);
+
+      typeOnKeyboard('nino');
+      fireEvent.click(screen.getByRole('button', { name: 'Check' }));
+
+      expect(onComplete).not.toHaveBeenCalled();
+      expect(screen.getByText('Not quite right')).toBeInTheDocument();
+    });
+
+    it('grades Spanish "niño" right when ñ is typed on the es keyboard', () => {
+      const onComplete = vi.fn();
+      render(<SpellingInput word="niño" language="es" onComplete={onComplete} tapTargetSize={48} />);
+
+      for (const ch of 'niño') fireEvent.click(screen.getByRole('button', { name: ch }));
+      fireEvent.click(screen.getByRole('button', { name: 'Check' }));
+
+      expect(onComplete).toHaveBeenCalledWith(true, expect.any(Number), 0);
+    });
+
+    it('grades a learning-screen KeyboardInput the same way', () => {
+      const onComplete = vi.fn();
+      render(<KeyboardInput word="café" onComplete={onComplete} tapTargetSize={48} />);
+      typeOnKeyboard('cafe');
+      fireEvent.click(screen.getByRole('button', { name: 'Check' }));
+      expect(onComplete).toHaveBeenCalledWith(true, expect.any(Number), 0);
+    });
   });
 });

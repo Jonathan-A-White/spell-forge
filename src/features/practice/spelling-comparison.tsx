@@ -2,6 +2,7 @@
 
 import { computeLetterDiff } from './letter-diff';
 import { getErrorTargetedHints } from './error-hints';
+import { sameSpelling } from '../../i18n/spelling-fold';
 import type { DetectedPattern } from '../../contracts/types';
 
 interface SpellingComparisonProps {
@@ -9,6 +10,8 @@ interface SpellingComparisonProps {
   correct: string;
   fontSize: string;
   patterns?: DetectedPattern[];
+  /** The keyboard's language (English when absent). */
+  language?: string;
 }
 
 // Fallback hex colors for browsers that don't support oklch() (Tailwind CSS 4 default).
@@ -32,9 +35,9 @@ const colors = {
   blue50: '#eff6ff',
 };
 
-export function SpellingComparison({ attempt, correct, fontSize, patterns }: SpellingComparisonProps) {
+export function SpellingComparison({ attempt, correct, fontSize, patterns, language = 'en' }: SpellingComparisonProps) {
   const { attemptDiff, correctDiff } = computeLetterDiff(attempt, correct);
-  const isCorrect = attempt.toLowerCase() === correct.toLowerCase();
+  const isCorrect = sameSpelling(attempt, correct, language);
   const errorHints = isCorrect
     ? []
     : getErrorTargetedHints(attempt, correct, patterns ?? []);

@@ -19,6 +19,7 @@ import {
   type BotRacer,
 } from './relay-race-logic';
 import { SpellingField } from './custom-keyboard';
+import { sameSpelling } from '../../i18n/spelling-fold';
 import { hapticSuccess, hapticError } from '../../core/haptics';
 
 // ─── Types ───────────────────────────────────────────────────
@@ -180,7 +181,7 @@ export function WordRelayRace({
     const answer = inputValue.trim().toLowerCase();
     if (!answer) return;
 
-    const correct = answer === currentWord.toLowerCase();
+    const correct = sameSpelling(answer, currentWord);
     const timeMs = Date.now() - wordStartTime;
 
     const wordTime: WordTime = {
