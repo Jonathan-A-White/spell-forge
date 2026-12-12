@@ -1,5 +1,19 @@
 [
   {
+    "version": "0.2.67",
+    "date": "2026-12-12",
+    "story": "mw-tsuonxz",
+    "kind": "fixed",
+    "text": "words already saved with a curly apostrophe, like let's, are straightened when the app updates, so they can be typed on the on-screen keyboard."
+  },
+  {
+    "version": "0.2.67",
+    "date": "2026-12-12",
+    "story": "mw-8v1tql6",
+    "kind": "new",
+    "text": "the typing keyboard now has a hyphen key, so words like well-known can be spelled."
+  },
+  {
     "version": "0.2.66",
     "date": "2026-12-11",
     "story": "mw-o3u8b4u",
