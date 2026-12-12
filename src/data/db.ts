@@ -24,6 +24,7 @@ import type {
   MnemonicPicture,
 } from '../contracts/types';
 import type { LicenseToken } from '../bsv/license-token';
+import { cleanWordText } from './word-text';
 
 export interface BsvTokenRow extends LicenseToken {
   mintedAt: Date;
@@ -371,6 +372,41 @@ class SpellForgeDB extends Dexie {
       parentAsks: 'id, profileId, [profileId+askedAt], txid, status',
       mnemonicPictures: 'nodeId',
     });
+
+    // v17: no new table. Words stored with a curly or slanted apostrophe (typed or pasted before the editor kept
+    // them straight, mw-o3u8b4u) are rewritten through cleanWordText, so the on-screen keyboard can type them (mw-tsuonxz).
+    this.version(17)
+      .stores({
+        profiles: 'id, name',
+        wordLists: 'id, profileId, [profileId+active], [profileId+archived]',
+        words: 'id, listId, profileId, [profileId+listId], text',
+        wordStats: 'id, wordId, profileId, [profileId+currentBucket], [profileId+nextReviewDate]',
+        sessionLogs: 'id, profileId, startedAt',
+        streaks: 'profileId',
+        syncQueue: 'id, [type+synced], synced',
+        activityProgress: 'id, profileId, [profileId+activityType]',
+        learningProgress: 'id, profileId, wordId, wordListId, [profileId+wordListId], [profileId+mastered]',
+        coinBalances: 'profileId',
+        coinTransactions: 'id, profileId, [profileId+createdAt], reason',
+        themeProgress: 'id, profileId, [profileId+themeId]',
+        completedCreatures: 'id, profileId, [profileId+themeId]',
+        testResults: 'id, wordListId, profileId, [profileId+wordListId], testDate',
+        bsvWallet: 'id',
+        bsvPendingSpends: 'txid',
+        bsvTokens: '[origin.txid+origin.vout], mintedAt',
+        photoImports: 'id, listId, status, [listId+status]',
+        tutorSessions: 'id, profileId, [profileId+startedAt], status',
+        tutorTurns: 'id, sessionId, [sessionId+index], txid, status',
+        tutorBlobs: 'id',
+        parentAsks: 'id, profileId, [profileId+askedAt], txid, status',
+        mnemonicPictures: 'nodeId',
+      })
+      .upgrade((tx) =>
+        tx.table('words').toCollection().modify((word: Word) => {
+          const text = cleanWordText(word.text);
+          if (text !== word.text) word.text = text;
+        }),
+      );
   }
 }
 

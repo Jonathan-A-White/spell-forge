@@ -4,6 +4,7 @@
 import type { Word } from '../../contracts/types';
 import { wordRepo, statsRepo } from '../../data/repositories';
 import type { PlacedWord } from '../../learn/spelling';
+import { cleanWordText } from '../../data/word-text';
 
 export interface AddWordsParams {
   listId: string;
@@ -13,10 +14,7 @@ export interface AddWordsParams {
   placed?: readonly PlacedWord[];
 }
 
-/** One word as it is kept: trimmed, lowercase, any curly or slanted apostrophe made the straight one the on-screen keyboard types. */
-export function cleanWordText(word: string): string {
-  return word.trim().toLowerCase().replace(/[\u2018\u2019\u02bc\u00b4`]/g, "'");
-}
+export { cleanWordText };
 
 /** Clean each word, drop blanks and repeats: what the editor's Save and a photo import both keep. */
 export function normalizeWords(words: string[]): string[] {

@@ -1,8 +1,14 @@
 import { db } from './db';
 import { profileRepo, wordListRepo, wordRepo, statsRepo, sessionRepo, streakRepo, activityProgressRepo, learningProgressRepo, coinRepo, testResultRepo } from './repositories';
+import { cleanWordText } from './word-text';
 import type { ExportPayload, ImportStrategy, ImportResult } from '../contracts/types';
 
 const EXPORT_VERSION = '1.0.0';
+
+/** A backup's words as they are kept: an older backup may hold a curly apostrophe (mw-tsuonxz). */
+function cleanWords(words: ExportPayload['words']): ExportPayload['words'] {
+  return words.map((w) => ({ ...w, text: cleanWordText(w.text) }));
+}
 
 // ISO 8601 date pattern for JSON reviver
 const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z?$/;
@@ -74,6 +80,7 @@ export async function importProfile(
 }
 
 async function importReplace(payload: ExportPayload): Promise<ImportResult> {
+  payload = { ...payload, words: cleanWords(payload.words) };
   const profileId = payload.profile.id;
 
   await db.transaction('rw', [db.profiles, db.wordLists, db.words, db.wordStats, db.sessionLogs, db.streaks, db.activityProgress, db.learningProgress, db.coinBalances, db.testResults], async () => {
@@ -114,6 +121,7 @@ async function importReplace(payload: ExportPayload): Promise<ImportResult> {
 }
 
 async function importMerge(payload: ExportPayload): Promise<ImportResult> {
+  payload = { ...payload, words: cleanWords(payload.words) };
   const profileId = payload.profile.id;
   let wordsAdded = 0;
   let wordsUpdated = 0;
