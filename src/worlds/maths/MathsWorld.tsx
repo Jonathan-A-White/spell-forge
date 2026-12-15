@@ -384,7 +384,7 @@ export function MathsWorld({ flow: given, profileId, report, language = 'en', pi
         {tableAim && aimed && promised && question !== null && !result && <SolidPromise round={aimed} />}
         {redAim && redNow && question !== null && (
           <p data-testid="red-promise" className="text-sf-text text-sm mb-3">
-            {promised && !result ? redPromiseLine(redNow.rows, redNow.size) : `${Math.min(redNow.size, redNow.asked + 1)} of ${redNow.size}`}
+            {promised && !result ? redPromiseLine(redNow.rows, redNow.size) : `${Math.min(redNow.size, result ? redNow.asked : redNow.asked + 1)} of ${redNow.size}`}
           </p>
         )}
 

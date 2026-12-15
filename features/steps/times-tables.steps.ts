@@ -730,9 +730,10 @@ describeFeature(feature, ({ Scenario, BeforeEachScenario }) => {
         const [shown] = await screen.findAllByText(/^\d+ × \d+ = \?$/);
         const [a, b] = factOf(shown.textContent ?? '') as [number, number];
         fireEvent.change(await screen.findByLabelText('Your answer'), { target: { value: String(a * b) } });
-        await act(async () => void fireEvent.click(screen.getByRole('button', { name: 'Check' })));
-        await screen.findByRole('button', { name: 'Next' });
-        await act(async () => void fireEvent.click(screen.getByRole('button', { name: 'Next' })));
+        // by text and not by role: a role query works out every button's accessible name, which is slow on a phone-sized page under load
+        await act(async () => void fireEvent.click(screen.getByText('Check', { selector: 'button' })));
+        const next = await screen.findByText('Next', { selector: 'button' });
+        await act(async () => void fireEvent.click(next));
       }
     });
     Then('the round ends with {string}', async (_ctx, line: string) => {
