@@ -729,7 +729,10 @@ describeFeature(feature, ({ Scenario, BeforeEachScenario }) => {
       for (let i = 0; i < count; i += 1) {
         const [shown] = await screen.findAllByText(/^\d+ × \d+ = \?$/);
         const [a, b] = factOf(shown.textContent ?? '') as [number, number];
-        fireEvent.change(await screen.findByLabelText('Your answer'), { target: { value: String(a * b) } });
+        // the form is the screen's choice (type, hear, see or do, by the question's key): a box takes the answer typed, the tiles of do take it a digit at a time
+        const box = await screen.findByLabelText('Your answer');
+        if (box instanceof HTMLInputElement) fireEvent.change(box, { target: { value: String(a * b) } });
+        else for (const digit of String(a * b)) fireEvent.click(within(box.closest('form') as HTMLElement).getByText(digit, { selector: 'button' }));
         // by text and not by role: a role query works out every button's accessible name, which is slow on a phone-sized page under load
         await act(async () => void fireEvent.click(screen.getByText('Check', { selector: 'button' })));
         const next = await screen.findByText('Next', { selector: 'button' });
