@@ -1,5 +1,12 @@
 [
   {
+    "version": "0.2.71",
+    "date": "2026-12-15",
+    "story": "mw-g2cslw4.106",
+    "kind": "new",
+    "text": "A \"Math on my red rows\" button on each times table asks only the rows you still need to look at, each twice, so you can turn them green through Math."
+  },
+  {
     "version": "0.2.70",
     "date": "2026-12-12",
     "story": "mw-bpzej7m",
