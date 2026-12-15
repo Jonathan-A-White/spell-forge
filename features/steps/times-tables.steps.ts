@@ -698,6 +698,56 @@ describeFeature(feature, ({ Scenario, BeforeEachScenario }) => {
       expect(await screen.findByTestId('solid-promise')).toHaveTextContent(line);
     });
   });
+  Scenario('AC2 (mw-g2cslw4.106): Math on my red rows asks each red row twice, and the table has Time me again after', ({ Given, And, When, Then }) => {
+    Given('a phone that holds the profile {string}', profileHeld);
+    And("Math's keep has x1 open and solid, with one row marked nearly and one marked look again", async () => {
+      const [child] = await profileRepo.getAll();
+      opened(undefined, '1');
+      solid(1);
+      kept = { ...kept, tablePath: { '1': { rows: { '4': 'nearly', '9': 'missed', '2': 'known' } } } };
+      await storageKeep(child.id).save(kept);
+    });
+    When('SpellForge opens and the tutor says go to {string}', async (_ctx, id: string) => {
+      function TutorGo() {
+        const { go } = useApp();
+        return createElement('button', { onClick: () => go(id) }, `tutor goes to ${id}`);
+      }
+      render(createElement(AppProvider, null, createElement(Shell), createElement(TutorGo)));
+      await leaveTheDoor();
+      await screen.findByRole('heading', { name: /^Hey, / });
+      fireEvent.click(await screen.findByText(`tutor goes to ${id}`));
+      await screen.findByRole('list', { name: 'Times tables' });
+    });
+    Then('x1 offers {string} and no {string}', async (_ctx, offered: string, absent: string) => {
+      expect(await within(row(1)).findByRole('button', { name: offered })).toBeInTheDocument();
+      expect(within(row(1)).queryByRole('button', { name: absent })).toBeNull();
+    });
+    When('{string} is tapped', async (_ctx, name: string) => {
+      await tap(name);
+    });
+    And('the {int} questions are answered right', async (_ctx, count: number) => {
+      for (let i = 0; i < count; i += 1) {
+        const [shown] = await screen.findAllByText(/^\d+ × \d+ = \?$/);
+        const [a, b] = factOf(shown.textContent ?? '') as [number, number];
+        fireEvent.change(await screen.findByLabelText('Your answer'), { target: { value: String(a * b) } });
+        await act(async () => void fireEvent.click(screen.getByRole('button', { name: 'Check' })));
+        await screen.findByRole('button', { name: 'Next' });
+        await act(async () => void fireEvent.click(screen.getByRole('button', { name: 'Next' })));
+      }
+    });
+    Then('the round ends with {string}', async (_ctx, line: string) => {
+      expect(await screen.findByTestId('solid-end')).toHaveTextContent(line);
+    });
+    When('the child goes back to the Times tables', async () => {
+      await tap('Go back');
+      await screen.findByRole('list', { name: 'Times tables' });
+    });
+    Then('back on the list x1 offers {string} and no {string}', async (_ctx, offered: string, absent: string) => {
+      expect(await within(row(1)).findByRole('button', { name: offered })).toBeInTheDocument();
+      expect(within(row(1)).queryByRole('button', { name: absent })).toBeNull();
+    });
+  });
+
   Scenario('AC2 (mw-g2cslw4.58): The child opens the playground from the list with no question asked', ({ Given, When, And, Then }) => {
     Given('a child whose grown-up has opened the tables {string}', opened);
     When('the Times tables screen opens', screenOpens);

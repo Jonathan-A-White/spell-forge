@@ -37,6 +37,7 @@ import {
 import { memoryFactStore, noteAnswers, type FactStore } from './fact-store';
 import type { MathsKept, MathsKeep } from './maths-store';
 import { withMarks } from './table-path-store';
+import { drillItem, redRoundOrder, redRowsOf } from './times-tables-list';
 
 export { DEFAULT_SET_POOL, focusOf, memoryKeep, setPoolOf, storageGraphStore, storageKeep, timingOn } from './maths-store';
 export type { MathsKept, MathsKeep } from './maths-store';
@@ -113,16 +114,35 @@ export interface MathsSetRound {
   right: number;
 }
 
+/**
+ * What a round on a table's red rows is (`MathsFlowDeps.aim` of `{ red }`), read from the keep's marks and the round's own queue, so that the screen writes no number of its own.
+ * `green` and `left` are the table's rows now: the rows of this round that are Know it, and every row of the table still look again or nearly.
+ */
+export interface MathsRedRound {
+  /** The table whose red rows are asked. */
+  red: number;
+  /** The rows the round asks, each twice. */
+  rows: number;
+  /** How many questions the round is: twice the rows, and one more of a solid fact when there is a single row (0 when no row is red). */
+  size: number;
+  /** Askings so far. */
+  asked: number;
+  /** The rows of this round that are Know it now. */
+  green: number;
+  /** The rows of the table still marked look again or nearly. */
+  left: number;
+}
+
 export interface MathsFlow {
   /** The question to ask now (the same one until it is answered), or null when there is nothing to ask until a review comes due. */
   question(): Promise<MathsQuestion | null>;
   /** The child's answer to the question being asked, checked here. */
   answer(given: string, options?: { hinted?: boolean }): Promise<MathsAnswer>;
   /**
-   * What the aimed round is, now: a table's (`MathsRound`, has `table`) or a set's (`MathsSetRound`, has `pool`); null when the flow has no aim. Optional only so that a stand-in
+   * What the aimed round is, now: a table's (`MathsRound`, has `table`), a set's (`MathsSetRound`, has `pool`) or a table's red rows' (`MathsRedRound`, has `red`); null when the flow has no aim. Optional only so that a stand-in
    * flow (a test's fake) need not have one: createMathsFlow always does.
    */
-  round?(): Promise<MathsRound | MathsSetRound | null>;
+  round?(): Promise<MathsRound | MathsSetRound | MathsRedRound | null>;
 }
 
 export interface MathsFlowDeps {
@@ -148,8 +168,12 @@ export interface MathsFlowDeps {
    * Or a round of a set (docs/times-tables-path.md, Part 2, Sets of 10 questions): `{ set: pool }` asks the questions `pickSet` picks (`size` of them, `SET_RULES.size` when
    * absent), no placement and no other node, each counted through the same `answerDrill`, but a question whose table is not open writes no try and puts no review to the node.
    * It is over after the picked set's first askings, and `question()` is then null.
+   *
+   * Or `{ red: table }`, "Math on my red rows" (mw-g2cslw4.106): only the table's look-again and nearly rows, shuffled, each asked twice and never the same fact twice running (a single
+   * row has one solid fact of the table between its two askings). The second asking is not a repeat: the round decides a row's mark itself (both right with no hint is Know it, one right
+   * is Nearly, none is look again), each answer writes its fact record as any Math answer does, and no try is written toward solid. A table that is not open is asked nothing.
    */
-  aim?: { table: number } | { set: SetPool; size?: number };
+  aim?: { table: number } | { set: SetPool; size?: number } | { red: number };
 }
 
 /** What a grown-up placement needs: the child's graph store and keep, the graph and the clock (Date.now when absent). */
@@ -259,6 +283,12 @@ interface Queued {
   repeat?: boolean;
 }
 
+/** The mark a row of a red round ends on, from its two askings (each 'known' for a right with no hint, 'nearly' for a right after a hint, 'missed'): both Know it is Know it, one right is Nearly, none is look again. */
+function redMarkOf(askings: readonly RowMark[]): RowMark {
+  if (askings.every((how) => how === 'known')) return 'known';
+  return askings.some((how) => how !== 'missed') ? 'nearly' : 'missed';
+}
+
 export function createMathsFlow(deps: MathsFlowDeps): MathsFlow {
   const { store, keep } = deps;
   const fresh = deps.fresh ?? new MemoryFreshStore();
@@ -333,6 +363,7 @@ export function createMathsFlow(deps: MathsFlowDeps): MathsFlow {
   // The aimed round (deps.aim): its first askings so far, and whether its queue of problems has been made
   const aim = deps.aim && 'table' in deps.aim ? deps.aim : undefined;
   const setAim = deps.aim && 'set' in deps.aim ? deps.aim : undefined;
+  const redAim = deps.aim && 'red' in deps.aim ? deps.aim : undefined;
   const timesNode = graph.byId.get(TIMES_TABLES) as MathsNode | undefined;
   let aimAsked = 0;
   let aimMade = false;
@@ -340,6 +371,13 @@ export function createMathsFlow(deps: MathsFlowDeps): MathsFlow {
   let setSize = 0;
   let setRight = 0;
   let setMade = false;
+
+  // The round on the red rows: the rows it asks (each twice), how each has been answered so far, its askings so far, and whether its questions have been made
+  let redRows: number[] = [];
+  let redSize = 0;
+  let redAsked = 0;
+  let redMade = false;
+  const redGot = new Map<number, RowMark[]>();
 
   const aimOpen = async (): Promise<boolean> => !!aim && (await load()).tables?.includes(aim.table) === true;
   const aimTries = async (): Promise<boolean[]> => (aim ? (await load()).tableTries?.[String(aim.table)] ?? [] : []);
@@ -402,8 +440,28 @@ export function createMathsFlow(deps: MathsFlowDeps): MathsFlow {
     return next ? questionOf('frontier', next.entry.key, next.entry.payload, next.entry.nodeId, next.repeat) : null;
   }
 
+  /** The red round's questions: the table's look-again and nearly rows as they stand when the round starts, in `redRoundOrder`. Made once, at the first call. */
+  async function makeRedQueue(): Promise<void> {
+    if (redMade || !redAim) return;
+    redMade = true;
+    const node = timesNode as MathsNode;
+    const path = (await load()).tablePath?.[String(redAim.red)] ?? {};
+    redRows = redRowsOf(path);
+    const order = redRoundOrder(path, seedOf());
+    redSize = order.length;
+    queue = order.map((row, i) => ({ role: 'frontier' as const, entry: { key: `${node.id}:red${i}:${row}:t${redAim.red}`, form: TYPE_FORM, payload: drillItem(redAim.red, row), nodeId: node.id } }));
+  }
+
+  async function redQuestion(): Promise<MathsQuestion | null> {
+    if (!redAim || (await load()).tables?.includes(redAim.red) !== true) return null;
+    await makeRedQueue();
+    const next = queue.shift();
+    return next ? questionOf('frontier', next.entry.key, next.entry.payload, next.entry.nodeId) : null;
+  }
+
   async function nextQuestion(): Promise<MathsQuestion | null> {
     if (setAim) return setQuestion();
+    if (redAim) return redQuestion();
     if (aim) return aimedQuestion();
     const k = await load();
     if (k.placement === null) {
@@ -464,6 +522,31 @@ export function createMathsFlow(deps: MathsFlowDeps): MathsFlow {
     if (!fact) return;
     const how = right && (hinted || question.repeat) ? 'helped' : 'recalled';
     await noteAnswers(facts, [{ fact: factKey(fact[0], fact[1]), right, how }], now());
+  }
+
+  /**
+   * An answer of the red round. The fact's record is written as in any Math answer; nothing else of Math's counting is: no seen ledger, no try, no review, no table opened. A red
+   * row's mark goes in after each asking (a wrong answer sets look again, a right one is Nearly so far), and at its second asking the round sets it by the rule (`redMarkOf`);
+   * the second asking is not a repeat, and a wrong answer is not put again. A solid fact between (a single red row) is marked as any answer would mark it.
+   */
+  async function answerRed(question: MathsQuestion, right: boolean, hinted: boolean): Promise<void> {
+    const table = (redAim as { red: number }).red;
+    await noteTimesFact(question, right, hinted);
+    const fact = factOf(question.item.problem);
+    const row = fact ? (fact[0] === table ? fact[1] : fact[0]) : undefined;
+    if (row === undefined || !redRows.includes(row)) {
+      await markTableRow(question, right, hinted);
+      return;
+    }
+    const askings = [...(redGot.get(row) ?? []), (!right ? 'missed' : hinted ? 'nearly' : 'known') as RowMark];
+    redGot.set(row, askings);
+    if (askings.length < 2) {
+      await markTableRow(question, right, true);
+      return;
+    }
+    const k = await load();
+    const entry = k.tablePath?.[String(table)] ?? {};
+    await save({ ...k, tablePath: { ...k.tablePath, [String(table)]: { ...entry, rows: { ...entry.rows, [String(row)]: redMarkOf(askings) } } } });
   }
 
   /**
@@ -550,13 +633,22 @@ export function createMathsFlow(deps: MathsFlowDeps): MathsFlow {
         const placementOver = placing ? await placementAnswered(counted) : false;
         if (placing) await markAsked(fresh, question.nodeId, problemKey(question.item));
         const before = aim || setAim ? [...((await load()).tables ?? [])] : [];
-        const verdict = placing ? undefined : await answerDrill(question, right, !counted && right);
+        let verdict: Verdict | undefined;
+        if (!placing && redAim) {
+          await answerRed(question, right, !counted && right);
+          redAsked += 1;
+        } else if (!placing) verdict = await answerDrill(question, right, !counted && right);
         const solid = placing ? false : (await store.get(question.nodeId))?.level === 'solid';
         const tableState = aim || setAim ? await aimedState(question, before, counted) : {};
         return { right, counted, nodeId: question.nodeId, stage: question.stage, solid, ...(verdict ? { verdict } : {}), placementOver, ...tableState };
       }),
     round: () =>
       serial(async () => {
+        if (redAim) {
+          await makeRedQueue();
+          const rows = ((await load()).tablePath?.[String(redAim.red)]?.rows ?? {}) as Record<string, RowMark>;
+          return { red: redAim.red, rows: redRows.length, size: redSize, asked: redAsked, green: redRows.filter((row) => rows[String(row)] === 'known').length, left: redRowsOf({ rows }).length };
+        }
         if (setAim) {
           await makeSetQueue();
           return { pool: setAim.set, size: setSize, asked: aimAsked, right: setRight };

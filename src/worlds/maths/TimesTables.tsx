@@ -25,6 +25,7 @@ import {
   howSolid,
   playgroundFact,
   needLine,
+  redRowsOf,
   opensWhen,
   say,
   standings,
@@ -35,7 +36,7 @@ import {
 } from './times-tables-list';
 import { StripKey, TableStrip } from './table-strip';
 import { clearPlace, peekPlace, type TimesTablesMode } from './times-tables-place';
-import { makeSolidLabel } from './solid-round';
+import { makeSolidLabel, redRowsLabel } from './solid-round';
 import { TableDrill } from './times-table-drill';
 import { TableFill } from './times-table-fill';
 import { TableTimed } from './times-table-timed';
@@ -55,6 +56,8 @@ export interface TimesTablesProps {
   speak?: (text: string) => Promise<void>;
   /** "Make ×4 solid": opens Math aimed at the table (solid-round.ts). No such button when absent. */
   onMakeSolid?: (table: number) => void;
+  /** "Math on my red rows (N)": opens Math on a round of the table's look-again and nearly rows (solid-round.ts). No such button when absent. */
+  onRedRows?: (table: number) => void;
   onBack?: () => void;
 }
 
@@ -63,7 +66,7 @@ const BUTTON = 'px-4 sf-control font-bold active:scale-[0.97] transition-transfo
 // the two doors in the list's heading row are smaller, so that the name and both fit one line at a phone's width
 const QUIET_BUTTON = 'px-3 sf-control text-sm font-bold active:scale-[0.97] transition-transform';
 
-export function TimesTables({ profileId, keep: givenKeep, facts: givenFacts, clock, speak, onMakeSolid, onBack }: TimesTablesProps) {
+export function TimesTables({ profileId, keep: givenKeep, facts: givenFacts, clock, speak, onMakeSolid, onRedRows, onBack }: TimesTablesProps) {
   const keep = useMemo(() => givenKeep ?? storageKeep(profileId ?? 'learner'), [givenKeep, profileId]);
   const facts = useMemo(() => givenFacts ?? storageFactStore(profileId ?? 'learner'), [givenFacts, profileId]);
   const [levels, setLevels] = useState<Levels | null>(null);
@@ -192,6 +195,7 @@ export function TimesTables({ profileId, keep: givenKeep, facts: givenFacts, clo
             timing={timing}
             times={times}
             onMakeSolid={onMakeSolid}
+            onRedRows={onRedRows}
           />
         )}
         {levels !== null && at !== null && (
@@ -263,9 +267,10 @@ interface TableListProps {
   timing: boolean;
   times: FactsKept['times'];
   onMakeSolid?: (table: number) => void;
+  onRedRows?: (table: number) => void;
 }
 
-function TableList({ levels, tries, paths, extent, onExtent, onLearn, onDrill, onFill, onTime, timing, times, onMakeSolid }: TableListProps) {
+function TableList({ levels, tries, paths, extent, onExtent, onLearn, onDrill, onFill, onTime, timing, times, onMakeSolid, onRedRows }: TableListProps) {
   const standing = standings(levels, extent);
   const shown = tablesShown(standing, extent);
   const noneOpen = [...standing.keys()].every((table) => levels.get(tableNeed(table)) === 'notYet');
@@ -355,6 +360,12 @@ function TableList({ levels, tries, paths, extent, onExtent, onLearn, onDrill, o
                   {timeMeOffered(solid, paths[String(table)] ?? {}, timing) && (
                     <button type="button" onClick={() => onTime(table)} aria-label={`${TIME_ME_LABEL} on the ×${table} table`} style={TAP} className={`${BUTTON} self-start border border-sf-border bg-sf-surface text-sf-text`}>
                       {TIME_ME_LABEL}
+                    </button>
+                  )}
+                  {/* Math on my red rows: on every open table with a row marked look again or nearly, solid or not; N is the facts it asks */}
+                  {onRedRows && redRowsOf(paths[String(table)] ?? {}).length > 0 && (
+                    <button type="button" onClick={() => onRedRows(table)} style={TAP} className={`${BUTTON} self-start border border-sf-border bg-sf-surface text-sf-text`}>
+                      {redRowsLabel(redRowsOf(paths[String(table)] ?? {}).length)}
                     </button>
                   )}
                   {/* the aimed round: a quiet button on every open table that is not solid */}

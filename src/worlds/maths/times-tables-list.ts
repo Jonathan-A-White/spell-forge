@@ -233,3 +233,62 @@ export function otherFactor(table: number, fact: string): number {
 
 /** A missed fact as the row Drill lists it, the table first: '4 × 7' for 4x7 and for 7x4 alike. */
 export const rowOf = (table: number, fact: string): string => `${table} × ${otherFactor(table, fact)}`;
+
+// ─── Math on my red rows (mw-g2cslw4.106) ──────────────────────────────────────────────────────────────────────────────────────────
+
+/** The rows of a table that are marked look again or nearly (the red ones), lowest first: the facts "Math on my red rows" asks. */
+export function redRowsOf(path: TablePath): number[] {
+  return Object.entries(path.rows ?? {})
+    .filter(([, mark]) => mark === 'missed' || mark === 'nearly')
+    .map(([row]) => Number(row))
+    .filter((row) => Number.isInteger(row) && row >= 0 && row < FACTS_PER_TABLE)
+    .sort((a, b) => a - b);
+}
+
+/** A small seeded generator (mulberry32): the same seed gives the same run of numbers from 0 up to but not including 1. */
+function seededRandom(seed: number): () => number {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function shuffleWith<T>(items: readonly T[], next: () => number): T[] {
+  const out = [...items];
+  for (let i = out.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(next() * (i + 1));
+    [out[i], out[j]] = [out[j], out[i]];
+  }
+  return out;
+}
+
+/**
+ * The order of a round on a table's red rows, as the rows asked: every red row twice, shuffled, never the same row twice running. With a single red row the second asking comes
+ * after one asking of a solid row of the same table (a known row when there is one, else any other), so that it is not asked twice running. The seed picks the order; no red
+ * row gives an empty round.
+ */
+export function redRoundOrder(path: TablePath, seed: number): number[] {
+  const red = redRowsOf(path);
+  if (red.length === 0) return [];
+  const next = seededRandom(seed);
+  if (red.length === 1) {
+    const others = Array.from({ length: FACTS_PER_TABLE }, (_, row) => row).filter((row) => row !== red[0]);
+    const known = others.filter((row) => path.rows?.[String(row)] === 'known');
+    const pool = known.length > 0 ? known : others;
+    return [red[0], pool[Math.floor(next() * pool.length)], red[0]];
+  }
+  const apart = (order: readonly number[]): boolean => order.every((row, i) => i === 0 || row !== order[i - 1]);
+  for (let tries = 0; tries < 60; tries += 1) {
+    const order = shuffleWith([...red, ...red], next);
+    if (apart(order)) return order;
+  }
+  // two passes over the rows, the second beginning on a row other than the one the first ended on: always apart for two rows or more
+  const first = shuffleWith(red, next);
+  let second = shuffleWith(red, next);
+  if (second[0] === first[first.length - 1]) second = [...second.slice(1), second[0]];
+  return [...first, ...second];
+}

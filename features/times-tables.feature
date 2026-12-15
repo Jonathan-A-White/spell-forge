@@ -239,6 +239,20 @@ Feature: The Times tables screen
     And the first problem is a fact of x4
     And the promise "5 questions. 4 right makes ×4 solid." is shown
 
+  # "Math on my red rows" (mw-g2cslw4.106): a button on every open table with a row marked look again or nearly, N the facts it asks. It opens Math on a round of only those facts, each
+  # asked twice. Both askings right with no hint turn a row green; Time me comes back on a solid table with no red row left.
+
+  Scenario: AC2 (mw-g2cslw4.106): Math on my red rows asks each red row twice, and the table has Time me again after
+    Given a phone that holds the profile "Rowan"
+    And Math's keep has x1 open and solid, with one row marked nearly and one marked look again
+    When SpellForge opens and the tutor says go to "times-tables"
+    Then x1 offers "Math on my red rows (2)" and no "Time me on the ×1 table"
+    When "Math on my red rows (2)" is tapped
+    And the 4 questions are answered right
+    Then the round ends with "All green. Nothing left to look at."
+    When the child goes back to the Times tables
+    Then back on the list x1 offers "Time me on the ×1 table" and no "Math on my red rows (2)"
+
   # The second door (docs/times-tables-playground.md, Story 6, mw-g2cslw4.58): the playground is there with no miss and no question first.
 
   Scenario: AC2 (mw-g2cslw4.58): The child opens the playground from the list with no question asked

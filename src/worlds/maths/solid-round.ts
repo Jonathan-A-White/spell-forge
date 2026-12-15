@@ -11,6 +11,11 @@ export interface SolidAim {
   table: number;
 }
 
+/** The table whose red rows a Math round is aimed at ("Math on my red rows", mw-g2cslw4.106). */
+export interface RedAim {
+  red: number;
+}
+
 /** What the aimed round is, as `MathsFlow.round()` reads it from the rule. */
 export interface SolidRoundNumbers {
   table: number;
@@ -18,20 +23,21 @@ export interface SolidRoundNumbers {
   of: number;
 }
 
-let held: SolidAim | undefined;
+let held: SolidAim | RedAim | undefined;
 
 /** An aim made safe to open at: a whole table from ×0 to ×12, else none. */
-export function tidyAim(aim: SolidAim): SolidAim | null {
+export function tidyAim(aim: SolidAim | RedAim): SolidAim | RedAim | null {
+  if ('red' in aim) return ALL_TABLES.includes(aim.red) ? { red: aim.red } : null;
   return ALL_TABLES.includes(aim.table) ? { table: aim.table } : null;
 }
 
 /** Holds an aim for the Math screen to take when it opens (a later one replaces an earlier one; one that is not a table holds none). */
-export function holdAim(aim: SolidAim): void {
+export function holdAim(aim: SolidAim | RedAim): void {
   held = tidyAim(aim) ?? undefined;
 }
 
 /** The held aim, left held (a screen drawn twice reads it twice); undefined when nothing is held. */
-export function peekAim(): SolidAim | undefined {
+export function peekAim(): SolidAim | RedAim | undefined {
   return held;
 }
 
@@ -46,6 +52,14 @@ export function openSolidRound(
   open: (view: ViewId) => void,
 ): boolean {
   holdAim({ table });
+  if (held !== undefined && openView("maths-home", open)) return true;
+  clearAim();
+  return false;
+}
+
+/** Holds the aim at a table's red rows and opens Math through the shell's `open` of a view; false (and nothing held) when there is no Math screen to open. */
+export function openRedRound(table: number, open: (view: ViewId) => void): boolean {
+  holdAim({ red: table });
   if (held !== undefined && openView("maths-home", open)) return true;
   clearAim();
   return false;
@@ -113,3 +127,19 @@ export function endLineOf(
       : `${solidLine(table)} ${openedLine(last.opened)}`;
   return shortLine(got, last.toGo ?? round?.toGo ?? 0);
 }
+
+// ─── Math on my red rows (mw-g2cslw4.106) ──────────────────────────────────────────────────────────────────────────────────────────
+
+/** The heading of the round on a table's red rows. */
+export const REDS_TITLE = "Math on my red rows";
+
+/** The button on a table's card, and on the round's end for what is left: 'Math on my red rows (2)', `rows` the facts it will ask. */
+export const redRowsLabel = (rows: number): string => `${REDS_TITLE} (${rows})`;
+
+/** What the round is, said once as it shows its first question: '4 questions. Each of the 2 rows twice.' (a single row has one solid fact between its two). */
+export const redPromiseLine = (rows: number, size: number): string =>
+  `${size} questions. ${rows === 1 ? "The row twice, with a solid fact between" : `Each of the ${rows} rows twice`}.`;
+
+/** The line the round ends on: '2 green, 1 to look at'; with nothing left, 'All green. Nothing left to look at.' */
+export const redEndLine = (green: number, left: number): string =>
+  left === 0 ? "All green. Nothing left to look at." : `${green} green, ${left} to look at`;

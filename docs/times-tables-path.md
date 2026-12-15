@@ -96,6 +96,7 @@ Part 2 (mw-g2cslw4.32, the same day) begins at "Part 2: right first, then fast":
   - [Story 25: Grown-ups sees the times and the facts](#story-25-grown-ups-sees-the-times-and-the-facts)
   - [Story 26: Focus, a set and Time me walked at phone size](#story-26-focus-a-set-and-time-me-walked-at-phone-size)
   - [Story 27: Later: his own pace, read from ×1](#story-27-later-his-own-pace-read-from-1)
+  - [Story 28: "Math on my red rows": Math aimed at a table's red and nearly rows](#story-28-math-on-my-red-rows-math-aimed-at-a-tables-red-and-nearly-rows)
 - [Still to be confirmed by the Governor](#still-to-be-confirmed-by-the-governor)
 - [Sources](#sources)
 
@@ -1236,6 +1237,14 @@ The fast time allows half a second a tap for every child. A small child taps slo
 - Files: `src/learn/maths/times-facts.ts`, `tests/unit/times-facts.test.ts`, `docs/maths-graph.md`
 - AC 1: `npx vitest run tests/unit/times-facts.test.ts` passes, the tests already there unedited, with new ones: with no ×1 times the fast time is the constant's; with ×1 times kept, the fast time of 6 × 7 is the constant's thinking time and his pace; a miss on a ×1 fact empties its times and the pace is read from the rest; the facts are equal before and after.
 - Size: S. Order: any time after Story 21; not needed for Time me.
+
+### Story 28: "Math on my red rows": Math aimed at a table's red and nearly rows
+
+His words (2026-12-15): to get everything green and fast he wants to aim at a row through Math, not through Drill or Fill, which write no row mark. On each open table with a row marked look again or nearly, solid or not, the list has "Math on my red rows (N)", N the facts it asks. It opens Math on `createMathsFlow({ aim: { red: table } })`: only those rows, shuffled, each asked twice, never the same fact twice running (a single row has one solid fact of the table between its two askings). The round sets a row's mark itself: both askings right with no hint is Know it, one right is Nearly, none is look again; the second asking is not a repeat, and each answer writes its fact record as any Math answer does. It writes no try toward solid (provisional: solid stays proven by Math's ordinary rounds). The end says "2 green, 1 to look at" and offers the button again for what is left; a solid table with no red row left shows Time me again.
+
+- Files: `src/worlds/maths/maths-flow.ts`, `src/worlds/maths/TimesTables.tsx`, `src/worlds/maths/times-tables-list.ts`, `src/worlds/maths/solid-round.ts`, `src/worlds/maths/MathsWorld.tsx`, `src/shell/screens/maths.tsx`
+- AC 1: `npx vitest run tests/unit/maths-red-round.test.ts` passes. AC 2: `npx vitest run features/steps/times-tables.steps.ts` passes, with the scenario of mw-g2cslw4.106. AC 3: the scenarios and tests of "Make ×N solid" and of a set's end card pass unedited.
+- Size: M.
 
 ## Still to be confirmed by the Governor
 

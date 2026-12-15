@@ -8,7 +8,7 @@ import { MathsWorld as Maths, focusOf, setFocus, setPoolOf, storageKeep, type Ma
 import { FocusSwitch, type Focus } from '../../worlds/maths/focus-switch';
 import { TimesTables } from '../../worlds/maths/TimesTables';
 import { openLookup, openPractice } from '../../worlds/maths/practice-table';
-import { clearAim, openSolidRound, peekAim } from '../../worlds/maths/solid-round';
+import { clearAim, holdAim, openRedRound, openSolidRound, peekAim } from '../../worlds/maths/solid-round';
 import { holdPlace } from '../../worlds/maths/times-tables-place';
 import { useApp } from '../app-state';
 import type { ViewId } from '../worlds';
@@ -21,13 +21,28 @@ export function MathsWorld({ view, flow, forms }: { view?: ViewId | null } & Pic
   if (!activeProfile) return null;
   // keyed by child: another child starts from his own place
   if (view === 'times-tables') {
-    return <TimesTables key={activeProfile.id} profileId={activeProfile.id} onMakeSolid={(table) => openSolidRound(table, setView)} onBack={goBack} />;
+    return <TimesTables key={activeProfile.id} profileId={activeProfile.id} onMakeSolid={(table) => openSolidRound(table, setView)} onRedRows={(table) => openRedRound(table, setView)} onBack={goBack} />;
   }
-  return <MathsHome key={activeProfile.id} profileId={activeProfile.id} flow={flow} forms={forms} onBack={goBack} setView={setView} />;
+  return <MathsAgain key={activeProfile.id} profileId={activeProfile.id} flow={flow} forms={forms} onBack={goBack} setView={setView} />;
+}
+
+/** Math, drawn anew when a round on a table's red rows ends and the child asks for another: the aim is held again and Math is remounted, so it takes it as it is drawn. */
+function MathsAgain(props: Pick<MathsWorldProps, 'profileId' | 'flow' | 'forms' | 'onBack'> & { setView: (view: ViewId) => void }) {
+  const [again, setAgain] = useState(0);
+  return (
+    <MathsHome
+      key={again}
+      {...props}
+      onRedRows={(table) => {
+        holdAim({ red: table });
+        setAgain((n) => n + 1);
+      }}
+    />
+  );
 }
 
 /** Math itself. It is a screen of its own, drawn anew each time Math opens, so the aim held for it is taken once, here, and a Math opened by hand asks what it always asked. */
-function MathsHome({ profileId, flow, forms, onBack, setView }: Pick<MathsWorldProps, 'profileId' | 'flow' | 'forms' | 'onBack'> & { setView: (view: ViewId) => void }) {
+function MathsHome({ profileId, flow, forms, onBack, setView, onRedRows }: Pick<MathsWorldProps, 'profileId' | 'flow' | 'forms' | 'onBack' | 'onRedRows'> & { setView: (view: ViewId) => void }) {
   const [aim] = useState(() => peekAim());
   useEffect(() => {
     clearAim();
@@ -66,6 +81,7 @@ function MathsHome({ profileId, flow, forms, onBack, setView }: Pick<MathsWorldP
       forms={forms}
       aim={aim ?? (sets ? { set: pool } : undefined)}
       onSeeTables={seeTables}
+      onRedRows={onRedRows}
       onPractice={(place) => openPractice(place, setView)}
       onLookUp={(place) => openLookup(place, setView)}
       onOpenTable={(table) => {
