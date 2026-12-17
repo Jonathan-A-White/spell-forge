@@ -1,0 +1,92 @@
+// src/worlds/maths/fact-sheet.tsx: the sheet one tap on the square opens (mw-g2cslw4.107): the fact in large type, its level, how right he has been as ✓ and ✕, how quick, and one
+// next step by level (its words are fact-sheet-words.ts). It is for motivation and direction and is kept small on purpose: a few short lines, no table. It writes nothing; closing it
+// leaves the square as it was, ready for another tap. The one button that is not Close opens the fact's table in Drill with the row ringed (the square's onLook).
+import { useEffect } from 'react';
+import type { FactKnown, FactRules } from '../../learn/maths';
+import type { PracticeTable } from './practice-table';
+import { factSheetWords } from './fact-sheet-words';
+
+const TAP = { minHeight: 'var(--sf-tap-target-size)' } as const;
+
+export interface FactSheetProps {
+  /** The fact's key ('7x8'). */
+  fact: string;
+  /** What he has shown of it. */
+  known: FactKnown | undefined;
+  /** The table to open for a Look again or New fact, when one is open and a way in is given. */
+  place?: PracticeTable | null;
+  onLook?: (place: PracticeTable) => void;
+  onClose: () => void;
+  rules?: FactRules;
+}
+
+/** The sheet of one fact, at the foot of the screen over a veil that closes it when tapped. */
+export function FactSheet({ fact, known, place = null, onLook, onClose, rules }: FactSheetProps) {
+  const words = factSheetWords(fact, known, rules);
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [onClose]);
+  return (
+    <div data-testid="fact-sheet-veil" className="fixed inset-0 z-40 flex items-end bg-black/40" onClick={onClose}>
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label={`${words.title}, ${words.levelWord}`}
+        data-testid="fact-sheet"
+        data-level={words.level}
+        onClick={(event) => event.stopPropagation()}
+        style={{ paddingBottom: 'max(1rem, env(safe-area-inset-bottom))' }}
+        className="flex w-full flex-col gap-3 rounded-t-2xl border border-sf-border bg-sf-surface p-4 text-sf-text"
+      >
+        <div className="flex items-baseline justify-between gap-3">
+          <p data-testid="fact-sheet-title" className="text-sf-heading text-3xl font-bold">
+            {words.title}
+          </p>
+          <p data-testid="fact-sheet-level" className="text-lg font-bold">
+            {words.levelWord}
+          </p>
+        </div>
+        {words.marks.length > 0 && (
+          <p data-testid="fact-sheet-marks" role="img" aria-label={words.marksLabel} className="flex gap-2 text-xl font-bold">
+            {words.marks.map((mark, i) => (
+              <span key={i} aria-hidden="true" className={mark === '✓' ? 'text-green-700' : 'text-red-600'}>
+                {mark}
+              </span>
+            ))}
+          </p>
+        )}
+        <p data-testid="fact-sheet-right">{words.right}</p>
+        <div data-testid="fact-sheet-speed" className="flex flex-col">
+          {words.speed.map((line) => (
+            <p key={line}>{line}</p>
+          ))}
+        </div>
+        {words.next.length > 0 && (
+          <div data-testid="fact-sheet-next" className="flex flex-col font-bold">
+            {words.next.map((line) => (
+              <p key={line}>{line}</p>
+            ))}
+          </div>
+        )}
+        {words.drill && place && onLook && (
+          <button
+            type="button"
+            data-testid="fact-sheet-drill"
+            onClick={() => onLook(place)}
+            style={TAP}
+            className="px-4 sf-control font-bold border border-sf-border bg-sf-primary text-sf-primary-text active:scale-[0.97] transition-transform"
+          >
+            {words.drill}
+          </button>
+        )}
+        <button type="button" onClick={onClose} style={TAP} className="px-4 sf-control font-bold border border-sf-border bg-sf-surface text-sf-text">
+          Close
+        </button>
+      </div>
+    </div>
+  );
+}

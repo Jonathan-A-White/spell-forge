@@ -3,13 +3,16 @@
 // cell of 4 × 7 and the cell of 7 × 4 are one fact (fact-store's key) and fill together. A cell is the fact's level (`factLevel`, read, never stored) told by shape and sign, never by
 // colour alone: empty is new, a cross is look again, full is know it, full with a bolt is fast. It shows no product (it is a picture of what he knows, not a study chart). The words
 // under it count facts, not cells. A cell is 23 px at a phone's width, under what a finger needs, so the cells are not buttons: the facts to look at are listed under the words as
-// buttons of full size, six at most, each opening its table in Drill with the row ringed. For a screen reader it is one image with one label in words (fact-square-words.ts).
+// buttons of full size, six at most, each opening its table in Drill with the row ringed. The square as a whole takes the tap instead (mw-g2cslw4.107): the cell under the finger
+// (or the nearest to it, across a gap) opens a sheet for that one fact (fact-sheet.tsx). For a screen reader it is one image with one label in words (fact-square-words.ts).
 // The cells that changed in a set (`changed`, fact keys) arrive one after the other on the named durations; under reduced motion they carry the mark and no delay.
-import { Fragment } from 'react';
+import { Fragment, useState, type MouseEvent } from 'react';
 import { DURATION, reducedMotion } from '../../look';
 import { ALL_FACTS, ALL_TABLES, factKey, factLevel, levelCounts, type FactLevel, type FactRecords } from '../../learn/maths';
 import type { PracticeTable } from './practice-table';
 import { LOOK_AGAIN_LABEL, squareLabel, squareWords } from './fact-square-words';
+import { FactSheet } from './fact-sheet';
+import { LEVEL_WORD } from './fact-sheet-words';
 
 /** How many facts are listed to look at under the square. */
 export const MAX_LOOK_AT = 6;
@@ -30,10 +33,10 @@ const CELL = 'flex aspect-square min-w-0 items-center justify-center rounded-sm 
 
 /** The key under the words: the four cells with their words. */
 const KEY: readonly (readonly [FactLevel, string])[] = [
-  ['know-it', 'Know it'],
-  ['fast', 'Fast'],
-  ['look-again', 'Look again'],
-  ['new', 'New'],
+  ['know-it', LEVEL_WORD['know-it']],
+  ['fast', LEVEL_WORD.fast],
+  ['look-again', LEVEL_WORD['look-again']],
+  ['new', LEVEL_WORD.new],
 ];
 
 export interface FactSquareProps {
@@ -57,9 +60,24 @@ function placeOf(key: string, open: readonly number[]): PracticeTable | null {
   return { table, ring: `${table} × ${table === big ? small : big}` };
 }
 
+/**
+ * The fact under a tap: the cell the tap landed on, else (a tap in the 1 px gap between cells) the cell the point falls in by the grid's own measure: 14 columns and 14 rows,
+ * the first of each the headings. A tap on a heading, or outside, picks none.
+ */
+function factAt(event: MouseEvent<HTMLElement>): string | null {
+  const hit = (event.target as HTMLElement).closest<HTMLElement>('[data-cell]');
+  if (hit?.dataset.fact) return hit.dataset.fact;
+  const box = event.currentTarget.getBoundingClientRect();
+  if (box.width === 0 || box.height === 0) return null;
+  const col = Math.floor(((event.clientX - box.left) / box.width) * 14) - 1;
+  const row = Math.floor(((event.clientY - box.top) / box.height) * 14) - 1;
+  return ALL_TABLES.includes(col) && ALL_TABLES.includes(row) ? factKey(row, col) : null;
+}
+
 /** The square, the words under it, the key, and the facts to look at. */
 export function FactSquare({ facts, openTables = [], onLook, changed = [] }: FactSquareProps) {
   const counts = levelCounts(facts);
+  const [picked, setPicked] = useState<string | null>(null);
   const quiet = reducedMotion();
   const step = Math.min(DURATION.instant, Math.floor((DURATION.second - DURATION.base) / Math.max(changed.length, 1)));
   const looking = onLook
@@ -70,7 +88,14 @@ export function FactSquare({ facts, openTables = [], onLook, changed = [] }: Fac
     : [];
   return (
     <div data-testid="fact-square" className="flex flex-col gap-3">
-      <div role="img" aria-label={squareLabel(counts)} className="grid gap-px" style={{ gridTemplateColumns: 'repeat(14, minmax(0, 1fr))' }}>
+      <div
+        role="img"
+        aria-label={squareLabel(counts)}
+        data-testid="fact-square-grid"
+        onClick={(event) => setPicked(factAt(event) ?? picked)}
+        className="grid gap-px"
+        style={{ gridTemplateColumns: 'repeat(14, minmax(0, 1fr))' }}
+      >
         <span aria-hidden="true" />
         {ALL_TABLES.map((col) => (
           <span key={col} data-heading="column" aria-hidden="true" className="flex items-center justify-center text-[10px] leading-none text-sf-muted">
@@ -111,6 +136,7 @@ export function FactSquare({ facts, openTables = [], onLook, changed = [] }: Fac
       <p data-testid="square-words" className="text-sf-text">
         {squareWords(counts)}
       </p>
+      <p className="text-xs text-sf-muted">Tap a fact to see how it is going.</p>
       <ul data-testid="square-key" aria-label="What a cell means" className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-sf-muted">
         {KEY.map(([level, word]) => (
           <li key={level} className="flex items-center gap-1">
@@ -140,6 +166,22 @@ export function FactSquare({ facts, openTables = [], onLook, changed = [] }: Fac
             );
           })}
         </div>
+      )}
+      {picked !== null && (
+        <FactSheet
+          fact={picked}
+          known={facts[picked]}
+          place={onLook ? placeOf(picked, openTables) : null}
+          onLook={
+            onLook
+              ? (place) => {
+                  setPicked(null);
+                  onLook(place);
+                }
+              : undefined
+          }
+          onClose={() => setPicked(null)}
+        />
       )}
     </div>
   );
