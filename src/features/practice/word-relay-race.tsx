@@ -21,6 +21,7 @@ import {
 import { SpellingField } from './custom-keyboard';
 import { sameSpelling } from '../../i18n/spelling-fold';
 import { hapticSuccess, hapticError } from '../../core/haptics';
+import { useResultsDrawn } from './use-results-drawn';
 
 // ─── Types ───────────────────────────────────────────────────
 
@@ -52,6 +53,8 @@ export interface RelayRaceSavedState {
 interface WordRelayRaceProps {
   words: string[];
   onComplete: (results: RelayRaceResults) => void;
+  /** Said once, when the results are drawn, however he then leaves them. */
+  onResults?: (results: RelayRaceResults) => void;
   onSpeak?: (word: string) => void;
   audioBusy?: boolean;
   tapTargetSize: number;
@@ -65,6 +68,7 @@ interface WordRelayRaceProps {
 export function WordRelayRace({
   words,
   onComplete,
+  onResults,
   onSpeak,
   audioBusy,
   tapTargetSize,
@@ -220,15 +224,11 @@ export function WordRelayRace({
     }
   }, [currentWord, inputValue, stumbling, wordStartTime, wordTimes, alive]);
 
-  // Finish handler
-  const handleFinish = useCallback(() => {
-    timerRef.current?.();
-
+  const buildResults = useCallback((): RelayRaceResults => {
     const totalTimeMs = raceStartTime ? Date.now() - raceStartTime : elapsedMs;
     const wordsCorrect = wordTimes.filter((wt) => wt.correct).length;
     const isNewBest = bestTimeMs === null || totalTimeMs < bestTimeMs;
-
-    const results: RelayRaceResults = {
+    return {
       totalWords: raceWords.length,
       wordsCorrect,
       totalTimeMs,
@@ -236,9 +236,15 @@ export function WordRelayRace({
       isNewBest: wordsCorrect === raceWords.length && isNewBest,
       wordTimes,
     };
+  }, [raceStartTime, elapsedMs, wordTimes, bestTimeMs, raceWords.length]);
 
-    onComplete(results);
-  }, [raceStartTime, elapsedMs, wordTimes, bestTimeMs, raceWords.length, onComplete]);
+  useResultsDrawn(isFinished, buildResults, onResults);
+
+  // Finish handler
+  const handleFinish = useCallback(() => {
+    timerRef.current?.();
+    onComplete(buildResults());
+  }, [buildResults, onComplete]);
 
   // Auto-finish when race completes
   useEffect(() => {

@@ -15,6 +15,7 @@ import {
   calcMaxPossibleScore,
   type FallingLetter,
 } from './spell-catcher-logic';
+import { useResultsDrawn } from './use-results-drawn';
 
 // ─── Types ───────────────────────────────────────────────────
 
@@ -37,6 +38,8 @@ export interface SpellCatcherSavedState {
 interface SpellCatcherProps {
   words: string[];
   onComplete: (results: SpellCatcherResults) => void;
+  /** Said once, when the results are drawn, however he then leaves them. */
+  onResults?: (results: SpellCatcherResults) => void;
   onSpeak?: (word: string) => void;
   audioBusy?: boolean;
   tapTargetSize: number;
@@ -53,6 +56,7 @@ const TICK_MS = 800;
 export function SpellCatcher({
   words,
   onComplete,
+  onResults,
   onSpeak,
   audioBusy,
   tapTargetSize,
@@ -225,15 +229,16 @@ export function SpellCatcher({
     setFeedback(null);
   }, [currentWordIndex, gameWords]);
 
-  const handleFinish = useCallback(() => {
-    const maxScore = calcMaxPossibleScore(gameWords);
-    onComplete({
-      totalWords: gameWords.length,
-      wordsCompleted,
-      totalScore,
-      maxPossibleScore: maxScore,
-    });
-  }, [gameWords, wordsCompleted, totalScore, onComplete]);
+  const buildResults = useCallback((): SpellCatcherResults => ({
+    totalWords: gameWords.length,
+    wordsCompleted,
+    totalScore,
+    maxPossibleScore: calcMaxPossibleScore(gameWords),
+  }), [gameWords, wordsCompleted, totalScore]);
+
+  useResultsDrawn(isFinished && gameStarted, buildResults, onResults);
+
+  const handleFinish = useCallback(() => onComplete(buildResults()), [buildResults, onComplete]);
 
   const buttonSize = `${tapTargetSize}px`;
 
