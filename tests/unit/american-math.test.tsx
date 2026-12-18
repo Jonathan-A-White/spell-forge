@@ -124,6 +124,7 @@ describe('the shown text is American', () => {
     'src/worlds/grown-ups/times-tables-report.tsx',
     'src/worlds/maths/TimesTables.tsx',
     'src/worlds/spelling/SpellingDoor.tsx',
+    'src/worlds/maths/MathsDoor.tsx',
     'src/worlds/maths/times-tables-list.ts',
     'src/worlds/maths/times-table-timed.tsx',
     'src/worlds/maths/table-strip.tsx',
