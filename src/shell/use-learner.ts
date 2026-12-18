@@ -23,6 +23,9 @@ import { applySettings, validateSettings } from '../accessibility/settings';
 import { rewardTracker, monsterCollection } from '../features/rewards';
 import { useOnPhotoImportSettled } from '../features/word-lists/photo-import';
 import { themeEngine } from '../themes';
+import { storageKeep } from '../worlds/maths/maths-store';
+import { storageFactStore } from '../worlds/maths/fact-store';
+import { owedEarnings } from '../worlds/maths/maths-earnings';
 import { eventBus, rewards, setBusProfile } from './services';
 import { landingView } from './landing';
 import type { ViewId } from './worlds';
@@ -42,6 +45,19 @@ async function earnSpellingSteps(profileId: string, activeStats: WordStats[], ac
     await rewards.earn(profileId, {
       kind: 'step', subject: 'spelling', label: 'All words reached Familiar stage', once: 'all-familiar',
     });
+  }
+}
+
+/**
+ * What he already holds in Math, paid once: the tables solid now and the facts fast now, put through the rewards with the once ids Math itself uses, so the ledger pays
+ * each the first time and never again (docs/kestrel-home.md, 'What he already holds is paid, once'). A keep or facts that cannot be read pay nothing; no refusal stops a load.
+ */
+async function earnMathsHeld(profileId: string): Promise<void> {
+  try {
+    const [kept, facts] = await Promise.all([storageKeep(profileId).load(), storageFactStore(profileId).load()]);
+    for (const earning of owedEarnings(kept, facts)) await rewards.earn(profileId, earning);
+  } catch {
+    // what he holds is paid at the next open
   }
 }
 
@@ -96,6 +112,8 @@ export function useLearner(setView: (view: ViewId) => void, landingRef: MutableR
       const activeWordIds = new Set(activeWords.map((w) => w.id));
       const activeStats = stats.filter((s) => activeWordIds.has(s.wordId));
       await earnSpellingSteps(profile.id, activeStats, activeWords.length);
+      // What he already holds in Math, after Spelling's own: each is paid once, so a second load pays nothing
+      await earnMathsHeld(profile.id);
       setCoinBalance(await getCoinBalance(profile.id));
     } catch {
       // If loading profile data fails, proceed with empty data

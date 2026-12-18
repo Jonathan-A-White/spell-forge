@@ -29,7 +29,7 @@ export { MATHS_FORM_IDS, askForms, canDo, formFor, openForm, spokenAnswer } from
 export type { AskForm, AskProps, MathsFormId } from './drill-forms.ts';
 export { memoryFactStore, noteAnswers, noteRun, storageFactStore } from './fact-store.ts';
 export type { FactChange, FactStore, FactsKept, TableTimes, TimedRun } from './fact-store.ts';
-export { answerEarnings, factChanged, madeFastLabel, madeSolidLabel, payEarnings, sittingEarning } from './maths-earnings.ts';
+export { answerEarnings, factChanged, madeFastLabel, madeSolidLabel, owedEarnings, payEarnings, sittingEarning } from './maths-earnings.ts';
 export type { Happened, Held, MathsEarn } from './maths-earnings.ts';
 export { FocusSwitch } from './focus-switch.tsx';
 export type { Focus } from './focus-switch.tsx';

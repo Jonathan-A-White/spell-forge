@@ -5,8 +5,9 @@
 // chosen tile or after help is nothing; a fact made fast is 'mastered' once; a table made solid is a 'set' once. A label names the fact or the table,
 // never its product. Pure, but for payEarnings, the one place Math calls the `earn` it is given.
 import type { Earning } from '../../rewards';
-import { factLevel, type FactHow, type FactLevel } from '../../learn/maths';
-import type { FactChange } from './fact-store';
+import { factLevel, mathsGraph, TIMES_TABLES, type FactHow, type FactLevel, type MathsNode, type TableTries } from '../../learn/maths';
+import { triesSolid } from '../../learn/solid-rule';
+import type { FactChange, FactsKept } from './fact-store';
 
 /** What Math is given to say what happened: the shell's `earn` for the open child (src/shell/screens/maths.tsx). */
 export type MathsEarn = (earning: Earning) => Promise<unknown>;
@@ -48,6 +49,31 @@ export function madeSolidLabel(table: number): string {
   return `×${table} made solid`;
 }
 
+/** The once id of a table made solid, and of a fact made fast: one each, however often it is lost and won again. */
+const solidOnce = (table: number): string => `maths:times:x${table}:solid`;
+const fastOnce = (key: string): string => `maths:times:${key}:fast`;
+
+/**
+ * What he already holds, as earnings, for the first open after the update (docs/kestrel-home.md, 'What he already holds is paid, once'): a 'set' for every table
+ * solid now (by the times-tables node's rule over the table's own tries) and a 'mastered' for every fact fast now, each with the once id and label the live path
+ * gives it, so `earn` pays each once and the ledger refuses a second. Tables first, by number, then facts in the order they are kept. Pure: it reads, never pays.
+ */
+export function owedEarnings(kept: { tableTries?: TableTries }, facts: FactsKept): Earning[] {
+  const rule = (mathsGraph.byId.get(TIMES_TABLES) as MathsNode).solid;
+  const owed: Earning[] = [];
+  const tries = kept.tableTries ?? {};
+  for (const key of Object.keys(tries).sort((a, b) => Number(a) - Number(b))) {
+    const table = Number(key);
+    if (!Number.isInteger(table) || !triesSolid(tries[key] ?? [], rule)) continue;
+    owed.push({ kind: 'set', subject: SUBJECT, label: madeSolidLabel(table), once: solidOnce(table) });
+  }
+  for (const [key, known] of Object.entries(facts.facts ?? {})) {
+    if (factLevel(known) !== 'fast') continue;
+    owed.push({ kind: 'mastered', subject: SUBJECT, label: madeFastLabel(key), once: fastOnce(key) });
+  }
+  return owed;
+}
+
 /**
  * The earnings of one answer, in the order they are paid. A 'right' for a right answer from memory that counted (a times fact only when it was due or new); a 'mastered'
  * for a fact that became fast, once; a 'set' for a table that became solid, once. A wrong answer, an answer after help and an answer by a chosen tile are nothing.
@@ -58,10 +84,10 @@ export function answerEarnings(happened: Happened): Earning[] {
   const earnings: Earning[] = [];
   if (!fact || fact.due) earnings.push({ kind: 'right', subject: SUBJECT });
   if (fact && fact.before !== 'fast' && fact.after === 'fast') {
-    earnings.push({ kind: 'mastered', subject: SUBJECT, label: madeFastLabel(fact.key), once: `maths:times:${fact.key}:fast` });
+    earnings.push({ kind: 'mastered', subject: SUBJECT, label: madeFastLabel(fact.key), once: fastOnce(fact.key) });
   }
   if (solidTable !== undefined) {
-    earnings.push({ kind: 'set', subject: SUBJECT, label: madeSolidLabel(solidTable), once: `maths:times:x${solidTable}:solid` });
+    earnings.push({ kind: 'set', subject: SUBJECT, label: madeSolidLabel(solidTable), once: solidOnce(solidTable) });
   }
   return earnings;
 }
