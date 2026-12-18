@@ -5,6 +5,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { PracticeScreen } from '../../src/features/practice/practice-screen';
+import { SessionSummary } from '../../src/features/practice/session-summary';
 import { Shell } from '../../src/shell/Shell';
 import { AppProvider } from '../../src/shell/app-context';
 import { useApp } from '../../src/shell/app-state';
@@ -52,7 +53,7 @@ afterEach(async () => {
 });
 
 /** A child with one active list of `texts`, each already learned (so practice, the quiz and free games have them). */
-async function child(texts: string[], progress = 0): Promise<Profile> {
+async function child(texts: string[], progress = 0, readyToMaster: string[] = []): Promise<Profile> {
   const profile = await profileRepo.create({
     name: 'Rowan', avatar: 'monster-lab-1', themeId: THEME, createdAt: new Date(), settings: { ...DEFAULT_SETTINGS }, status: 'active',
   });
@@ -66,10 +67,15 @@ async function child(texts: string[], progress = 0): Promise<Profile> {
       id, listId: 'l1', profileId: profile.id, text, phonemes: [], syllables: [], patterns: [], imageUrl: null,
       imageCached: false, createdAt: new Date(),
     } as Word);
+    // a word `readyToMaster` has been right four times in a row on two earlier days: one more right answer today masters it
+    const ready = readyToMaster.includes(text);
+    const day = (back: number): Date => new Date(Date.now() - back * 86_400_000);
+    const history = [2, 1].map((back) => ({ techniqueId: 'spelling-input', timestamp: day(back), correct: true, responseTimeMs: 1000, struggled: false }));
     await db.wordStats.put({
       id: `s${i}`, wordId: id, profileId: profile.id, lastAsked: null, timesAsked: 1, timesWrong: 0, timesStruggledRight: 0,
-      timesEasyRight: 0, consecutiveCorrect: 3, consecutiveWrong: 0, longestCorrectStreak: 3, currentBucket: 'mastered',
-      nextReviewDate: new Date(), difficultyScore: 0.5, techniqueHistory: [],
+      timesEasyRight: 0, consecutiveCorrect: ready ? 4 : 3, consecutiveWrong: 0, longestCorrectStreak: ready ? 4 : 3,
+      currentBucket: ready ? 'familiar' : 'mastered', nextReviewDate: new Date(), difficultyScore: 0.5,
+      techniqueHistory: ready ? history : [],
     } as WordStats);
     await db.learningProgress.put({
       id: `${profile.id}:${id}`, profileId: profile.id, wordId: id, wordListId: 'l1', stage: 0, consecutiveSuccesses: 0,
@@ -154,7 +160,8 @@ describe('the end of a Spelling sitting says what it earned (mw-9m54psq.46 AC1)'
     await child(['cat', 'dog']);
     await open('practice');
     await practiceBothWords();
-    await expectTheLine('You fed your monster 6 energy. Today counts for your streak!');
+    // 2 + 2 for the right words, then 6 for the sitting: the monster grew by all of it
+    await expectTheLine('You fed your monster 10 energy. Today counts for your streak!');
   });
 
   it('the quiz: the same', async () => {
@@ -264,5 +271,102 @@ describe('a creature that is done shows its pack at the end of the sitting, not 
     expect(pack()).toBeNull();
     await finishGame();
     await packShows();
+  });
+});
+
+describe('the practice line says everything the sitting was paid (mw-9m54psq.49 AC1)', () => {
+  it('a word the sitting masters shows its coin in the line', async () => {
+    await child(['cat', 'dog'], 0, ['cat']);
+    await open('practice');
+    await practiceBothWords();
+    await expectTheLine('You fed your monster 10 energy. 1 coin! Today counts for your streak!');
+  });
+
+  it('a second sitting\'s line holds none of the first\'s pay', async () => {
+    await child(['cat', 'dog']);
+    await open('practice');
+    await practiceBothWords();
+    await expectTheLine('You fed your monster 10 energy. Today counts for your streak!');
+    fireEvent.click(screen.getByRole('button', { name: 'Keep Going' }));
+    await practiceBothWords();
+    const line = (await screen.findByTestId('earned-line')).textContent;
+    expect(line).toMatch(/^You fed your monster 10 energy\./);
+  });
+});
+
+describe('a quiz is paid once, however he leaves its results (mw-9m54psq.49 AC2)', () => {
+  const rows = async (): Promise<number> => (await db.sessionLogs.toArray()).length;
+  const answerIt = async (): Promise<void> => {
+    type(await screen.findByRole('textbox', { name: 'Type your answer' }), 'cat');
+  };
+  const seeResults = async (): Promise<void> => {
+    await answerIt();
+    fireEvent.click(screen.getByRole('button', { name: 'See Results' }));
+    await screen.findByText('Quiz Results');
+  };
+
+  it('left by the header Back on the results: one row, paid once', async () => {
+    await child(['cat']);
+    await open('quiz');
+    await seeResults();
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+    await waitFor(async () => expect(await rows()).toBe(1));
+    await waitFor(async () => expect((await db.themeProgress.toArray())[0].totalProgress).toBe(5));
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect(await rows()).toBe(1);
+    expect((await db.themeProgress.toArray())[0].totalProgress).toBe(5);
+  });
+
+  it('left by Done and then Back: still one row', async () => {
+    await child(['cat']);
+    await open('quiz');
+    await takeQuiz();
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+    await waitFor(async () => expect(await rows()).toBe(1));
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect(await rows()).toBe(1);
+    expect((await db.themeProgress.toArray())[0].totalProgress).toBe(5);
+  });
+
+  it('left half way: no row, and the saved quiz stays', async () => {
+    await child(['cat']);
+    await open('quiz');
+    await answerIt();
+    await waitFor(async () => expect(await db.activityProgress.count()).toBe(1));
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+    await new Promise((resolve) => setTimeout(resolve, 150));
+    expect(await rows()).toBe(0);
+    expect(await db.activityProgress.count()).toBe(1);
+  });
+});
+
+describe('the summary names the streak once (mw-9m54psq.49 AC3)', () => {
+  const log = {
+    id: 's', profileId: 'p', startedAt: new Date(), endedAt: new Date(), wordsAttempted: 2, wordsCorrect: 2,
+    engagementScore: 1, endReason: 'completed', rewardEarned: null,
+  } as const;
+  const summary = (earned: { units: number; coins: number; streakDay: boolean } | null) =>
+    render(
+      <SessionSummary
+        session={log} earned={earned} themeId={THEME} streakCount={3} wordResults={[]} totalWordsInList={2}
+        onContinue={() => {}} onDone={() => {}}
+      />,
+    );
+
+  it('the earned line says today counts: the N-day streak sentence is not drawn', () => {
+    summary({ units: 6, coins: 0, streakDay: true });
+    expect(screen.getByText(/Today counts for your streak!/)).toBeInTheDocument();
+    expect(screen.queryByText(/-day streak!/)).toBeNull();
+  });
+
+  it('the earned line does not say it: the N-day streak sentence is drawn', () => {
+    summary({ units: 6, coins: 0, streakDay: false });
+    expect(screen.queryByText(/Today counts/)).toBeNull();
+    expect(screen.getByText('3-day streak! Keep it going!')).toBeInTheDocument();
+  });
+
+  it('with no line at all the sentence is drawn', () => {
+    summary(null);
+    expect(screen.getByText('3-day streak! Keep it going!')).toBeInTheDocument();
   });
 });

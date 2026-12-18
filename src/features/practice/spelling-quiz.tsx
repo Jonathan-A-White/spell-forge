@@ -9,6 +9,8 @@ import { hapticSuccess, hapticError } from '../../core/haptics';
 interface SpellingQuizProps {
   words: string[];
   onComplete: (results: QuizResults) => void;
+  /** Said once, when the last question has been answered and the results are drawn, however he then leaves them. */
+  onResults?: (results: QuizResults) => void;
   onSpeak?: (word: string) => void;
   audioBusy?: boolean;
   tapTargetSize: number;
@@ -141,7 +143,7 @@ function buildQuestions(words: string[]): QuizQuestion[] {
   });
 }
 
-export function SpellingQuiz({ words, onComplete, onSpeak, audioBusy, tapTargetSize, savedState, onProgress }: SpellingQuizProps) {
+export function SpellingQuiz({ words, onComplete, onResults, onSpeak, audioBusy, tapTargetSize, savedState, onProgress }: SpellingQuizProps) {
   const [questions] = useState<QuizQuestion[]>(() => {
     if (savedState) return savedState.questions;
     return buildQuestions(words);
@@ -184,6 +186,14 @@ export function SpellingQuiz({ words, onComplete, onSpeak, audioBusy, tapTargetS
       answers,
     };
   }, [isFinished, answers]);
+
+  const onResultsRef = useRef(onResults);
+  useEffect(() => {
+    onResultsRef.current = onResults;
+  }, [onResults]);
+  useEffect(() => {
+    if (results) onResultsRef.current?.(results);
+  }, [results]);
 
   const handleSubmit = useCallback(() => {
     if (!currentQuestion || showFeedback) return;

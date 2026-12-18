@@ -28,24 +28,28 @@ import { storageFactStore } from '../worlds/maths/fact-store';
 import { owedEarnings } from '../worlds/maths/maths-earnings';
 import { eventBus, rewards, setBusProfile } from './services';
 import { landingView } from './landing';
+import type { Earned } from '../rewards';
+import { sumEarned } from '../features/rewards/earned-words';
 import type { ViewId } from './worlds';
 
 /**
  * Spelling's two steps of a set, each paid once through the rewards: every active word learning, then every active word
  * familiar. Their once ids are the reasons their coin rows have always had, so a step paid before is not paid again.
  */
-async function earnSpellingSteps(profileId: string, activeStats: WordStats[], activeWordCount: number): Promise<void> {
-  if (activeWordCount === 0) return;
+async function earnSpellingSteps(profileId: string, activeStats: WordStats[], activeWordCount: number): Promise<Earned[]> {
+  const paid: Earned[] = [];
+  if (activeWordCount === 0) return paid;
   if (allWordsAtLeastBucket(activeStats, activeWordCount, 'learning')) {
-    await rewards.earn(profileId, {
+    paid.push(await rewards.earn(profileId, {
       kind: 'step', subject: 'spelling', label: 'All words reached Learning stage', once: 'all-learning',
-    });
+    }));
   }
   if (allWordsAtLeastBucket(activeStats, activeWordCount, 'familiar')) {
-    await rewards.earn(profileId, {
+    paid.push(await rewards.earn(profileId, {
       kind: 'step', subject: 'spelling', label: 'All words reached Familiar stage', once: 'all-familiar',
-    });
+    }));
   }
+  return paid;
 }
 
 /**
@@ -147,8 +151,10 @@ export function useLearner(setView: (view: ViewId) => void, landingRef: MutableR
   );
 
   const handleStatsUpdate = useCallback(
-    async (updated: WordStats) => {
-      if (!activeProfile) return;
+    async (updated: WordStats): Promise<Earned | undefined> => {
+      if (!activeProfile) return undefined;
+      // everything this word was paid, for the line at the sitting's end
+      const paid: Earned[] = [];
       // Check if word just transitioned to mastered
       const previous = allStats.find((s) => s.id === updated.id);
       const justMastered = updated.currentBucket === 'mastered'
@@ -163,7 +169,7 @@ export function useLearner(setView: (view: ViewId) => void, landingRef: MutableR
       // A right word feeds the creature (the rewards price it by the theme)
       const correct = updated.consecutiveCorrect > 0;
       if (correct) {
-        await rewards.earn(activeProfile.id, { kind: 'right', subject: 'spelling' });
+        paid.push(await rewards.earn(activeProfile.id, { kind: 'right', subject: 'spelling' }));
       }
       const lastTechnique = updated.techniqueHistory.length > 0
         ? updated.techniqueHistory[updated.techniqueHistory.length - 1]
@@ -182,9 +188,9 @@ export function useLearner(setView: (view: ViewId) => void, landingRef: MutableR
       // A word mastered is one item proved: paid each time it reaches mastered, as it always has (no once)
       if (justMastered) {
         const word = allWords.find((w) => w.id === updated.wordId);
-        await rewards.earn(activeProfile.id, {
+        paid.push(await rewards.earn(activeProfile.id, {
           kind: 'mastered', subject: 'spelling', label: `Mastered "${word?.text ?? 'word'}"`, wordId: updated.wordId,
-        });
+        }));
       }
 
       // Check for all-learning and all-familiar milestones
@@ -196,7 +202,8 @@ export function useLearner(setView: (view: ViewId) => void, landingRef: MutableR
       const statsForActive = updatedStats.filter((s) => wordIds.has(s.wordId));
 
       // The steps of the set, each paid once (the rewards' ledger reads the coin rows, not session refs)
-      await earnSpellingSteps(activeProfile.id, statsForActive, wordsInActiveLists.length);
+      paid.push(...(await earnSpellingSteps(activeProfile.id, statsForActive, wordsInActiveLists.length)));
+      return sumEarned(paid);
     },
     [activeProfile, allStats, allWords, wordLists],
   );
