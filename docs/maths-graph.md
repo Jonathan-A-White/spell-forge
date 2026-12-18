@@ -33,6 +33,7 @@ and the two share no code, so each can change on its own.
 - [The table family (mw-9m54psq.3)](#the-table-family-mw-9m54psq3)
 - [The family's screen and the lens over the keep (mw-9m54psq.25)](#the-familys-screen-and-the-lens-over-the-keep-mw-9m54psq25)
 - [Drill, Fill and Time me take a family (mw-9m54psq.26)](#drill-fill-and-time-me-take-a-family-mw-9m54psq26)
+- [Math's focus, sets and aimed rounds take a family; a family's route and Grown-ups row (mw-9m54psq.27)](#maths-focus-sets-and-aimed-rounds-take-a-family-a-familys-route-and-grown-ups-row-mw-9m54psq27)
 - [What Math earns (mw-9m54psq.6)](#what-math-earns-mw-9m54psq6)
 - [What the maths loop handles today](#what-the-maths-loop-handles-today)
 - [The SAT Math domains](#the-sat-math-domains)
