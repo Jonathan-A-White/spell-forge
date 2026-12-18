@@ -1,0 +1,530 @@
+{
+  "about": "Three localStorage values of one child as SpellForge 0.2.71 writes them, made by running its own writers at fixed clocks (placeAt, setOpenTables, aimed Math rounds of counted answers, markRows, addHeldPieces, setFocus, setSetPool, setTiming, noteAnswers with recalled, timed, helped and missed answers, noteRun). tests/unit/table-family-kept.test.ts reads it. Never regenerate it with newer code: it is what was stored.",
+  "profileId": "kid-0-2-71",
+  "values": {
+    "sf-maths-graph:kid-0-2-71": [
+      [
+        "count-to-5",
+        {
+          "level": "solid",
+          "since": 1793606400000,
+          "how": "grown-up"
+        }
+      ],
+      [
+        "count-to-10",
+        {
+          "level": "solid",
+          "since": 1793606400000,
+          "how": "grown-up"
+        }
+      ],
+      [
+        "numbers-to-20",
+        {
+          "level": "solid",
+          "since": 1793606400000,
+          "how": "grown-up"
+        }
+      ],
+      [
+        "one-more-one-less",
+        {
+          "level": "solid",
+          "since": 1793606400000,
+          "how": "grown-up"
+        }
+      ],
+      [
+        "ten-and-ones",
+        {
+          "level": "solid",
+          "since": 1793606400000,
+          "how": "grown-up"
+        }
+      ],
+      [
+        "skip-counting",
+        {
+          "level": "solid",
+          "since": 1793606400000,
+          "how": "grown-up"
+        }
+      ],
+      [
+        "add-within-10",
+        {
+          "level": "solid",
+          "since": 1793606400000,
+          "how": "grown-up"
+        }
+      ],
+      [
+        "add-within-20",
+        {
+          "level": "solid",
+          "since": 1793606400000,
+          "how": "grown-up"
+        }
+      ],
+      [
+        "multiply-equal-groups",
+        {
+          "level": "solid",
+          "since": 1793606400000,
+          "how": "grown-up"
+        }
+      ],
+      [
+        "times-tables",
+        {
+          "level": "frontier",
+          "since": 1793606400000,
+          "how": "taught",
+          "review": {
+            "step": 0,
+            "due": 1793692800000,
+            "lastWhen": 1793606400000,
+            "lapses": 0,
+            "rights": 0
+          }
+        }
+      ]
+    ],
+    "sf-maths-keep:kid-0-2-71": {
+      "placement": {
+        "ladder": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6
+        ],
+        "lo": 0,
+        "hi": 7,
+        "known": [
+          "count-to-5",
+          "count-to-10",
+          "numbers-to-20",
+          "one-more-one-less",
+          "ten-and-ones",
+          "skip-counting",
+          "add-within-10",
+          "add-within-20",
+          "multiply-equal-groups"
+        ],
+        "placed": [],
+        "implied": [],
+        "asked": [],
+        "current": null,
+        "done": "finished",
+        "questionsLeft": 20,
+        "limit": 20,
+        "answersPerNode": 2,
+        "seed": 0
+      },
+      "tries": {
+        "times-tables": [
+          true,
+          false,
+          false,
+          true,
+          true
+        ]
+      },
+      "tables": [
+        0,
+        1,
+        2,
+        5
+      ],
+      "tablePath": {
+        "0": {
+          "rows": {
+            "1": "known",
+            "9": "known"
+          }
+        },
+        "1": {
+          "rows": {
+            "2": "known",
+            "5": "known",
+            "7": "known",
+            "10": "known"
+          },
+          "held": [
+            [
+              0,
+              6
+            ],
+            [
+              7,
+              12
+            ]
+          ]
+        },
+        "2": {
+          "rows": {
+            "2": "known",
+            "3": "known",
+            "4": "known",
+            "7": "nearly",
+            "9": "known",
+            "11": "nearly",
+            "12": "known"
+          },
+          "held": [
+            [
+              0,
+              4
+            ]
+          ]
+        },
+        "5": {
+          "rows": {
+            "4": "missed",
+            "9": "nearly",
+            "12": "known"
+          }
+        }
+      },
+      "tableTries": {
+        "0": [
+          true,
+          true
+        ],
+        "1": [
+          true,
+          true,
+          true,
+          true
+        ],
+        "2": [
+          true,
+          false,
+          true,
+          true,
+          true
+        ],
+        "5": [
+          true,
+          false,
+          false
+        ]
+      },
+      "focus": "times-tables",
+      "focusSince": 1793865600000,
+      "sets": "frontier",
+      "timing": false
+    },
+    "sf-maths-facts:kid-0-2-71": {
+      "facts": {
+        "1x5": {
+          "last": [
+            true
+          ],
+          "review": {
+            "step": 0,
+            "due": 1793692800000,
+            "lastWhen": 1793606400000,
+            "lapses": 0,
+            "rights": 1
+          }
+        },
+        "1x10": {
+          "last": [
+            true
+          ],
+          "review": {
+            "step": 0,
+            "due": 1793692860000,
+            "lastWhen": 1793606460000,
+            "lapses": 0,
+            "rights": 1
+          }
+        },
+        "1x2": {
+          "last": [
+            true
+          ],
+          "review": {
+            "step": 0,
+            "due": 1793692920000,
+            "lastWhen": 1793606520000,
+            "lapses": 0,
+            "rights": 1
+          }
+        },
+        "1x7": {
+          "last": [
+            true
+          ],
+          "review": {
+            "step": 0,
+            "due": 1793692980000,
+            "lastWhen": 1793606580000,
+            "lapses": 0,
+            "rights": 1
+          }
+        },
+        "2x2": {
+          "last": [
+            true
+          ],
+          "review": {
+            "step": 0,
+            "due": 1793779200000,
+            "lastWhen": 1793692800000,
+            "lapses": 0,
+            "rights": 1
+          }
+        },
+        "2x7": {
+          "last": [
+            false
+          ],
+          "review": {
+            "step": 0,
+            "due": 1793779260000,
+            "lastWhen": 1793692860000,
+            "lapses": 1,
+            "rights": 0
+          }
+        },
+        "2x12": {
+          "last": [
+            true
+          ],
+          "review": {
+            "step": 0,
+            "due": 1793779380000,
+            "lastWhen": 1793692980000,
+            "lapses": 0,
+            "rights": 1
+          }
+        },
+        "2x4": {
+          "last": [
+            true
+          ],
+          "review": {
+            "step": 0,
+            "due": 1793779440000,
+            "lastWhen": 1793693040000,
+            "lapses": 0,
+            "rights": 1
+          }
+        },
+        "2x9": {
+          "last": [
+            true
+          ],
+          "review": {
+            "step": 0,
+            "due": 1793779500000,
+            "lastWhen": 1793693100000,
+            "lapses": 0,
+            "rights": 1
+          }
+        },
+        "5x12": {
+          "last": [
+            true
+          ],
+          "review": {
+            "step": 0,
+            "due": 1793865600000,
+            "lastWhen": 1793779200000,
+            "lapses": 0,
+            "rights": 1
+          }
+        },
+        "5x9": {
+          "last": [
+            false
+          ],
+          "review": {
+            "step": 0,
+            "due": 1793865720000,
+            "lastWhen": 1793779320000,
+            "lapses": 1,
+            "rights": 0
+          }
+        },
+        "0x9": {
+          "last": [
+            true,
+            true,
+            true
+          ],
+          "review": {
+            "step": 1,
+            "due": 1794643200000,
+            "lastWhen": 1794384000000,
+            "lapses": 0,
+            "rights": 0
+          },
+          "ms": [
+            3800,
+            3700
+          ],
+          "fast": true
+        },
+        "0x1": {
+          "last": [
+            true
+          ],
+          "review": {
+            "step": 0,
+            "due": 1793865660000,
+            "lastWhen": 1793779260000,
+            "lapses": 0,
+            "rights": 1
+          }
+        },
+        "3x4": {
+          "last": [
+            true,
+            true
+          ],
+          "review": {
+            "step": 1,
+            "due": 1794124800000,
+            "lastWhen": 1793865600000,
+            "lapses": 0,
+            "rights": 0
+          },
+          "ms": [
+            3100,
+            2900
+          ],
+          "fast": true
+        },
+        "4x7": {
+          "last": [
+            true,
+            true,
+            true
+          ],
+          "review": {
+            "step": 1,
+            "due": 1794211200000,
+            "lastWhen": 1793952000000,
+            "lapses": 0,
+            "rights": 0
+          },
+          "ms": [
+            9000
+          ]
+        },
+        "6x8": {
+          "last": [
+            false,
+            true
+          ],
+          "review": {
+            "step": 0,
+            "due": 1794211200000,
+            "lastWhen": 1794124800000,
+            "lapses": 1,
+            "rights": 1
+          }
+        },
+        "7x9": {
+          "last": [
+            false
+          ],
+          "review": {
+            "step": 0,
+            "due": 1793952000000,
+            "lastWhen": 1793865600000,
+            "lapses": 1,
+            "rights": 0
+          }
+        },
+        "6x7": {
+          "last": [
+            true,
+            true,
+            true
+          ],
+          "review": {
+            "step": 1,
+            "due": 1794211200000,
+            "lastWhen": 1793952000000,
+            "lapses": 0,
+            "rights": 0
+          },
+          "ms": [
+            4000,
+            4400,
+            7000
+          ],
+          "fast": true
+        },
+        "12x12": {
+          "last": [
+            true,
+            true,
+            false
+          ],
+          "review": {
+            "step": 0,
+            "due": 1794211200000,
+            "lastWhen": 1794124800000,
+            "lapses": 1,
+            "rights": 0
+          }
+        }
+      },
+      "times": {
+        "2": {
+          "best": {
+            "right": 12,
+            "of": 13,
+            "ms": 58000,
+            "at": 1794038700000
+          },
+          "runs": [
+            {
+              "right": 10,
+              "of": 13,
+              "ms": 61000,
+              "at": 1793952300000
+            },
+            {
+              "right": 12,
+              "of": 13,
+              "ms": 58000,
+              "at": 1794038700000
+            },
+            {
+              "right": 11,
+              "of": 13,
+              "ms": 50000,
+              "at": 1794125100000
+            }
+          ]
+        },
+        "5": {
+          "best": {
+            "right": 9,
+            "of": 13,
+            "ms": 70000,
+            "at": 1794125340000
+          },
+          "runs": [
+            {
+              "right": 9,
+              "of": 13,
+              "ms": 70000,
+              "at": 1794125340000
+            }
+          ]
+        }
+      }
+    }
+  }
+}
