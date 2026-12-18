@@ -10,7 +10,10 @@ import type { MnemonicNode } from '../../learn/mnemonic-pictures';
 import { useVisibleInterval } from '../../shell/visible-interval';
 import { ConceptPicture } from './ConceptPicture';
 import { MATHS_FORM_IDS, formFor, openForm, type MathsFormId } from './drill-forms';
-import { ALL_FACTS, ALL_TABLES, SET_RULES, tableLevels, tableNeed, type FactRecords, type SetPool } from '../../learn/maths';
+import { TIMES, mathsGraph, type FactRecords, type MathsFamily, type MathsNode, type SetPool } from '../../learn/maths';
+import { allFacts, levelsOf, needOf } from '../../learn/table-family';
+import { triesSolid } from '../../learn/solid-rule';
+import { familyFactStore, familyPartOf } from './family-store';
 import { openTablesOf, practiceFor, practiceLabel, type LookUp, type PracticeTable } from './practice-table';
 import { SetEndCard, StartCard } from './set-cards';
 import { GENTLE_POOL, SEE_TABLES_LABEL, endCardOf, placeLabel, poolHasFacts, setEndLine, stopLine, type EndButton, type SetAim, type SetMoved } from './set-words';
@@ -34,10 +37,16 @@ const redRoundOf = (round: MathsRound | MathsSetRound | MathsRedRound | null | u
 /** The round of a set, from what a flow's `round()` says: a table's round has a table and this screen's sets draw only the set's. */
 const setRoundOf = (round: MathsRound | MathsSetRound | MathsRedRound | null | undefined): MathsSetRound | null => (round && 'pool' in round ? round : null);
 
-/** The tables solid and the tables open in a keep, as the list reads them: what a set moved is the difference between two of these. */
-const tablesOf = (kept: MathsKept): { solid: number[]; open: number[] } => {
-  const levels = tableLevels(kept);
-  return { solid: ALL_TABLES.filter((table) => levels.get(tableNeed(table)) === 'solid'), open: openTablesOf(levels) };
+/** The levels of a family's tables in a keep, by the rule of its node, as the list reads them (the times tables' are `tableLevels`). */
+const familyLevels = (kept: MathsKept, family: MathsFamily) => {
+  const rule = (mathsGraph.byId.get(family.nodeId) as MathsNode).solid;
+  return levelsOf(family, familyPartOf(kept, family), (tries) => triesSolid(tries, rule));
+};
+
+/** The tables solid and the tables open of a family in a keep, as the list reads them: what a set moved is the difference between two of these. */
+const tablesOf = (kept: MathsKept, family: MathsFamily): { solid: number[]; open: number[] } => {
+  const levels = familyLevels(kept, family);
+  return { solid: family.tables.filter((table) => levels.get(needOf(family, table)) === 'solid'), open: openTablesOf(levels, family) };
 };
 
 /** One first asking of a set, as the end card counts it: answered right with no hint, and the table to practice if not. */
@@ -85,6 +94,8 @@ export interface MathsWorldProps {
    * set is a flow of its own, made when it starts, from the child's own place; "10 more" starts the next at once.
    */
   aim?: SolidAim | SetAim | RedAim;
+  /** The table family of the aim: its tables, its node, its part of the keep and its facts (docs/kestrel-home.md, section 2). The times tables when absent. */
+  family?: MathsFamily;
   /** "Math on my red rows (N)", offered when a round on a table's red rows ends with rows left: starts another round on that table. No such button when absent. */
   onRedRows?: (table: number) => void;
   /** The flow of a set that starts, for a test that puts its own questions: the child's own flow over his place when absent (a given `flow` is the first set's). */
@@ -109,7 +120,7 @@ const TAP = { minHeight: 'var(--sf-tap-target-size)' } as const;
 
 const BUTTON = 'px-5 sf-control font-bold active:scale-[0.97] transition-transform';
 
-export function MathsWorld({ flow: given, profileId, report, language = 'en', picture, forms = MATHS_FORM_IDS, onPractice, keep: givenKeep, facts: givenFacts, onLookUp, aim, makeFlow, onSeeTables, onRedRows, speak, onOpenTable, onBack, action, earn: earnGiven }: MathsWorldProps) {
+export function MathsWorld({ flow: given, profileId, report, language = 'en', picture, forms = MATHS_FORM_IDS, onPractice, keep: givenKeep, facts: givenFacts, onLookUp, aim, makeFlow, onSeeTables, onRedRows, speak, onOpenTable, onBack, action, earn: earnGiven, family = TIMES }: MathsWorldProps) {
   // what each sitting pays is summed for the line on its end card
   const { earn, paid } = useSittingPaid(earnGiven);
   const tableAim = aim && 'table' in aim ? aim : undefined;
@@ -120,6 +131,8 @@ export function MathsWorld({ flow: given, profileId, report, language = 'en', pi
   const firstPool = aim && 'set' in aim ? aim.set : DEFAULT_SET_POOL;
   const keep = useMemo(() => givenKeep ?? storageKeep(profileId ?? 'learner'), [givenKeep, profileId]);
   const factStore = useMemo(() => givenFacts ?? storageFactStore(profileId ?? 'learner'), [givenFacts, profileId]);
+  // the facts of the aim's family, which a set's end card reads: the times tables' are `factStore`, any other family's its own value
+  const aimFacts = useMemo(() => (family.id === TIMES.id ? factStore : familyFactStore(family, profileId ?? 'learner')), [family, factStore, profileId]);
   // A set: what it draws on (the chips change it), whether Start has been tapped, and which set of the sitting this is
   const [pool, setPool] = useState<SetPool>(firstPool);
   const [started, setStarted] = useState(false);
@@ -130,8 +143,9 @@ export function MathsWorld({ flow: given, profileId, report, language = 'en', pi
         store: storageGraphStore(profileId ?? 'learner'),
         keep,
         facts: factStore,
+        familyFacts: (other) => familyFactStore(other, profileId ?? 'learner'),
         fresh: storageFreshStore('maths', profileId ?? 'learner'),
-        aim: aimed,
+        aim: { ...aimed, family },
       });
     if (inSets) {
       if (!started) return null;
@@ -139,7 +153,7 @@ export function MathsWorld({ flow: given, profileId, report, language = 'en', pi
     }
     if (redTable !== undefined) return given ?? own({ red: redTable });
     return given ?? (aimTable === undefined ? createMathsFlow({ store: storageGraphStore(profileId ?? 'learner'), keep, facts: factStore, fresh: storageFreshStore('maths', profileId ?? 'learner') }) : own({ table: aimTable }));
-  }, [given, profileId, aimTable, redTable, keep, factStore, inSets, started, run, pool, makeFlow]);
+  }, [given, profileId, aimTable, redTable, keep, factStore, inSets, started, run, pool, makeFlow, family]);
   const [round, setRound] = useState(0);
   const [loaded, setLoaded] = useState(false);
   const [question, setQuestion] = useState<MathsQuestion | null>(null);
@@ -160,7 +174,7 @@ export function MathsWorld({ flow: given, profileId, report, language = 'en', pi
   // A set: the round as the flow says it when a question loads, each first asking's outcome, what the set moved (read once, when it is over), and the sitting so far
   const [setNow, setSetNow] = useState<MathsSetRound | null>(null);
   const [outcomes, setOutcomes] = useState<SetOutcome[]>([]);
-  const [levels, setLevels] = useState<ReturnType<typeof tableLevels> | null>(null);
+  const [levels, setLevels] = useState<ReturnType<typeof familyLevels> | null>(null);
   const [setEnded, setSetEnded] = useState<SetEnded | null>(null);
   const sitting = useRef({ sets: 0, questions: 0 });
   const before = useRef<{ solid: number[]; open: number[] } | null>(null);
@@ -216,7 +230,7 @@ export function MathsWorld({ flow: given, profileId, report, language = 'en', pi
     if (!loaded || question === null || !promised || said.current.promise) return;
     if (tableAim && aimed !== null) {
       said.current.promise = true;
-      say(promiseLine(aimed));
+      say(promiseLine(aimed, family));
     } else if (redAim && redNow !== null) {
       said.current.promise = true;
       say(redPromiseLine(redNow.rows, redNow.size));
@@ -228,7 +242,7 @@ export function MathsWorld({ flow: given, profileId, report, language = 'en', pi
   useEffect(() => {
     if (ended || redEnded) endSitting(held.current, earnNow.current);
   }, [ended, redEnded]);
-  const endLine = ended ? endLineOf(tableAim.table, last, got, aimed) : redEnded ? redEndLine(redNow.green, redNow.left) : null;
+  const endLine = ended ? endLineOf(tableAim.table, last, got, aimed, family) : redEnded ? redEndLine(redNow.green, redNow.left) : null;
   useEffect(() => {
     if (endLine === null || said.current.end) return;
     said.current.end = true;
@@ -261,13 +275,13 @@ export function MathsWorld({ flow: given, profileId, report, language = 'en', pi
       if (made.counted) held.current.right += 1;
     }
     setResult({ answer: made, given: answer, hinted });
-    if (inSets && !question.repeat) setOutcomes((all) => [...all, { counted: made.counted, place: practiceFor(question.item.problem, question.item.table) }]);
+    if (inSets && !question.repeat) setOutcomes((all) => [...all, { counted: made.counted, place: practiceFor(question.item.problem, question.item.table, family) }]);
     if (redAim) {
       setPromised(false);
       setRedNow(redRoundOf(await flow.round?.()));
     }
     if (tableAim) {
-      const place = practiceFor(question.item.problem, question.item.table);
+      const place = practiceFor(question.item.problem, question.item.table, family);
       practiced.current = { asked: place, missed: made.right ? practiced.current.missed : place };
       if (made.counted && !question.repeat) setGot((n) => n + 1);
       setPromised(false);
@@ -288,9 +302,9 @@ export function MathsWorld({ flow: given, profileId, report, language = 'en', pi
   /** Starts a set (the first, "10 more", or "A gentler set"): a new flow, which reads the keep as it is now, and none of the last set's marks. */
   const startSet = (on: SetPool = pool) => {
     void keep.load().then((kept) => {
-      before.current = tablesOf(kept);
+      before.current = tablesOf(kept, family);
     });
-    factsBefore.current = factStore.load().then((kept) => kept.facts);
+    factsBefore.current = aimFacts.load().then((kept) => kept.facts);
     setPool(on);
     setStarted(true);
     setRun((r) => r + 1);
@@ -314,24 +328,24 @@ export function MathsWorld({ flow: given, profileId, report, language = 'en', pi
     if (!inSets || started) return undefined;
     let alive = true;
     void keep.load().then((kept) => {
-      if (alive) setLevels(tableLevels(kept));
+      if (alive) setLevels(familyLevels(kept, family));
     });
     return () => {
       alive = false;
     };
-  }, [inSets, started, keep]);
+  }, [inSets, started, keep, family]);
 
   // A set is over: what it moved is what is solid and open now, less what was when it started; counted once for the sitting
   const setOver = inSets && started && loaded && question === null && setNow !== null && setNow.size > 0;
   useEffect(() => {
     if (!setOver || setNow === null) return undefined;
     let alive = true;
-    void Promise.all([keep.load(), factStore.load(), factsBefore.current ?? Promise.resolve<FactRecords | null>(null)]).then(([kept, stored, was2]) => {
+    void Promise.all([keep.load(), aimFacts.load(), factsBefore.current ?? Promise.resolve<FactRecords | null>(null)]).then(([kept, stored, was2]) => {
       if (!alive) return;
-      const now = tablesOf(kept);
+      const now = tablesOf(kept, family);
       const was = before.current ?? now;
       // a fact changed in the set when its record is not what it was (a cell of a fact is both halves of the square)
-      const changed = was2 === null ? [] : ALL_FACTS.filter((key) => JSON.stringify(was2[key]) !== JSON.stringify(stored.facts[key]));
+      const changed = was2 === null ? [] : allFacts(family).filter((key) => JSON.stringify(was2[key]) !== JSON.stringify(stored.facts[key]));
       sitting.current = { sets: sitting.current.sets + 1, questions: sitting.current.questions + setNow.size };
       setSetEnded({
         facts: stored.facts,
@@ -353,7 +367,7 @@ export function MathsWorld({ flow: given, profileId, report, language = 'en', pi
 
   const setLine =
     setOver && setEnded !== null && setNow !== null
-      ? `${setEndLine(setNow.right, setNow.size, setEnded.moved)}${setEnded.sets >= SET_RULES.aSitting ? ` ${stopLine(setEnded.questions)}` : ''}`
+      ? `${setEndLine(setNow.right, setNow.size, setEnded.moved, family)}${setEnded.sets >= family.rules.sets.aSitting ? ` ${stopLine(setEnded.questions)}` : ''}`
       : null;
   useEffect(() => {
     if (setLine !== null) say(setLine);
@@ -379,7 +393,7 @@ export function MathsWorld({ flow: given, profileId, report, language = 'en', pi
   };
 
   const missed = question !== null && result !== null && !result.answer.right;
-  const practice = onPractice && missed ? practiceFor(question.item.problem, question.item.table) : null;
+  const practice = onPractice && missed ? practiceFor(question.item.problem, question.item.table, family) : null;
   // a wrong or unsure times fact can be looked at as dots, whether or not its table is open (never in the question's own screen, never in homework)
   const look = missed ? factFrom(question.item.problem) : null;
   // the tables open for him, read when a miss shows (the keep he has just been graded into), so that the playground can find a fact's table
@@ -389,7 +403,7 @@ export function MathsWorld({ flow: given, profileId, report, language = 'en', pi
     if (!lookable) return undefined;
     let alive = true;
     void keep.load().then((kept) => {
-      if (alive) setOpenTables(openTablesOf(tableLevels(kept)));
+      if (alive) setOpenTables(openTablesOf(familyLevels(kept, TIMES)));
     });
     return () => {
       alive = false;
@@ -406,7 +420,7 @@ export function MathsWorld({ flow: given, profileId, report, language = 'en', pi
               &larr;
             </button>
           )}
-          <h1 className="text-sf-heading text-xl font-bold">{tableAim ? makeSolidLabel(tableAim.table) : redAim ? REDS_TITLE : MATHS_SCREEN_NAME}</h1>
+          <h1 className="text-sf-heading text-xl font-bold">{tableAim ? makeSolidLabel(tableAim.table, family) : redAim ? REDS_TITLE : MATHS_SCREEN_NAME}</h1>
           {place !== null && setNow !== null && (
             <span data-testid="set-place" className="text-sf-muted text-xs whitespace-nowrap">
               {placeLabel(place, setNow.size)}
@@ -415,8 +429,8 @@ export function MathsWorld({ flow: given, profileId, report, language = 'en', pi
           {action && <div className="ml-auto">{action}</div>}
         </div>
 
-        {tableAim && aimed && <SolidMarks round={aimed} />}
-        {tableAim && aimed && promised && question !== null && !result && <SolidPromise round={aimed} />}
+        {tableAim && aimed && <SolidMarks round={aimed} family={family} />}
+        {tableAim && aimed && promised && question !== null && !result && <SolidPromise round={aimed} family={family} />}
         {redAim && redNow && question !== null && (
           <p data-testid="red-promise" className="text-sf-text text-sm mb-3">
             {promised && !result ? redPromiseLine(redNow.rows, redNow.size) : `${Math.min(redNow.size, result ? redNow.asked : redNow.asked + 1)} of ${redNow.size}`}
@@ -424,7 +438,7 @@ export function MathsWorld({ flow: given, profileId, report, language = 'en', pi
         )}
 
         {inSets && !started && levels !== null && (
-          <StartCard size={SET_RULES.size} pool={pool} hasFacts={poolHasFacts(pool, levels)} onPool={choosePool} onStart={() => startSet()} onSeeTables={onSeeTables} />
+          <StartCard size={family.rules.sets.size} pool={pool} hasFacts={poolHasFacts(pool, levels)} onPool={choosePool} onStart={() => startSet()} onSeeTables={onSeeTables} />
         )}
 
         {setLine !== null && setNow !== null && (
@@ -440,10 +454,11 @@ export function MathsWorld({ flow: given, profileId, report, language = 'en', pi
               setsDone: setEnded?.sets ?? 0,
               canPractice: onPractice !== undefined,
               canSeeTables: onSeeTables !== undefined,
+              family,
             })}
             paid={paid}
             onButton={onEndButton}
-            square={{ facts: setEnded?.facts ?? {}, changed: setEnded?.changed ?? [], openTables: setEnded?.open ?? [], onLook: onPractice }}
+            square={{ family, facts: setEnded?.facts ?? {}, changed: setEnded?.changed ?? [], openTables: setEnded?.open ?? [], onLook: onPractice }}
           />
         )}
 
@@ -459,12 +474,12 @@ export function MathsWorld({ flow: given, profileId, report, language = 'en', pi
           <SolidEnd line={endLine} paid={paid}>
             {last?.opened !== undefined && onOpenTable && (
               <button type="button" onClick={() => onOpenTable(last.opened as number)} style={TAP} className={`${BUTTON} bg-sf-primary text-sf-primary-text`}>
-                {openedLabel(last.opened)}
+                {openedLabel(last.opened, family)}
               </button>
             )}
             {last !== null && !last.tableSolid && onPractice && (practiced.current.missed ?? practiced.current.asked) && (
               <button type="button" onClick={() => onPractice((practiced.current.missed ?? practiced.current.asked) as PracticeTable)} style={TAP} className={`${BUTTON} bg-sf-surface border border-sf-border text-sf-text`}>
-                {practiceLabel(tableAim.table)}
+                {practiceLabel(tableAim.table, family)}
               </button>
             )}
           </SolidEnd>
@@ -531,7 +546,7 @@ export function MathsWorld({ flow: given, profileId, report, language = 'en', pi
                     {look && <VisualizeIt fact={look} className={`${BUTTON} grow`} onLookUp={onLookUp} openTables={openTables} asked={question.item.table} />}
                     {onPractice && practice && (
                       <button type="button" onClick={() => onPractice(practice)} style={TAP} className={`${BUTTON} grow bg-sf-surface border border-sf-border text-sf-text`}>
-                        {practiceLabel(practice.table)}
+                        {practiceLabel(practice.table, family)}
                       </button>
                     )}
                   </div>

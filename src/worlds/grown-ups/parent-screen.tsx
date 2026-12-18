@@ -14,7 +14,8 @@ import { HowIsItGoing } from './HowIsItGoing';
 import { Licence } from './Licence';
 import { ParentSessions, ParentThisWeek } from './parent-sessions-view';
 import { useWorldProgress } from './world-progress';
-import { TimesTablesRow } from './times-tables-row';
+import { FamilyRow } from './times-tables-row';
+import { MATHS_FAMILIES, type MathsFamily } from '../../learn/maths';
 import { WhereToStart } from './where-to-start';
 
 export interface ParentScreenProps {
@@ -24,9 +25,11 @@ export interface ParentScreenProps {
   onProfileChange?: (profile: Profile) => void;
   /** The seams Ask the tutor runs on; the real grist client when absent. */
   deps?: ParentAskDeps;
+  /** The table families, one row for each ('Math: Times tables'); the registry (MATHS_FAMILIES) when absent. */
+  families?: readonly MathsFamily[];
 }
 
-export function ParentScreen({ profileId, onBack, onProfileChange, deps }: ParentScreenProps) {
+export function ParentScreen({ profileId, onBack, onProfileChange, deps, families = MATHS_FAMILIES }: ParentScreenProps) {
   const [openId, setOpenId] = useState<string | null>(null);
   const progress = useWorldProgress(profileId);
   return (
@@ -51,7 +54,9 @@ export function ParentScreen({ profileId, onBack, onProfileChange, deps }: Paren
             <FirstLine>How your child is getting on, and how to help the tutor help them.</FirstLine>
             {progress && <HowIsItGoing {...progress} inside />}
             <WhereToStart profileId={profileId} />
-            <TimesTablesRow profileId={profileId} />
+            {families.map((family) => (
+              <FamilyRow key={family.id} family={family} profileId={profileId} />
+            ))}
             <ParentThisWeek profileId={profileId} />
             <ParentSessions profileId={profileId} onOpen={setOpenId} />
             <AskTheTutor profileId={profileId} deps={deps} />

@@ -1,12 +1,13 @@
 // src/worlds/maths/set-words.ts: the words of a set of 10 questions (docs/times-tables-path.md, Part 2, Sets of 10 questions: What he sees, The setting, How a set ends), and which
 // end card a set earns. Pure words and pure choices: the numbers come from the rules (`SET_RULES`) and from the flow's round, never written here. The screen is set-cards.tsx.
 import type { Levels } from 'learn-kit/table';
-import { SET_POOLS, SET_RULES, type SetPool } from '../../learn/maths';
+import { SET_POOLS, SET_RULES, TIMES, type SetPool } from '../../learn/maths';
+import type { TableFamily } from '../../learn/table-family';
 import { howSolid } from './times-tables-list';
 import { practiceLabel } from './practice-table';
 import { openedLine, solidLine } from './solid-round';
 
-/** A round of a set: what it draws on. (A round aimed at one table is `SolidAim`, solid-round.ts.) */
+/** A round of a set: what it draws on. (A round aimed at one table is `SolidAim`, solid-round.ts.) Its table family is the Math screen's `family`. */
 export interface SetAim {
   set: SetPool;
 }
@@ -66,15 +67,15 @@ export interface SetMoved {
   opened: readonly number[];
 }
 
-/** The end card's line: '10 of 10.' and the path's solid line; '8 of 10. Two to look at.'; 'These are hard right now. That is how learning starts.' */
-export function setEndLine(right: number, size: number, moved: SetMoved = { solid: [], opened: [] }): string {
+/** The end card's line: '10 of 10.' and the path's solid line; '8 of 10. Two to look at.'; 'These are hard right now. That is how learning starts.' A table is named in its family's words. */
+export function setEndLine(right: number, size: number, moved: SetMoved = { solid: [], opened: [] }, family: TableFamily = TIMES): string {
   const missed = size - right;
   const end = setEndOf(missed);
   if (end === 'many missed') return 'These are hard right now. That is how learning starts.';
   const score = `${placeLabel(right, size)}.`;
   const looking = end === 'a few missed' ? ` ${COUNT_WORD[missed] ?? missed} to look at.` : '';
-  const solid = moved.solid.map((table) => ` ${solidLine(table)}`).join('');
-  const opened = moved.opened.map((table) => ` ${openedLine(table)}`).join('');
+  const solid = moved.solid.map((table) => ` ${solidLine(table, family)}`).join('');
+  const opened = moved.opened.map((table) => ` ${openedLine(table, family)}`).join('');
   return `${score}${looking}${solid}${opened}`;
 }
 
@@ -123,16 +124,18 @@ export interface EndCardInput {
   /** Whether the screen can open a practice button and the list. */
   canPractice: boolean;
   canSeeTables: boolean;
+  /** The family the set is of, which names a practice button's table; the times tables when absent. */
+  family?: TableFamily;
 }
 
 /** The end card's buttons by the table under How a set ends. The third set of a sitting makes Done the primary one. */
-export function endCardOf({ missedTables, missed, pool, setsDone, canPractice, canSeeTables }: EndCardInput): EndCard {
+export function endCardOf({ missedTables, missed, pool, setsDone, canPractice, canSeeTables, family = TIMES }: EndCardInput): EndCard {
   const more: EndButton = { id: 'more', label: MORE_LABEL };
   const done: EndButton = { id: 'done', label: DONE_LABEL };
   const tables: EndButton = { id: 'tables', label: SEE_TABLES_LABEL };
   const gentler: EndButton = { id: 'gentler', label: GENTLER_LABEL };
   const end = setEndOf(missed);
-  const practice = (table: number): EndButton => ({ id: 'practice', label: practiceLabel(table), table });
+  const practice = (table: number): EndButton => ({ id: 'practice', label: practiceLabel(table, family), table });
   const distinct = canPractice ? [...new Set(missedTables)] : [];
   const worst = canPractice ? mostMissed(missedTables) : undefined;
   let card: EndCard;
