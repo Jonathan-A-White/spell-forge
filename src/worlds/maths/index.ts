@@ -2,6 +2,8 @@
 
 export { MathsWorld } from './MathsWorld.tsx';
 export type { MathsWorldProps } from './MathsWorld.tsx';
+export { MathsDoor } from './MathsDoor.tsx';
+export type { MathsDoorProps } from './MathsDoor.tsx';
 export { IDLE_LOOK_MS, MATHS_SCREEN_NAME, screenReport } from './maths-report.ts';
 export type { ScreenReport } from './maths-report.ts';
 export {

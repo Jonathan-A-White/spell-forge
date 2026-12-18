@@ -37,7 +37,7 @@ export const VIEWS = [
     'word-list-detail', 'word-detail', 'qr-import', 'record-test-results', 'test-history', 'test-result-detail', 'trouble-words',
     'spelling-home', 'spelling-door',
   ]),
-  ...inWorld('maths', ['maths-home', 'times-tables']),
+  ...inWorld('maths', ['maths-home', 'times-tables', 'maths-door']),
   // Shared by every subject, so a world of their own; ids kept, routes moved from /spelling/<id> (mw-9m54psq.8).
   ...inWorld('rewards', ['practice-games', 'monster-stable', 'coin-history', 'practice-calendar']),
   ...inWorld('grown-ups', ['settings', 'conversations', 'requests', 'share', 'about']),
