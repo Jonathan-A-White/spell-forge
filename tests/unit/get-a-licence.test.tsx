@@ -15,6 +15,7 @@ const worlds: WorldScreens = {
   'front-door': stub('front door'),
   spelling: stub('spelling'),
   maths: stub('maths'),
+  rewards: stub('rewards'),
   'grown-ups': stub('grown-ups'),
 };
 const CHECKED_AT = '2026-10-24T10:00:00Z';
