@@ -1,5 +1,12 @@
 [
   {
+    "version": "0.2.81",
+    "date": "2026-12-18",
+    "story": "mw-g2cslw4.110",
+    "kind": "fixed",
+    "text": "the square of times-tables facts can now be used from a keyboard and read by a screen reader, not only tapped."
+  },
+  {
     "version": "0.2.80",
     "date": "2026-12-18",
     "story": "mw-9m54psq.23",
