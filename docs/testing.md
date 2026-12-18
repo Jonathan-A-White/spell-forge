@@ -27,6 +27,8 @@ The app is built for `/` now (`scripts/app-base.mjs`), but `playwright.config.ts
 
 The phone project's port is derived from the worktree's path (4400 to 5399, `tests/support/preview-port.ts`), so landings on one host run side by side; `PREVIEW_PORT=<n>` overrides it (for every project) and `PW_REUSE=1` reuses a preview you already started. A spec that asserts a phone's bounds sets its own viewport (`test.use({ viewport })`) and ends with `shot(page, name)` (`tests/e2e/shot.ts`, written to `shots/`, ignored by git).
 
+- Playwright is pinned to 1.63.0 to match the Chromium build on the Laptop.
+
 ## The times tables demo taps
 
 `tests/e2e/phone/times-tables-demo.spec.ts` (`npm run test:phone -- tests/e2e/phone/times-tables-demo.spec.ts`, mw-g2cslw4.19) walks the demo of mw-g2cslw4.8 (with the playground step of mw-g2cslw4.60) and writes a shot of each step to `shots/demo-times-tables-<step>.png`. The same taps, in order, on his son's phone at kestrel.allmymind.org:
