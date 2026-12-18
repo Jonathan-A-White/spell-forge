@@ -3,9 +3,10 @@
 // a half fill is nearly, a tick is know it, a cross is look again; the tick and the cross are table-marks.tsx's, the marks of Fill and Drill); a line under the cells runs under every
 // piece he holds; the marks at the right-hand end are the steps to solid, `right` of them filled as `right` less the steps left, and a solid table has the word Solid there instead.
 // For a screen reader the strip is one image with one label in words (stripReading's), and its cells are not buttons. What it reads, and every word it says, comes from
-// times-tables-list.ts (stripReading), so no number is written here.
+// times-tables-list.ts (stripReading), so no number is written here. The strip of a table of another family is the same picture over that family's rows and bites.
 import { Fragment } from 'react';
-import { BITES, type SolidRule } from '../../learn/maths';
+import { TIMES, type SolidRule } from '../../learn/maths';
+import type { RoundsFamily } from '../../learn/table-family';
 import type { TablePath } from './maths-store';
 import { MarkIcon } from './table-marks';
 import { stripReading, type CellState } from './times-tables-list';
@@ -52,18 +53,21 @@ export interface TableStripProps {
   tries: readonly boolean[];
   /** The rule the table goes solid by. */
   rule: SolidRule;
+  /** The table's family: its rows, its bites and how it names a table. Times when absent. */
+  family?: RoundsFamily;
 }
 
 /** The strip: 13 cells in four groups, the line under what he holds, and the steps to solid, as one image. */
-export function TableStrip({ table, path, tries, rule }: TableStripProps) {
-  const reading = stripReading(table, path, tries, rule);
+export function TableStrip({ table, path, tries, rule, family = TIMES }: TableStripProps) {
+  const reading = stripReading(table, path, tries, rule, family);
+  const stateOf = (row: number): CellState => reading.states[family.rows.indexOf(row)] ?? 'new';
   const heldRow = (row: number) => reading.held.some((piece) => piece[0] <= row && row <= piece[1]);
   // the gap between two groups is held when one piece covers the row before it and the row after it
   const joinHeld = (before: number, after: number) => reading.held.some((piece) => piece[0] <= before && after <= piece[1]);
   return (
     <div role="img" aria-label={reading.label} data-testid="table-strip" data-solid={String(reading.solid)} className="flex w-full items-start gap-3">
       <div className="flex min-w-0 shrink items-start">
-        {BITES.map(([from, to], group) => (
+        {family.bites.map(([from, to], group) => (
           <Fragment key={from}>
             {group > 0 && (
               <span data-join data-held={String(joinHeld(from - 1, from))} className="flex w-2 shrink-0 flex-col" aria-hidden="true">
@@ -76,13 +80,13 @@ export function TableStrip({ table, path, tries, rule }: TableStripProps) {
                 <span
                   key={row}
                   data-row={row}
-                  data-state={reading.states[row]}
-                  data-shape={SHAPE[reading.states[row]]}
+                  data-state={stateOf(row)}
+                  data-shape={SHAPE[stateOf(row)]}
                   data-held={String(heldRow(row))}
                   className="flex w-4 min-w-0 shrink flex-col px-px"
                   aria-hidden="true"
                 >
-                  <CellBox state={reading.states[row]} />
+                  <CellBox state={stateOf(row)} />
                   <span className={`mt-0.5 h-0.5 ${heldRow(row) ? 'bg-sf-primary' : 'bg-transparent'}`} />
                 </span>
               ))}

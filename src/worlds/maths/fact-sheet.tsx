@@ -3,6 +3,7 @@
 // leaves the square as it was, ready for another tap. The one button that is not Close opens the fact's table in Drill with the row ringed (the square's onLook).
 import { useEffect } from 'react';
 import type { FactKnown, FactRules } from '../../learn/maths';
+import type { TableFamily } from '../../learn/table-family';
 import type { PracticeTable } from './practice-table';
 import { factSheetWords } from './fact-sheet-words';
 
@@ -18,11 +19,13 @@ export interface FactSheetProps {
   onLook?: (place: PracticeTable) => void;
   onClose: () => void;
   rules?: FactRules;
+  /** The fact's family, which writes it; times when absent. */
+  family?: TableFamily;
 }
 
 /** The sheet of one fact, at the foot of the screen over a veil that closes it when tapped. */
-export function FactSheet({ fact, known, place = null, onLook, onClose, rules }: FactSheetProps) {
-  const words = factSheetWords(fact, known, rules);
+export function FactSheet({ fact, known, place = null, onLook, onClose, rules, family }: FactSheetProps) {
+  const words = factSheetWords(fact, known, rules, family);
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (event.key === 'Escape') onClose();

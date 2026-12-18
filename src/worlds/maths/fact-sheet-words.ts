@@ -1,8 +1,11 @@
 // src/worlds/maths/fact-sheet-words.ts: the words of the sheet a tap on the square of his facts opens (mw-g2cslw4.107): one fact, its level in the square's own words, how right
 // he has been, how quick, and one next step by level. Pure words over a fact's key and its record. The tone is the point: true, short, for motivation and direction, so no
 // percentage, no millisecond, no average, and at most one numeral to a line. Every number of the fast rule is read from `FAST_RULES` (or the rules given) and never written
-// here; the know-it rule has no number (his last answer from memory was right), so its words have none.
-import { FAST_RULES, FACT_KEEP, fastTime, factLevel, type FactKnown, type FactLevel, type FactRules } from '../../learn/maths';
+// here; the know-it rule has no number (his last answer from memory was right), so its words have none. The fact is read, and written, as its family writes it (times when
+// none is named): '7 × 8 = 56' of times, '28 ÷ 4 = 7' of divide.
+import { FACT_KEEP, TIMES, factLevel, type FactKnown, type FactLevel, type FactRules } from '../../learn/maths';
+import { fastTime, type TableFamily } from '../../learn/table-family';
+import { firstPlaceOf } from './times-tables-list';
 
 /** A level in the square's own words (its key's too). */
 export const LEVEL_WORD: Readonly<Record<FactLevel, string>> = {
@@ -51,10 +54,12 @@ function secondsText(ms: number): string {
   return `${text} ${text === '1' ? 'second' : 'seconds'}`;
 }
 
-/** The two factors of a key like '7x8'. */
-function factors(key: string): [number, number] {
-  const [a, b] = key.split('x').map(Number);
-  return [a, b];
+/** Where a key is first a row, its table and its row; a key that names no fact of the family is read as its two numbers ('7x8' as table 7, row 8). */
+function placeOf(family: TableFamily, key: string): { table: number; row: number } {
+  const place = firstPlaceOf(family, key);
+  if (place) return place;
+  const [table, row] = key.split(family.code).map(Number);
+  return { table, row };
 }
 
 /** How right he has been, in one line. */
@@ -75,13 +80,15 @@ function runSoFar(ms: readonly number[], limit: number, rule: number): number {
   return run;
 }
 
-/** The sheet's words for a fact (its key, '7x8') and what he has shown of it (undefined for one never answered). */
-export function factSheetWords(key: string, known: FactKnown | undefined, rules: FactRules = FAST_RULES): FactSheetWords {
-  const [a, b] = factors(key);
+/** The sheet's words for a fact of a family (its key, '7x8' of times when no family is named) and what he has shown of it (undefined for one never answered). */
+export function factSheetWords(key: string, known: FactKnown | undefined, given?: FactRules, family: TableFamily = TIMES): FactSheetWords {
+  const rules = given ?? family.rules.fast;
+  const { table, row } = placeOf(family, key);
+  const fact = family.fact(table, row);
   const level = factLevel(known);
   const last = (known?.last ?? []).slice(-FACT_KEEP.last);
   const marks = last.map((ok) => (ok ? '✓' : '✕'));
-  const limit = fastTime(a, b, rules);
+  const limit = fastTime(family, table, row, rules);
   const times = known?.ms ?? [];
   const best = times.length > 0 ? Math.min(...times) : null;
   const speed = best === null ? ['Not timed yet: try Time me.'] : [`Your best: ${secondsText(best)}.`, `Fast is ${secondsText(limit)} or less.`];
@@ -97,7 +104,7 @@ export function factSheetWords(key: string, known: FactKnown | undefined, rules:
     next = ['To make it Know it: answer it right from memory, with no hint.'];
   }
   return {
-    title: `${a} × ${b} = ${a * b}`,
+    title: `${fact.left} ${family.sign} ${fact.right} = ${fact.answer}`,
     level,
     levelWord: LEVEL_WORD[level],
     marks,

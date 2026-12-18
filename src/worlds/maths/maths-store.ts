@@ -13,6 +13,19 @@ export interface TablePath {
   held?: Piece[];
 }
 
+/**
+ * What a table family keeps of its tables: which are open, the tries of each, and the path of each. The times family's is the keep's own top-level fields
+ * of these names; any other family's is the keep's `families.<id>`, in these shapes. Read and written through family-store.ts, the lens.
+ */
+export interface FamilyPart {
+  /** The tables open for the child, smallest first. */
+  tables?: number[];
+  /** The last tries at each open table, by table number as text. */
+  tableTries?: TableTries;
+  /** The path of each table, by its number as text. */
+  tablePath?: Record<string, TablePath>;
+}
+
 /** What the flow keeps besides the graph's node states. */
 export interface MathsKept {
   /** The placement, while it is being done and once it is done (its `done` says which); null before the first entry. */
@@ -39,6 +52,11 @@ export interface MathsKept {
   timing?: false;
   /** The day the focus was last turned on (ms since the epoch), for the line in Grown-ups; present only while `focus` is. */
   focusSince?: number;
+  /**
+   * The part of each table family but times, by the family's id (docs/kestrel-home.md, What is kept, and why nothing moves): the times tables keep theirs in the
+   * top-level `tables`, `tableTries` and `tablePath` above, where they always were. Absent until another family writes. Read with family-store.ts.
+   */
+  families?: Record<string, FamilyPart>;
 }
 
 /** The pool a set draws on when none is kept: the list's own default (learn-kit/table's DEFAULT_EXTENT). */
