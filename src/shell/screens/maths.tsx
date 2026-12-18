@@ -3,14 +3,16 @@
 // The Times tables list's "Make ×4 solid" holds an aim (solid-round.ts) and opens Math, which takes it as it is drawn and asks only that table.
 // With a table open, Math's heading row carries the focus selector (focus-switch.tsx): All math, or Times tables, which asks sets of 10 times facts and nothing else. The focus and the
 // setting of a set are the child's own, in his keep. A change of either remounts Math with a new flow: a living flow keeps its own copy of the keep and would save it over the change.
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { MathsWorld as Maths, focusOf, setFocus, setPoolOf, storageKeep, type MathsKept, type MathsWorldProps } from '../../worlds/maths';
 import { FocusSwitch, type Focus } from '../../worlds/maths/focus-switch';
 import { TimesTables } from '../../worlds/maths/TimesTables';
 import { openLookup, openPractice } from '../../worlds/maths/practice-table';
 import { clearAim, holdAim, openRedRound, openSolidRound, peekAim } from '../../worlds/maths/solid-round';
 import { holdPlace } from '../../worlds/maths/times-tables-place';
+import type { Earning } from '../../rewards';
 import { useApp } from '../app-state';
+import { rewards } from '../services';
 import type { ViewId } from '../worlds';
 
 const TAP = { minHeight: 'var(--sf-tap-target-size)' } as const;
@@ -18,16 +20,19 @@ const TAP = { minHeight: 'var(--sf-tap-target-size)' } as const;
 /** `flow` and `forms` are the world's own (for a test that puts its own questions); the screen asks the child's own flow when they are absent. */
 export function MathsWorld({ view, flow, forms }: { view?: ViewId | null } & Pick<MathsWorldProps, 'flow' | 'forms'>) {
   const { activeProfile, goBack, setView } = useApp();
+  // what Math says happened goes to the rewards for the open child; Math itself pays nothing
+  const profileId = activeProfile?.id;
+  const earn = useCallback((earning: Earning) => rewards.earn(profileId as string, earning), [profileId]);
   if (!activeProfile) return null;
   // keyed by child: another child starts from his own place
   if (view === 'times-tables') {
-    return <TimesTables key={activeProfile.id} profileId={activeProfile.id} onMakeSolid={(table) => openSolidRound(table, setView)} onRedRows={(table) => openRedRound(table, setView)} onBack={goBack} />;
+    return <TimesTables key={activeProfile.id} profileId={activeProfile.id} onMakeSolid={(table) => openSolidRound(table, setView)} onRedRows={(table) => openRedRound(table, setView)} earn={earn} onBack={goBack} />;
   }
-  return <MathsAgain key={activeProfile.id} profileId={activeProfile.id} flow={flow} forms={forms} onBack={goBack} setView={setView} />;
+  return <MathsAgain key={activeProfile.id} profileId={activeProfile.id} flow={flow} forms={forms} earn={earn} onBack={goBack} setView={setView} />;
 }
 
 /** Math, drawn anew when a round on a table's red rows ends and the child asks for another: the aim is held again and Math is remounted, so it takes it as it is drawn. */
-function MathsAgain(props: Pick<MathsWorldProps, 'profileId' | 'flow' | 'forms' | 'onBack'> & { setView: (view: ViewId) => void }) {
+function MathsAgain(props: Pick<MathsWorldProps, 'profileId' | 'flow' | 'forms' | 'earn' | 'onBack'> & { setView: (view: ViewId) => void }) {
   const [again, setAgain] = useState(0);
   return (
     <MathsHome
@@ -42,7 +47,7 @@ function MathsAgain(props: Pick<MathsWorldProps, 'profileId' | 'flow' | 'forms' 
 }
 
 /** Math itself. It is a screen of its own, drawn anew each time Math opens, so the aim held for it is taken once, here, and a Math opened by hand asks what it always asked. */
-function MathsHome({ profileId, flow, forms, onBack, setView, onRedRows }: Pick<MathsWorldProps, 'profileId' | 'flow' | 'forms' | 'onBack' | 'onRedRows'> & { setView: (view: ViewId) => void }) {
+function MathsHome({ profileId, flow, forms, earn, onBack, setView, onRedRows }: Pick<MathsWorldProps, 'profileId' | 'flow' | 'forms' | 'earn' | 'onBack' | 'onRedRows'> & { setView: (view: ViewId) => void }) {
   const [aim] = useState(() => peekAim());
   useEffect(() => {
     clearAim();
@@ -79,6 +84,7 @@ function MathsHome({ profileId, flow, forms, onBack, setView, onRedRows }: Pick<
       keep={keep}
       flow={flow}
       forms={forms}
+      earn={earn}
       aim={aim ?? (sets ? { set: pool } : undefined)}
       onSeeTables={seeTables}
       onRedRows={onRedRows}

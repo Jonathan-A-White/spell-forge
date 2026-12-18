@@ -40,6 +40,7 @@ import { makeSolidLabel, redRowsLabel } from './solid-round';
 import { TableDrill } from './times-table-drill';
 import { TableFill } from './times-table-fill';
 import { TableTimed } from './times-table-timed';
+import type { MathsEarn } from './maths-earnings';
 import { Playground, type Fact } from './playground';
 import { openTablesOf, type LookUp } from './practice-table';
 
@@ -58,6 +59,8 @@ export interface TimesTablesProps {
   onMakeSolid?: (table: number) => void;
   /** "Math on my red rows (N)": opens Math on a round of the table's look-again and nearly rows (solid-round.ts). No such button when absent. */
   onRedRows?: (table: number) => void;
+  /** Says what happened to the rewards (Drill's first answers, Time me, and a round of Drill, Fill or Time me that ends); the shell's `earn` for the open child. No earning when absent. */
+  earn?: MathsEarn;
   onBack?: () => void;
 }
 
@@ -66,7 +69,7 @@ const BUTTON = 'px-4 sf-control font-bold active:scale-[0.97] transition-transfo
 // the two doors in the list's heading row are smaller, so that the name and both fit one line at a phone's width
 const QUIET_BUTTON = 'px-3 sf-control text-sm font-bold active:scale-[0.97] transition-transform';
 
-export function TimesTables({ profileId, keep: givenKeep, facts: givenFacts, clock, speak, onMakeSolid, onRedRows, onBack }: TimesTablesProps) {
+export function TimesTables({ profileId, keep: givenKeep, facts: givenFacts, clock, speak, onMakeSolid, onRedRows, earn, onBack }: TimesTablesProps) {
   const keep = useMemo(() => givenKeep ?? storageKeep(profileId ?? 'learner'), [givenKeep, profileId]);
   const facts = useMemo(() => givenFacts ?? storageFactStore(profileId ?? 'learner'), [givenFacts, profileId]);
   const [levels, setLevels] = useState<Levels | null>(null);
@@ -204,7 +207,7 @@ export function TimesTables({ profileId, keep: givenKeep, facts: givenFacts, clo
           </p>
         )}
         {levels !== null && at?.mode === 'learn' && <Learn table={at.table} lit={at.lit} speak={speak} />}
-        {levels !== null && at?.mode === 'drill' && <TableDrill key={at.only?.join() ?? 'all'} table={at.table} keep={keep} ringed={at.ring} only={at.only} onDone={leave} />}
+        {levels !== null && at?.mode === 'drill' && <TableDrill key={at.only?.join() ?? 'all'} table={at.table} keep={keep} ringed={at.ring} only={at.only} facts={facts} earn={earn} onDone={leave} />}
         {levels !== null && at?.mode === 'time' && (
           <TableTimed
             table={at.table}
@@ -212,11 +215,12 @@ export function TimesTables({ profileId, keep: givenKeep, facts: givenFacts, clo
             facts={facts}
             clock={clock}
             speak={sayIt}
+            earn={earn}
             onDrillMissed={(rows) => setAt({ mode: 'drill', table: at.table, only: rows })}
             onDone={leave}
           />
         )}
-        {levels !== null && at?.mode === 'fill' && <TableFill table={at.table} keep={keep} onDone={leave} onDrilling={setMissedDrill} />}
+        {levels !== null && at?.mode === 'fill' && <TableFill table={at.table} keep={keep} facts={facts} earn={earn} onDone={leave} onDrilling={setMissedDrill} />}
       </div>
     </div>
   );

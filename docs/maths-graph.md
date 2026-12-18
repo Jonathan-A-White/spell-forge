@@ -31,6 +31,7 @@ and the two share no code, so each can change on its own.
 - [The square of his facts (mw-g2cslw4.74)](#the-square-of-his-facts-mw-g2cslw474)
 - ["Make ×4 solid": the aimed round on the Math screen (mw-g2cslw4.43)](#make-4-solid-the-aimed-round-on-the-math-screen-mw-g2cslw443)
 - [The table family (mw-9m54psq.3)](#the-table-family-mw-9m54psq3)
+- [What Math earns (mw-9m54psq.6)](#what-math-earns-mw-9m54psq6)
 - [What the maths loop handles today](#what-the-maths-loop-handles-today)
 - [The SAT Math domains](#the-sat-math-domains)
 - [The competition tier](#the-competition-tier)
@@ -323,6 +324,16 @@ The design is `docs/kestrel-home.md`, section 2 (What a table family is; How tod
 `src/learn/maths/families/` binds a family to Math: `MathsFamily` adds `nodeId` (`times-tables`) and `view` (`times-tables`, a plain string so that `src/learn` imports nothing of `src/shell`; the test holds that it is a view). `TIMES` is the first and only family; `MATHS_FAMILIES` lists it. Every name the app imported from `times-tables.ts`, `times-table-grid.ts` and `times-facts.ts` is kept with its signature, now a one-line binding of the generic function to `TIMES`, so no caller changed.
 
 Nothing stored moved. The times family reads and writes `sf-maths-keep:<id>`, `sf-maths-facts:<id>` and `sf-maths-graph:<id>` at the same keys and in the same shapes, with no migration. `tests/fixtures/maths/kept-0-2-71.json` is one child's three values as 0.2.71's own writers made them, and `tests/unit/table-family-kept.test.ts` reads it through the old names and through the family and finds the values 0.2.71 read, written into the test by hand: each table's level, marks and held pieces, the level of each of the 91 facts, each record's schedule field for field, its times and fast mark, the count due at fixed clocks and each table's best. Never regenerate that fixture with newer code: it is what was stored.
+
+## What Math earns (mw-9m54psq.6)
+
+The design is `docs/kestrel-home.md`, section 1 (Rewards are shared; What Math earns, beside Spelling). Math says what happened and `earn` (`src/rewards`) says what it is worth; nothing under `src/worlds/maths` or in `src/shell/screens/maths.tsx` names a coin, the streak, the tracker or a session repository (a test greps for it).
+
+- `maths-earnings.ts` is pure: `answerEarnings(happened)` gives the Earnings of one answer. A right answer from memory with no hint is a `right` (a times fact only when it was due or had no record, the fact record's own rule "right today counts once"); a `chosen` or `helped` answer, and a wrong one, is nothing; a fact whose level became fast is `mastered` with once `maths:times:<key>:fast` (label "7 × 8 made fast"); a table that became solid is a `set` with once `maths:times:x<n>:solid` (label "×4 made solid"). A label names the fact or the table, never the product. `sittingEarning` is one `sitting` for what a round held, none when nothing was answered; `payEarnings` is the one place Math calls the `earn` it is given.
+- `noteAnswers` (`fact-store.ts`) returns the facts it changed as `FactChange` (record before, record after, and whether the fact was due or new when answered), so the caller can see a fact become fast.
+- The flow puts `earnings` on each `MathsAnswer` (placement answers included): its `how` is `recalled`, or `helped` for a right after a hint or on the second asking of a problem; a table made solid is read from the table's own tries before and after the answer. A flow stand-in with no `earnings` earns nothing.
+- `MathsWorld` is given `earn` (a prop; `src/shell/screens/maths.tsx` makes it from the open child and the rewards) and calls it at each answer in Math, in a set, an aimed round and a round of red rows. It holds the first askings answered and says one `sitting` when a set of 10, an aimed round or a round of red rows ends, or when Math is left with answers given. `TimesTables` passes `earn` to Drill, Fill and Time me: Time me says each timed answer (`how: 'timed'`) and one sitting when its round ends; Drill says a first answer in a full round (a round of missed rows earns no right) and a sitting when the round ends; Fill's answers earn nothing (choosing a tile is not recall) and its round that ends is one sitting.
+- Drill writes its fact now, when it is given `facts` (`TimesTables` gives it): a first answer in a full round is from memory, a round of missed rows writes a fact only for a miss (the times-tables path's Story 24), and a fact must have a record for the rewards to tell it is due.
 
 ## What the maths loop handles today
 

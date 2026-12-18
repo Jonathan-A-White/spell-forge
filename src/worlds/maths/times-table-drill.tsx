@@ -6,8 +6,10 @@
 // miss writes one uncounted try for the table (recordTableMiss, maths-flow.ts) and rights here never count, so practice cannot make a table solid.
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { cellName, drillMissed, gradeCell, markMissWritten, revealCell, scoreOf, startRun, type Drill } from 'learn-kit/table';
-import { checkAnswer, timesTable } from '../../learn/maths';
+import { checkAnswer, factKey, factOf, timesTable } from '../../learn/maths';
 import { DoForm } from './ask-forms';
+import { noteAnswers, type FactStore } from './fact-store';
+import { answerEarnings, endSitting, factChanged, heldNow, payEarnings, type MathsEarn } from './maths-earnings';
 import { recordTableMiss } from './maths-flow';
 import type { MathsKeep } from './maths-store';
 import { MARK_MOTION, MARK_ROW, markAttr, type Mark } from './table-mark-looks';
@@ -26,6 +28,13 @@ export interface TableDrillProps {
   ringed?: string;
   /** Start on these rows alone (their names, '4 × 3'), every other row shown with its product: the missed rows of a Fill round. Absent: all the rows. */
   only?: readonly string[];
+  /**
+   * Where each fact's record is kept. A first answer in a full round writes its fact (a right is from memory, a miss is a miss); a round of missed rows writes a fact only for a miss
+   * (docs/times-tables-path.md, Story 24). No record is written when absent, and then no answer is a fact the rewards can tell is due.
+   */
+  facts?: FactStore;
+  /** Says what happened to the rewards: a right first answer that counted, and one sitting when the round ends. No earning when absent. */
+  earn?: MathsEarn;
   /** Leave Drill (the list of tables again). */
   onDone?: () => void;
 }
@@ -36,13 +45,16 @@ const BUTTON = 'px-5 sf-control font-bold active:scale-[0.97] transition-transfo
 /** What the status line says: the answer just given, or why a tapped row does not open. `look` is the fact of a missed row: "Visualize it" opens on it (the picture draws the product, so the banner does not). */
 type Note = { text: string; mark?: Mark; look?: Fact };
 
-export function TableDrill({ table, keep, language = 'en', ringed, only, onDone }: TableDrillProps) {
+export function TableDrill({ table, keep, language = 'en', ringed, only, facts, earn, onDone }: TableDrillProps) {
   const grid = useMemo(() => timesTable(table), [table]);
   const places = useMemo(() => grid.rows.map((row) => cellName(grid, row, 0)), [grid]);
   const [drill, setDrill] = useState<Drill>(() =>
     only && only.length > 0 ? startRun(only, new Set(places.filter((place) => !only.includes(place)))) : startRun(places),
   );
   const [value, setValue] = useState('');
+  // Whether this round is a full one (every row, first answers from memory), and what it has answered, said to `earn` as one sitting when it ends
+  const full = useRef(!only || only.length === 0);
+  const held = useRef(heldNow());
   const [note, setNote] = useState<Note | null>(null);
   /** The row just graded and how many have been: it flashes (right) or shakes (missed) once, and the key makes a repeat play again. */
   const [fresh, setFresh] = useState<{ place: string; n: number } | null>(null);
@@ -84,6 +96,16 @@ export function TableDrill({ table, keep, language = 'en', ringed, only, onDone 
       next = markMissWritten(next);
       void recordTableMiss(keep, table);
     }
+    held.current.answered += 1;
+    if (right) held.current.right += 1;
+    const fact = factOf(item.problem);
+    if (facts && fact) {
+      // a first answer in a full round is from memory; in a round of missed rows a right is help, and only a miss is written
+      const how = full.current ? 'recalled' : 'helped';
+      void noteAnswers(facts, [{ fact: factKey(fact[0], fact[1]), right, how }], Date.now()).then(([changed]) => {
+        payEarnings(earn, answerEarnings({ right, how, ...(changed ? { fact: factChanged(changed) } : {}) }));
+      });
+    }
     setDrill(next);
     setValue('');
     setFresh({ place, n: (fresh?.n ?? 0) + 1 });
@@ -102,7 +124,13 @@ export function TableDrill({ table, keep, language = 'en', ringed, only, onDone 
     grade(value);
   };
 
-  const again = (next: Drill) => {
+  // the round is over: one sitting for what it answered (Start again and the missed rows begin the next)
+  useEffect(() => {
+    if (score.done) endSitting(held.current, earn);
+  }, [score.done, earn]);
+
+  const again = (next: Drill, fullRound = false) => {
+    full.current = fullRound;
     setValue('');
     setNote(null);
     setDrill(next);
@@ -159,7 +187,7 @@ export function TableDrill({ table, keep, language = 'en', ringed, only, onDone 
 
       {score.done && (
         <RoundEnd right={score.had} missed={score.missed.length} countTestId="score" onDrillMissed={() => again(drillMissed(drill))}>
-          <button type="button" onClick={() => again(startRun(places))} style={TAP} className={`${BUTTON} bg-sf-surface border border-sf-border text-sf-text`}>
+          <button type="button" onClick={() => again(startRun(places), true)} style={TAP} className={`${BUTTON} bg-sf-surface border border-sf-border text-sf-text`}>
             Start again
           </button>
           {onDone && (

@@ -17,6 +17,7 @@ import { GENTLE_POOL, SEE_TABLES_LABEL, endCardOf, placeLabel, poolHasFacts, set
 import { VisualizeIt, factFrom } from './playground';
 import { MarkIcon } from './table-marks';
 import { storageFactStore, type FactStore } from './fact-store';
+import { endSitting, payEarnings, type Held, type MathsEarn } from './maths-earnings';
 import { DEFAULT_SET_POOL, createMathsFlow, setSetPool, storageGraphStore, storageKeep, type MathsAnswer, type MathsKeep, type MathsKept, type MathsFlow, type MathsQuestion, type MathsRedRound, type MathsRound, type MathsSetRound } from './maths-flow';
 import { IDLE_LOOK_MS, MATHS_SCREEN_NAME, screenReport, type ScreenReport } from './maths-report';
 import { SolidEnd, SolidMarks, SolidPromise } from './solid-round-view';
@@ -93,6 +94,11 @@ export interface MathsWorldProps {
   /** The button to the table that opened at solid: opens that table. No button when absent. */
   onOpenTable?: (table: number) => void;
   onBack?: () => void;
+  /**
+   * Says what happened to the rewards (src/shell/screens/maths.tsx gives the open child's `earn`): at each answer, what the answer earned, and one sitting when a set, an aimed round, a round of red rows
+   * ends or when Math is left with answers given. Math never touches a coin, the streak or the creature. Nothing is said when absent.
+   */
+  earn?: MathsEarn;
   /** A control at the end of the heading's row (the shell's Times tables button): inside the screen, so it adds no strip above one that fills the window. */
   action?: ReactNode;
 }
@@ -101,7 +107,7 @@ const TAP = { minHeight: 'var(--sf-tap-target-size)' } as const;
 
 const BUTTON = 'px-5 sf-control font-bold active:scale-[0.97] transition-transform';
 
-export function MathsWorld({ flow: given, profileId, report, language = 'en', picture, forms = MATHS_FORM_IDS, onPractice, keep: givenKeep, facts: givenFacts, onLookUp, aim, makeFlow, onSeeTables, onRedRows, speak, onOpenTable, onBack, action }: MathsWorldProps) {
+export function MathsWorld({ flow: given, profileId, report, language = 'en', picture, forms = MATHS_FORM_IDS, onPractice, keep: givenKeep, facts: givenFacts, onLookUp, aim, makeFlow, onSeeTables, onRedRows, speak, onOpenTable, onBack, action, earn }: MathsWorldProps) {
   const tableAim = aim && 'table' in aim ? aim : undefined;
   const redAim = aim && 'red' in aim ? aim : undefined;
   const redTable = redAim?.red;
@@ -155,6 +161,16 @@ export function MathsWorld({ flow: given, profileId, report, language = 'en', pi
   // what he had shown of each fact when the set started, to tell the cells the set changed
   const factsBefore = useRef<Promise<FactRecords> | null>(null);
   const said = useRef({ promise: false, end: false });
+  // The sitting so far, said to `earn` when a round ends or Math is left (the object is kept, its counts change)
+  const held = useRef<Held>({ answered: 0, right: 0, startedAt: Date.now() });
+  const earnNow = useRef(earn);
+  useEffect(() => {
+    earnNow.current = earn;
+  });
+  useEffect(() => {
+    const mine = held.current;
+    return () => endSitting(mine, earnNow.current);
+  }, []);
   const sayIt = useRef(speak);
   useEffect(() => {
     sayIt.current = speak;
@@ -202,6 +218,10 @@ export function MathsWorld({ flow: given, profileId, report, language = 'en', pi
     // eslint-disable-next-line react-hooks/exhaustive-deps -- said once
   }, [tableAim, redAim, loaded, question, aimed, redNow, promised]);
   const redEnded = loaded && question === null && redAim !== undefined && redNow !== null;
+  // a round that ends is a sitting that ends (an aimed round, a round of red rows, a set below)
+  useEffect(() => {
+    if (ended || redEnded) endSitting(held.current, earnNow.current);
+  }, [ended, redEnded]);
   const endLine = ended ? endLineOf(tableAim.table, last, got, aimed) : redEnded ? redEndLine(redNow.green, redNow.left) : null;
   useEffect(() => {
     if (endLine === null || said.current.end) return;
@@ -229,6 +249,11 @@ export function MathsWorld({ flow: given, profileId, report, language = 'en', pi
   const check = async (answer: string, hinted: boolean) => {
     if (!flow || !question || result) return;
     const made = await flow.answer(answer, { hinted });
+    payEarnings(earn, made.earnings ?? []);
+    if (!question.repeat) {
+      held.current.answered += 1;
+      if (made.counted) held.current.right += 1;
+    }
     setResult({ answer: made, given: answer, hinted });
     if (inSets && !question.repeat) setOutcomes((all) => [...all, { counted: made.counted, place: practiceFor(question.item.problem, question.item.table) }]);
     if (redAim) {
@@ -314,6 +339,10 @@ export function MathsWorld({ flow: given, profileId, report, language = 'en', pi
       alive = false;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once for each set that is over
+  }, [setOver, run]);
+
+  useEffect(() => {
+    if (setOver) endSitting(held.current, earnNow.current);
   }, [setOver, run]);
 
   const setLine =

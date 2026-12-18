@@ -2,9 +2,18 @@
 // sf-maths-facts:<profileId>, read and written whole. It is written by load, change, save at each answer and held by nobody: the flow keeps its own copy of the keep and
 // saves it whole, and facts held that way would be wiped by a stale copy, so the flow holds none of these. `noteAnswers` is the one writer of a record (each answer goes
 // through `noteFact`); no screen changes a record by hand.
+import { isDue } from 'learn-kit/graph';
 import { TIMED_RULES, betterRun, noteFact, type FactAnswer, type FactKnown, type TimedRun } from '../../learn/maths';
 
 export type { TimedRun };
+
+/** What one answer did to a fact's record: the record before and after, and whether the fact was due (or had no record) when it was answered, which is when a right answer counts. */
+export interface FactChange {
+  fact: string;
+  before: FactKnown | undefined;
+  after: FactKnown | undefined;
+  due: boolean;
+}
 
 /** A table's rounds of Time me: the best by betterRun, and the last five, oldest first. */
 export interface TableTimes {
@@ -76,7 +85,7 @@ export function storageFactStore(profileId: string, storage: Storage = localStor
 const turns = new WeakMap<FactStore, Promise<unknown>>();
 
 /** Runs one load, change, save of a store when its earlier ones are done. */
-function inTurn(store: FactStore, run: () => Promise<void>): Promise<void> {
+function inTurn<T>(store: FactStore, run: () => Promise<T>): Promise<T> {
   const next = (turns.get(store) ?? Promise.resolve()).then(run, run);
   turns.set(store, next.catch(() => undefined));
   return next;
@@ -84,21 +93,23 @@ function inTurn(store: FactStore, run: () => Promise<void>): Promise<void> {
 
 /**
  * Some answers at `now`, each put through `noteFact` in order, into the store: loads, changes, saves. An answer that writes nothing leaves its record as it was, and when
- * none of them wrote anything nothing is saved. Records the answers did not name, and the times, are carried through untouched.
+ * none of them wrote anything nothing is saved. Records the answers did not name, and the times, are carried through untouched. It says what changed: each fact whose record
+ * an answer wrote, its record before and after, in order (the caller sees a fact become fast, or whether a right answer was one that counts).
  */
-export function noteAnswers(store: FactStore, answers: readonly FactAnswer[], now: number): Promise<void> {
-  const run = async (): Promise<void> => {
+export function noteAnswers(store: FactStore, answers: readonly FactAnswer[], now: number): Promise<FactChange[]> {
+  const run = async (): Promise<FactChange[]> => {
     const kept = await store.load();
-    let changed = false;
+    const changes: FactChange[] = [];
     for (const answer of answers) {
       const before = kept.facts[answer.fact];
       const after = noteFact(before, answer, now);
       if (after === before) continue;
       if (after) kept.facts[answer.fact] = after;
       else delete kept.facts[answer.fact];
-      changed = true;
+      changes.push({ fact: answer.fact, before, after, due: before === undefined || isDue(before.review, now) });
     }
-    if (changed) await store.save(kept);
+    if (changes.length > 0) await store.save(kept);
+    return changes;
   };
   return inTurn(store, run);
 }

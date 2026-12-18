@@ -1,0 +1,108 @@
+// src/worlds/maths/maths-earnings.ts: what Math says happened, never what it is worth (docs/kestrel-home.md, 'What Math earns, beside Spelling').
+// From one answer (how it was given, the fact's record before and after, whether its table went solid with it) the Earnings to feed `earn`
+// (src/rewards), which prices them; Math never touches a coin, the streak or the creature. The rule in one line: effort feeds the creature, proof
+// pays coins. A right answer with no hint is a 'right' (a times fact only when it was due or had no record: right today counts once); an answer by a
+// chosen tile or after help is nothing; a fact made fast is 'mastered' once; a table made solid is a 'set' once. A label names the fact or the table,
+// never its product. Pure, but for payEarnings, the one place Math calls the `earn` it is given.
+import type { Earning } from '../../rewards';
+import { factLevel, type FactHow, type FactLevel } from '../../learn/maths';
+import type { FactChange } from './fact-store';
+
+/** What Math is given to say what happened: the shell's `earn` for the open child (src/shell/screens/maths.tsx). */
+export type MathsEarn = (earning: Earning) => Promise<unknown>;
+
+/** A times fact an answer was of: its key, whether it was due (or new) when answered, and its level before and after. */
+export interface FactHappened {
+  key: string;
+  due: boolean;
+  before: FactLevel;
+  after: FactLevel;
+}
+
+/** What happened at one answer. */
+export interface Happened {
+  right: boolean;
+  /** How it was answered: from memory ('recalled', or 'timed' in Time me), after help, or by choosing a tile or following the teaching. */
+  how: FactHow;
+  /** The times fact it was of, when its record was written by this answer. Absent for a problem that is no times fact, and for an answer that writes no record. */
+  fact?: FactHappened;
+  /** The table that went solid with this answer, if one did. */
+  solidTable?: number;
+}
+
+/** A change of a record, as the earnings read it. */
+export function factChanged(change: FactChange): FactHappened {
+  return { key: change.fact, due: change.due, before: factLevel(change.before), after: factLevel(change.after) };
+}
+
+const SUBJECT = 'maths' as const;
+
+/** '7 × 8 made fast': the fact, never its product. */
+export function madeFastLabel(key: string): string {
+  const [a, b] = key.split('x');
+  return `${a} × ${b} made fast`;
+}
+
+/** '×4 made solid'. */
+export function madeSolidLabel(table: number): string {
+  return `×${table} made solid`;
+}
+
+/**
+ * The earnings of one answer, in the order they are paid. A 'right' for a right answer from memory that counted (a times fact only when it was due or new); a 'mastered'
+ * for a fact that became fast, once; a 'set' for a table that became solid, once. A wrong answer, an answer after help and an answer by a chosen tile are nothing.
+ */
+export function answerEarnings(happened: Happened): Earning[] {
+  const { right, how, fact, solidTable } = happened;
+  if (!right || how === 'chosen' || how === 'helped') return [];
+  const earnings: Earning[] = [];
+  if (!fact || fact.due) earnings.push({ kind: 'right', subject: SUBJECT });
+  if (fact && fact.before !== 'fast' && fact.after === 'fast') {
+    earnings.push({ kind: 'mastered', subject: SUBJECT, label: madeFastLabel(fact.key), once: `maths:times:${fact.key}:fast` });
+  }
+  if (solidTable !== undefined) {
+    earnings.push({ kind: 'set', subject: SUBJECT, label: madeSolidLabel(solidTable), once: `maths:times:x${solidTable}:solid` });
+  }
+  return earnings;
+}
+
+/** What a sitting held: first askings answered, how many right, and when it began and ended (ms). */
+export interface SittingHeld {
+  answered: number;
+  right: number;
+  startedAt: number;
+  endedAt: number;
+}
+
+/** A sitting ended: what he answered, or none when he answered nothing. */
+export function sittingEarning(held: SittingHeld): Earning | null {
+  if (held.answered <= 0) return null;
+  return { kind: 'sitting', subject: SUBJECT, answered: held.answered, right: held.right, startedAt: held.startedAt, endedAt: held.endedAt };
+}
+
+/** Says each earning to `earn`, in order; no `earn` is no earning, and a refusal is never a reason to stop a round. */
+export function payEarnings(earn: MathsEarn | undefined, earnings: readonly Earning[]): void {
+  if (!earn) return;
+  for (const earning of earnings) {
+    try {
+      void Promise.resolve(earn(earning)).catch(() => undefined);
+    } catch {
+      // a reward that cannot be paid is no reason to stop a round
+    }
+  }
+}
+
+/** The first askings answered since the last sitting ended: a screen says one sitting for them when a round ends, or when Math is left with answers given. */
+export type Held = Omit<SittingHeld, 'endedAt'>;
+
+/** A fresh count of a sitting, begun now. */
+export const heldNow = (): Held => ({ answered: 0, right: 0, startedAt: Date.now() });
+
+/** Says the sitting held, if he answered anything, and starts the next one. A screen never touches a coin, the streak or the creature: `earn` is the shell's. */
+export function endSitting(held: Held, earn: MathsEarn | undefined): void {
+  const sitting = sittingEarning({ ...held, endedAt: Date.now() });
+  held.answered = 0;
+  held.right = 0;
+  held.startedAt = Date.now();
+  if (sitting) payEarnings(earn, [sitting]);
+}
