@@ -42,6 +42,7 @@ const ADDED = [
   'conversations', // every talk kept on the phone, searched and read (mw-79en7t.20)
   'requests', // requests to the maker and the asks people are expected to make (mw-79en7t.20)
   'times-tables', // the Times tables screen: the list x0 to x12, locks and Learn (mw-g2cslw4.4)
+  'spelling-door', // the screen behind the Spelling door, at /spelling/spelling-door (mw-9m54psq.15)
 ];
 
 describe('worlds.ts: the five worlds and the route of every kept view', () => {

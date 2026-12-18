@@ -3,6 +3,8 @@
 
 export { SpellingWorld } from './SpellingWorld.tsx';
 export type { SpellingWorldProps } from './SpellingWorld.tsx';
+export { SpellingDoor } from './SpellingDoor.tsx';
+export type { SpellingDoorProps } from './SpellingDoor.tsx';
 export { IDLE_LOOK_MS, SPELLING_SCREEN_NAME, screenFacts } from './spelling-report.ts';
 export { PICK_FORM, ROUND_WORDS, createSpellingFlow, triesSolid } from './spelling-flow.ts';
 export type { SpellingAnswer, SpellingFlow, SpellingFlowDeps, SpellingResult, SpellingStage, SpellingTurn } from './spelling-flow.ts';

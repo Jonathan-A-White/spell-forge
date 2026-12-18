@@ -15,7 +15,8 @@ import { RecordTestResults } from '../../features/word-lists/record-test-results
 import { TestHistory } from '../../features/word-lists/test-history';
 import { TestResultDetail } from '../../features/word-lists/test-result-detail';
 import { TroubleWords } from '../../features/word-lists/trouble-words';
-import { SpellingWorld as Spelling } from '../../worlds/spelling';
+import { getWordsDueIds } from '../../core/spaced-rep';
+import { SpellingDoor, SpellingWorld as Spelling } from '../../worlds/spelling';
 import { useApp } from '../app-state';
 import type { ViewId } from '../worlds';
 
@@ -257,6 +258,28 @@ export function SpellingWorld({ view }: { view: ViewId | null }) {
           onBack={goBack}
         />
       );
+
+    case 'spelling-door': {
+      // today's home's counts, read the way it read them: ready is the words he has met, to learn those not yet mastered in learning mode
+      const met = new Set(learningProgress.map((lp) => lp.wordId));
+      const learned = new Set(learningProgress.filter((lp) => lp.mastered).map((lp) => lp.wordId));
+      return (
+        <SpellingDoor
+          practiceReady={app.activeWords.filter((w) => met.has(w.id)).length}
+          dueIds={getWordsDueIds(app.activeStats)}
+          wordsToLearn={app.activeWords.filter((w) => !learned.has(w.id)).length}
+          activeWords={app.activeWords.length}
+          activeLists={app.activeLists.length}
+          coins={app.coinBalance?.coins ?? 0}
+          freePlay={app.allMastered}
+          onOpen={(next, words) => {
+            if (next === 'practice') app.setPracticeWordFilter(words ?? null);
+            setView(next);
+          }}
+          onBack={goBack}
+        />
+      );
+    }
 
     case 'trouble-words':
       return <TroubleWords troubleWords={troubleWordsOf(testResults)} onPracticeWords={practiceThese} onBack={goBack} />;
