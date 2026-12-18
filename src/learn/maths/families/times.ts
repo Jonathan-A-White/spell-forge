@@ -2,7 +2,7 @@
 // times, opening in school order, 4 × 7 and 7 × 4 one fact '4x7'. The names of src/learn/maths/times-tables.ts, times-table-grid.ts and times-facts.ts
 // are this family bound to the generic code; its progress is kept where it always was (sf-maths-keep and sf-maths-facts, no migration).
 
-import { FAST_RULES } from '../../table-family/index.ts';
+import { BITES, FAST_RULES, PATH_RULES, SET_RULES, TIMED_RULES } from '../../table-family/index.ts';
 import type { MathsFamily } from './index.ts';
 
 const UP_TO_12: readonly number[] = Array.from({ length: 13 }, (_, i) => i);
@@ -22,7 +22,9 @@ export const TIMES: MathsFamily = {
   commutes: true,
   fact: (table, row) => ({ left: table, right: row, answer: table * row }),
   hint: (table) => (table === 0 ? NONE_HINT : table === 1 ? SINGLE_HINT : SKIP_HINT),
-  rules: { fast: FAST_RULES },
+  /** The four small pieces of 13 rows a table is learned in: 0-3, 4-6, 7-10, 11-12. */
+  bites: BITES,
+  rules: { fast: FAST_RULES, path: PATH_RULES, sets: SET_RULES, timed: TIMED_RULES },
   words: {
     name: 'Times tables',
     table: (table) => `The ${table} times table`,

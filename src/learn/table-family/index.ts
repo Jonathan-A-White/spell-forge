@@ -1,8 +1,9 @@
 // src/learn/table-family — A table family: an operation as data (family.ts) and the pure functions that take any family: its facts and their records
-// (facts.ts), the order its tables open in (open.ts) and its tables as learn-kit tables (grid.ts). Imports learn-kit and nothing of the app
+// (facts.ts), the order its tables open in (open.ts), its tables as learn-kit tables (grid.ts), its path to solid (path.ts), its set of 10 (sets.ts) and its
+// timed round (timed.ts). Imports learn-kit and nothing of the app
 // (docs/kestrel-home.md, What a table family is; docs/maths-graph.md, The table family). The times tables are its first family: src/learn/maths/families/.
 
-export type { FactRules, FamilyFact, FamilyWords, TableFamily } from './family.ts';
+export type { FactRules, FamilyFact, FamilyWords, RoundsFamily, TableFamily } from './family.ts';
 export {
   FACT_KEEP,
   FAST_RULES,
@@ -24,3 +25,23 @@ export { allTablesSolid, newestTable, nextTable, openNext, recordTableTry, tidyT
 export type { TableTries } from './open.ts';
 export { levelsOf, needOf, readFact, tableOf } from './grid.ts';
 export type { TableKept } from './grid.ts';
+export {
+  BITES,
+  PATH_RULES,
+  allowanceFor,
+  holdFromRound,
+  isStruggling,
+  ladderOf,
+  ladderOfFamily,
+  markCounts,
+  nextOnLadder,
+  nextStep,
+  pieceSize,
+  raiseMark,
+} from './path.ts';
+export type { Allowance, MarkCounts, PathOptions, PathRules, Piece, RowMark, RowMarks, Step, TablePathState } from './path.ts';
+export { SET_POOLS, SET_RULES, factItem, pickSet, poolOf } from './sets.ts';
+export type { FactPool, FamilyItem, SetOptions, SetPick, SetPool, SetRules } from './sets.ts';
+export { TIMED_RULES, answered, betterRun, currentAsk, paused, resultOf, roundState, shown, startTimed } from './timed.ts';
+export type { TimedAsk, TimedRound, TimedRules, TimedRun, TimedState } from './timed.ts';
+export { generator, shuffled } from './sets.ts';

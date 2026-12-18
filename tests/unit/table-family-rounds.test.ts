@@ -4,6 +4,8 @@
 import { describe, expect, it } from 'vitest';
 import type { Level, Schedule } from 'learn-kit/graph';
 import type { Levels } from 'learn-kit/table';
+import * as family from '../../src/learn/table-family';
+import type { Piece, RoundsFamily } from '../../src/learn/table-family';
 import {
   holdFromRound,
   markCounts,
@@ -369,5 +371,112 @@ describe('the next step of a table and what a round holds, frozen (AC1)', () => 
       holdFromRound({ '4': true, '5': true, '6': true, '7': true, '8': true, '9': true, '10': true, '11': true, '12': false }, [[0, 6]]),
     ).toEqual([[0, 6], [7, 10]]);
     expect(holdFromRound({ '0': false }, [[0, 3], [7, 10]])).toEqual([[0, 3], [7, 10]]);
+  });
+});
+
+// AC2: the same rules for a family that is not times. A made-up one, taking away: tables −1 to −10, each of 11 rows (the answer, 0 to 10), written
+// 28 − 4 = 24 as the row 24 of the −4 table; a fact is in one table only. Its bites are its own, 3 + 3 + 5 rows.
+const TAKE_BITES: readonly Piece[] = [
+  [0, 2],
+  [3, 5],
+  [6, 10],
+];
+const ELEVEN = Array.from({ length: 11 }, (_, i) => i);
+const TAKE: RoundsFamily = {
+  id: 'take',
+  sign: '−',
+  code: 'm',
+  tables: ELEVEN.slice(1),
+  rows: ELEVEN,
+  order: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10],
+  commutes: false,
+  fact: (table, row) => ({ left: table + row, right: table, answer: row }),
+  hint: () => 'Count back from the first number, as many as the second says.',
+  bites: TAKE_BITES,
+  rules: { fast: family.FAST_RULES, path: family.PATH_RULES, sets: { size: 8, harder: 2, aSitting: 3 }, timed: { awayAt: 3, cap: 15000, keep: 5 } },
+  words: {
+    name: 'Take-away tables',
+    table: (table) => `The take away ${table} table`,
+    short: (table) => `−${table}`,
+    said: (table, row) => `${table + row} take away ${table} is ${row}`,
+  },
+};
+
+describe('a family of 11 rows that does not commute, from the same rules (AC2)', () => {
+  const open = (patch: Partial<TablePathState> = {}): TablePathState => ({ open: true, solid: false, marks: {}, held: [], ...patch });
+
+  it('makes its ladder from its own bites and ends on the whole table', () => {
+    expect(family.ladderOf(TAKE.bites)).toEqual([[0, 2], [3, 5], [0, 5], [6, 10], [0, 10]]);
+    const step = family.nextStep(TAKE, open());
+    expect(step).toEqual({ kind: 'learn', piece: [0, 10], rows: ELEVEN, mend: false });
+  });
+
+  it('walks the ladder by what is held', () => {
+    const first = family.nextStep(TAKE, open({ held: [[0, 2]], marks: { '0': 'known', '1': 'known', '2': 'known' } }));
+    expect(first).toMatchObject({ piece: [3, 5], rows: [3, 4, 5] });
+    const third = family.nextStep(TAKE, open({ held: [[0, 5]], marks: { '3': 'known' } }));
+    expect(third).toMatchObject({ piece: [6, 10], rows: [6, 7, 8, 9, 10] });
+    expect(family.nextStep(TAKE, open({ held: [[0, 10]] }))).toEqual({ kind: 'math' });
+    expect(family.nextStep(TAKE, open({ open: false }))).toEqual({ kind: 'none' });
+  });
+
+  it('counts the rows of the whole table, eleven', () => {
+    expect(family.markCounts(TAKE, open({ marks: { '2': 'known', '9': 'missed' }, held: [[0, 2]] }))).toEqual({
+      known: 1,
+      nearly: 0,
+      missed: 1,
+      fresh: 9,
+      held: 3,
+      rows: 11,
+    });
+  });
+
+  it('holds the pieces of its own ladder a round passes', () => {
+    const all = Object.fromEntries(ELEVEN.map((row) => [String(row), true]));
+    expect(family.holdFromRound(TAKE, all, [])).toEqual([[0, 10]]);
+    expect(family.holdFromRound(TAKE, { ...all, '7': false }, [])).toEqual([[0, 10]]);
+    expect(family.holdFromRound(TAKE, { ...all, '7': false, '8': false }, [])).toEqual([[0, 5]]);
+    expect(family.holdFromRound(TAKE, { '0': true, '1': true, '2': true, '3': true, '4': true, '5': true }, [])).toEqual([[0, 5]]);
+  });
+
+  const levels = (solid: number[], frontier: number[]): Levels =>
+    new Map<string, Level>(TAKE.tables.map((t) => [family.needOf(TAKE, t), solid.includes(t) ? 'solid' : frontier.includes(t) ? 'frontier' : 'notYet']));
+  const pick = (seed: number, pool: SetPool = 'any') => family.pickSet(TAKE, { pool, levels: levels([1, 2], [3]), facts: {}, now: T0, seed });
+
+  it('picks a set of 10 from its facts, the same for the same seed', () => {
+    const a = pick(5);
+    expect(a.map(line)).toEqual(pick(5).map(line));
+    expect(a).toHaveLength(8);
+    expect(new Set(a.map((p) => p.fact)).size).toBe(8);
+    for (const p of a) {
+      expect(family.allFacts(TAKE)).toContain(p.fact);
+      expect(family.tablesOfFact(TAKE, p.fact)).toEqual([p.table]);
+      expect(p.item.answer).toBe(String(TAKE.fact(p.table, TAKE.rows.find((row) => family.factKey(TAKE, p.table, row) === p.fact) as number).answer));
+      expect(p.item.problem).toMatch(/^\d+ − \d+ = \?$/);
+    }
+    expect(pick(6).map(line)).not.toEqual(a.map(line));
+  });
+
+  it('draws each pool from the tables whose level it is', () => {
+    for (const p of pick(3, 'solid')) expect([1, 2]).toContain(p.table);
+    for (const p of pick(3, 'frontier')) expect(p.table).toBe(3);
+    const mixed = pick(3, 'solid+frontier');
+    expect(mixed.filter((p) => p.pool === 'frontier')).toHaveLength(2);
+    expect(mixed).toHaveLength(8);
+  });
+
+  it('asks each fact of a table once in a timed round, never in the table order, the same for the same seed', () => {
+    const inOrder = family.factsOfTable(TAKE, 4);
+    expect(inOrder).toHaveLength(11);
+    for (let seed = 1; seed <= 30; seed += 1) {
+      const round = family.startTimed(TAKE, 4, seed);
+      const facts = round.asks.map((a) => a.fact);
+      expect([...facts].sort()).toEqual([...inOrder].sort());
+      expect(facts).not.toEqual(inOrder);
+      expect(facts).not.toEqual([...inOrder].reverse());
+      expect(round.asks.every((a) => a.table === 4)).toBe(true);
+      expect(round.rules.cap).toBe(15000);
+      expect(family.startTimed(TAKE, 4, seed).asks).toEqual(round.asks);
+    }
   });
 });
