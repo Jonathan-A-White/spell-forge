@@ -1,9 +1,9 @@
-// src/shell/worlds.ts: the four worlds and the route of every kept screen.
+// src/shell/worlds.ts: the five worlds and the route of every kept screen.
 // One table: App.tsx's view switch, its back button and the tutor's "go" answer all read it,
 // so a screen has one id, one world and one route, and a new screen is added here on purpose.
 // The screens are drawn by src/shell/WorldSwitch.tsx, a world at a time.
 
-export type WorldId = 'front-door' | 'spelling' | 'maths' | 'grown-ups';
+export type WorldId = 'front-door' | 'spelling' | 'maths' | 'rewards' | 'grown-ups';
 
 export interface World {
   id: WorldId;
@@ -14,6 +14,7 @@ export const WORLDS: readonly World[] = [
   { id: 'front-door', title: 'Front door' },
   { id: 'spelling', title: 'Spelling' },
   { id: 'maths', title: 'Math' },
+  { id: 'rewards', title: 'Rewards' },
   { id: 'grown-ups', title: 'Grown-ups' },
 ];
 
@@ -32,12 +33,13 @@ function inWorld(world: WorldId, ids: readonly string[]): ViewEntry[] {
 export const VIEWS = [
   ...inWorld('front-door', ['loading', 'db-blocked', 'onboarding', 'profile-select', 'home', 'tutor', 'door']),
   ...inWorld('spelling', [
-    'progress', 'practice', 'practice-games', 'quiz', 'learning', 'list-editor', 'word-lists',
-    'word-list-detail', 'word-detail', 'monster-stable', 'qr-import', 'coin-history',
-    'practice-calendar', 'record-test-results', 'test-history', 'test-result-detail', 'trouble-words',
+    'progress', 'practice', 'quiz', 'learning', 'list-editor', 'word-lists',
+    'word-list-detail', 'word-detail', 'qr-import', 'record-test-results', 'test-history', 'test-result-detail', 'trouble-words',
     'spelling-home',
   ]),
   ...inWorld('maths', ['maths-home', 'times-tables']),
+  // Shared by every subject, so a world of their own; ids kept, routes moved from /spelling/<id> (mw-9m54psq.8).
+  ...inWorld('rewards', ['practice-games', 'monster-stable', 'coin-history', 'practice-calendar']),
   ...inWorld('grown-ups', ['settings', 'conversations', 'requests', 'share', 'about']),
 ] as const satisfies readonly ViewEntry[];
 
@@ -81,6 +83,7 @@ export const WORLD_ENTRY: Readonly<Record<WorldId, ViewId | undefined>> = {
   'front-door': 'door',
   spelling: 'progress',
   maths: 'maths-home',
+  rewards: undefined, // shared screens reached from the doors and Home, never a place to open on
   'grown-ups': 'settings',
 };
 
