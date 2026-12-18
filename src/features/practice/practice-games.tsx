@@ -52,6 +52,28 @@ interface PracticeGamesProps {
   audioBusy?: boolean;
 }
 
+/**
+ * A game's saved state when it can be resumed, else null: its words must still exist, and it must not be finished (a finished game's save is only left over).
+ * Both the check when a game opens and the coin gate before it ask this one question, so a save that cannot be resumed never lets a game in without its coin.
+ */
+function resumableState(activityType: ActivityType, raw: unknown, validTexts: Set<string>): GameSavedState | null {
+  const state = raw as GameSavedState;
+  const inside = (words: string[], index: number) => index < words.length && words.every((w) => validTexts.has(w));
+  const ok =
+    (activityType === 'word-search' && state.mode === 'word-search' && !!state.wordSearch)
+      ? state.wordSearch.placed.every((p) => validTexts.has(p.word))
+    : (activityType === 'relay-race' && state.mode === 'relay-race' && state.relayRace)
+      ? inside(state.relayRace.words, state.relayRace.currentIndex)
+    : (activityType === 'spell-catcher' && state.mode === 'spell-catcher' && state.spellCatcher)
+      ? inside(state.spellCatcher.words, state.spellCatcher.currentWordIndex)
+    : (activityType === 'word-volcano' && state.mode === 'word-volcano' && state.wordVolcano)
+      ? inside(state.wordVolcano.words, state.wordVolcano.currentWordIndex)
+    : (activityType === 'letter-invasion' && state.mode === 'letter-invasion' && state.letterInvasion)
+      ? inside(state.letterInvasion.words, state.letterInvasion.currentWaveIndex)
+    : false;
+  return ok ? state : null;
+}
+
 export function PracticeGames({
   profile,
   activeList,
@@ -166,32 +188,8 @@ export function PracticeGames({
       if (cancelled) return;
 
       if (saved) {
-        const state = saved.state as unknown as GameSavedState;
-        // Words referenced by saved progress must still exist in the active set
-        // (lists may have been archived or words deleted since the save).
-        const validTexts = new Set(allWords.map((w) => w.text));
-        const wordsStillValid =
-          (activityType === 'word-search' && state.wordSearch)
-            ? state.wordSearch.placed.every((p) => validTexts.has(p.word))
-          : (activityType === 'relay-race' && state.relayRace)
-            ? state.relayRace.words.every((w) => validTexts.has(w))
-          : (activityType === 'spell-catcher' && state.spellCatcher)
-            ? state.spellCatcher.words.every((w) => validTexts.has(w))
-          : (activityType === 'word-volcano' && state.wordVolcano)
-            ? state.wordVolcano.words.every((w) => validTexts.has(w))
-          : (activityType === 'letter-invasion' && state.letterInvasion)
-            ? state.letterInvasion.words.every((w) => validTexts.has(w))
-          : false;
-
-        const hasValidProgress = wordsStillValid && (
-          (activityType === 'word-search' && state.mode === 'word-search' && state.wordSearch) ||
-          (activityType === 'relay-race' && state.mode === 'relay-race' && state.relayRace && state.relayRace.currentIndex < state.relayRace.words.length) ||
-          (activityType === 'spell-catcher' && state.mode === 'spell-catcher' && state.spellCatcher && state.spellCatcher.currentWordIndex < state.spellCatcher.words.length) ||
-          (activityType === 'word-volcano' && state.mode === 'word-volcano' && state.wordVolcano && state.wordVolcano.currentWordIndex < state.wordVolcano.words.length) ||
-          (activityType === 'letter-invasion' && state.mode === 'letter-invasion' && state.letterInvasion && state.letterInvasion.currentWaveIndex < state.letterInvasion.words.length)
-        );
-
-        if (hasValidProgress) {
+        const state = resumableState(activityType, saved.state, new Set(allWords.map((w) => w.text)));
+        if (state) {
           setResumePrompt(state);
           return;
         }
@@ -232,8 +230,8 @@ export function PracticeGames({
       : targetMode === 'letter-invasion' ? 'letter-invasion'
       : 'relay-race';
     const saved = await activityProgressRepo.get(profile.id, activityType);
-    if (saved) {
-      // Saved progress exists — go directly to resume flow without charging
+    if (saved && resumableState(activityType, saved.state, new Set(allWords.map((w) => w.text)))) {
+      // Saved progress that can be resumed exists — go directly to resume flow without charging
       setPendingGameMode(targetMode);
       return;
     }
@@ -252,7 +250,7 @@ export function PracticeGames({
     // No coins, not all mastered — show gate
     setCoinGateVisible(true);
     setPendingCoinGameMode(null);
-  }, [allMastered, coins, profile.id]);
+  }, [allMastered, coins, profile.id, allWords]);
 
   const handleResetSaved = useCallback(async () => {
     const activityType: ActivityType =

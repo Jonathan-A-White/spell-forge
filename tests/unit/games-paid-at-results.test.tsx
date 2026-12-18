@@ -31,6 +31,8 @@ interface Game {
   activityType: ActivityType;
   word: string;
   saved: Record<string, unknown>;
+  /** The same save with the game finished, as a race that was saved after its results were drawn leaves it. */
+  finished: Record<string, unknown>;
   toResults: () => Promise<void>;
   lastButton: string;
 }
@@ -52,6 +54,10 @@ const GAMES: Game[] = [
       mode: 'relay-race', difficulty: 'medium',
       relayRace: { words: ['cat'], currentIndex: 0, wordTimes: [], elapsedMs: 0, bestTimeMs: null, difficulty: 'easy' },
     },
+    finished: {
+      mode: 'relay-race', difficulty: 'medium',
+      relayRace: { words: ['cat'], currentIndex: 1, wordTimes: [{ word: 'cat', correct: true, timeMs: 900, stumbled: false }], elapsedMs: 900, bestTimeMs: null, difficulty: 'easy' },
+    },
     toResults: async () => {
       for (const key of ['c', 'a', 't']) click(key);
       click('Go!');
@@ -68,6 +74,10 @@ const GAMES: Game[] = [
       mode: 'spell-catcher', difficulty: 'medium',
       spellCatcher: { words: ['cat'], currentWordIndex: 0, wordsCompleted: 1, totalScore: 3, nextLetterIndex: 3, lives: 2 },
     },
+    finished: {
+      mode: 'spell-catcher', difficulty: 'medium',
+      spellCatcher: { words: ['cat'], currentWordIndex: 1, wordsCompleted: 1, totalScore: 3, nextLetterIndex: 0, lives: 2 },
+    },
     toResults: async () => {
       click('See Results');
       await screen.findByText('Dive Complete!');
@@ -82,6 +92,10 @@ const GAMES: Game[] = [
     saved: {
       mode: 'word-volcano', difficulty: 'medium',
       wordVolcano: { words: ['at'], currentWordIndex: 0, wordsCompleted: 0, totalScore: 0, mistakes: 0, hintsUsed: 0 },
+    },
+    finished: {
+      mode: 'word-volcano', difficulty: 'medium',
+      wordVolcano: { words: ['at'], currentWordIndex: 1, wordsCompleted: 1, totalScore: 3, mistakes: 0, hintsUsed: 0 },
     },
     toResults: async () => {
       clickLetter('a');
@@ -99,6 +113,10 @@ const GAMES: Game[] = [
       mode: 'letter-invasion', difficulty: 'medium',
       letterInvasion: { words: ['a'], currentWaveIndex: 0, wavesCleared: 0, totalScore: 0, nextLetterIndex: 0, shield: 3 },
     },
+    finished: {
+      mode: 'letter-invasion', difficulty: 'medium',
+      letterInvasion: { words: ['a'], currentWaveIndex: 1, wavesCleared: 1, totalScore: 3, nextLetterIndex: 0, shield: 3 },
+    },
     toResults: async () => {
       // Math.random is 0 here, so the first invader is the target letter
       fireEvent.click(await screen.findByRole('button', { name: 'Shoot letter A' }));
@@ -107,6 +125,8 @@ const GAMES: Game[] = [
     lastButton: 'Done',
   },
 ];
+
+const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 function HoldProbe() {
   return <span data-testid="held">{usePacksHeld() ? 'held' : 'free'}</span>;
@@ -196,5 +216,83 @@ describe.each(GAMES)('$name is paid when its results are drawn', (game) => {
     await screen.findByText('Practice Games');
     expect(onSessionEnd).not.toHaveBeenCalled();
     expect(screen.getByTestId('held').textContent).toBe('free');
+  });
+
+  // mw-9m54psq.56: a finished game saved itself again after the clear, so the next start found a save and opened with no coin asked.
+  it.each(['Back to Games', 'Done'])('leaving the results by "%s" leaves no save behind, once the game\'s timers have run', async (leave) => {
+    await openToResults(game, vi.fn());
+    fireEvent.click(screen.getByRole('button', { name: leave }));
+    await screen.findByText(leave === 'Done' ? 'Game Complete!' : 'Practice Games');
+    await wait(300);
+    expect(await db.activityProgress.toArray()).toEqual([]);
+  });
+});
+
+describe.each(GAMES)('$name: the coin gate and a save', (game) => {
+  function openGames() {
+    render(
+      <PracticeGames
+        profile={profile}
+        activeList={null}
+        allWords={[word('w1', game.word), word('w2', 'zzz')]}
+        coinBalance={{ profileId: 'p1', coins: 5, totalEarned: 5, totalSpent: 0, updatedAt: NOW }}
+        allMastered={false}
+        onSpendCoin={async () => true}
+        onSessionEnd={() => undefined}
+        onBack={() => undefined}
+      />,
+    );
+  }
+
+  it('a save that cannot be resumed (a finished game) shows the coin gate and opens no game until the coin is spent', async () => {
+    await activityProgressRepo.save('p1', game.activityType, game.finished);
+    openGames();
+    fireEvent.click(await screen.findByRole('button', { name: game.card }));
+    await screen.findByText('Spend 1 Coin to Play?');
+    await wait(100);
+    expect(screen.queryByRole('button', { name: 'Continue' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Back to Games' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: /Spend 1 Coin/ }));
+    await waitFor(() => expect(screen.queryByText('Spend 1 Coin to Play?')).toBeNull());
+    expect(await db.activityProgress.toArray()).toEqual([]);
+  });
+
+  it('a save that can be resumed still opens "Continue" with no coin asked', async () => {
+    await activityProgressRepo.save('p1', game.activityType, game.saved);
+    openGames();
+    fireEvent.click(await screen.findByRole('button', { name: game.card }));
+    await screen.findByRole('button', { name: 'Continue' });
+    expect(screen.queryByText('Spend 1 Coin to Play?')).toBeNull();
+  });
+});
+
+describe('a Word Relay Race left half way is still saved, and resumes where it was', () => {
+  it('saves after the first of two words, and Continue opens it at the second', async () => {
+    const props = {
+      profile, activeList: null, allWords: [word('w1', 'cat'), word('w2', 'at')],
+      coinBalance: { profileId: 'p1', coins: 0, totalEarned: 0, totalSpent: 0, updatedAt: NOW },
+      allMastered: true, onSpendCoin: async () => true, onSessionEnd: () => undefined, onBack: () => undefined,
+    };
+    await activityProgressRepo.save('p1', 'relay-race', {
+      mode: 'relay-race', difficulty: 'medium',
+      relayRace: { words: ['cat', 'at'], currentIndex: 0, wordTimes: [], elapsedMs: 0, bestTimeMs: null, difficulty: 'easy' },
+    });
+    render(<PracticeGames {...props} />);
+    fireEvent.click(await screen.findByRole('button', { name: /Word Relay Race/ }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Continue' }));
+    for (const key of ['c', 'a', 't']) click(key);
+    click('Go!');
+    await waitFor(async () => {
+      const row = await activityProgressRepo.get('p1', 'relay-race');
+      const race = (row?.state as { relayRace?: { currentIndex: number; wordTimes: unknown[] } } | undefined)?.relayRace;
+      expect(race?.currentIndex).toBe(1);
+      expect(race?.wordTimes).toHaveLength(1);
+    });
+    click('Back to Games');
+    await screen.findByText('Practice Games');
+    await wait(300);
+    expect((await activityProgressRepo.get('p1', 'relay-race'))?.state).toBeTruthy();
+    fireEvent.click(await screen.findByRole('button', { name: /Word Relay Race/ }));
+    await screen.findByRole('button', { name: 'Continue' });
   });
 });

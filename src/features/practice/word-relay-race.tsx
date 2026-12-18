@@ -114,20 +114,6 @@ export function WordRelayRace({
     onProgressRef.current = onProgress;
   }, [onProgress]);
 
-  // Save progress when wordTimes change
-  useEffect(() => {
-    if (wordTimes.length > 0) {
-      onProgressRef.current?.({
-        words: raceWords,
-        currentIndex,
-        wordTimes,
-        elapsedMs,
-        bestTimeMs,
-        difficulty: difficulty ?? undefined,
-      });
-    }
-  }, [wordTimes, currentIndex, raceWords, elapsedMs, bestTimeMs, difficulty]);
-
   // A countdown still running when the race closes stops with it.
   useEffect(() => () => countdownRef.current?.(), []);
 
@@ -143,6 +129,21 @@ export function WordRelayRace({
   }, [raceStarted, raceStartTime]);
 
   const isFinished = currentIndex >= raceWords.length && raceStarted;
+
+  // Save progress when wordTimes change, while the race is not finished: a finished race is paid and its save cleared, and saving it again would leave
+  // a save behind that opens the next race with no coin asked.
+  useEffect(() => {
+    if (wordTimes.length > 0 && !isFinished) {
+      onProgressRef.current?.({
+        words: raceWords,
+        currentIndex,
+        wordTimes,
+        elapsedMs,
+        bestTimeMs,
+        difficulty: difficulty ?? undefined,
+      });
+    }
+  }, [wordTimes, currentIndex, raceWords, elapsedMs, bestTimeMs, difficulty, isFinished]);
 
   const currentWord = raceWords[currentIndex] ?? null;
   const runnerPos = calcRunnerPosition(currentIndex, raceWords.length);
