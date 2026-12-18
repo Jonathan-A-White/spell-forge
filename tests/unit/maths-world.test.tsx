@@ -756,7 +756,9 @@ describe('MathsWorld: sets of 10 (focus)', () => {
   it('a Practice button is offered only for a table that is open', async () => {
     // Any asks facts of tables that are closed: a miss there has no table to practice
     keep = memoryKeep({ ...KEPT, tables: [1], tableTries: {} });
-    await drawSet({ aim: { set: 'any' } });
+    // The set's seed is pinned: from the clock, a set whose later right answers make ×1 solid opens ×2 mid-set, and a miss of ×2 then has a table to practice
+    const facts = memoryFactStore();
+    await drawSet({ aim: { set: 'any' }, facts, makeFlow: (pool) => createMathsFlow({ store: memoryStore(), keep, facts, now: () => NOW, seed: 3, aim: { set: pool } }) });
     await start();
     await playSet(3);
     for (const label of names(/^Practice the x\d+ table$/)) expect(label).toBe('Practice the x1 table');
