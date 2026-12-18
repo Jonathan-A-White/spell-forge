@@ -58,7 +58,6 @@ Subsystem tests (run the relevant one after a change): `test:phonics` (src/core/
 - **Phone width.** jsdom has no layout: a layout claim is a Playwright spec in `tests/e2e/phone/` at 390x844 ending in `shot(page, name)` (`phone-width.spec.ts` is the model; project `phone`, own port per worktree, service workers blocked). Details and traps: `docs/testing.md`.
 - **Timing tests** (a real clock is the point) are listed in `docs/testing.md`, carry a `covers:` line, and leave every gate under `MW_TIMING=skip`; the nightly run keeps them.
 - Waits come from `pwa-kit/test-preset` (`ASYNC_WAIT_MS` in `tests/setup.ts`, timeouts in the configs): never pass a shorter one. Speech and the microphone are voice-kit's honest fakes (`voice-kit/testing/speech`), never a hand fake.
-- Playwright is pinned to 1.63.0 to match the Chromium build on the Laptop.
 
 ## Architecture
 
@@ -137,6 +136,7 @@ docs/module-map.md # the module map (2026-10-10): modules, collisions, proposed 
 docs/spelling-graph.md # the spelling graph (src/learn/spelling): grade bands, the node shape, how to add a node
 docs/maths-graph.md # the maths graph (src/learn/maths): grade bands, the node shape and item checker, the number nodes, how to add a node
 docs/times-tables-path.md # the path to solid: design and build stories
+docs/kestrel-home.md # the home of three doors, shared rewards, the table family
 docs/typed-text-sweep.md # every place the old app took typed text from a child, with its fate: spoken, a picture, a game's own input, or a grown-up's (2026-10-25)
 docs/kestrel-sweeps.md # the Spelling world's two sweeps (2026-10-25): every caller of the old SM-2 scheduler and adaptive engine (kept, and why), and every game and drill's speech (voice-kit only, language named)
 docs/motion.md # the motion rules (src/look/motion.ts): what moves, how long (named durations and easings held equal to index.css's tokens by a test), reduced motion, pause when hidden, native-feel CSS
