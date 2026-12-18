@@ -86,7 +86,7 @@ src/
 ├── themes/             # dragon-forge/, monster-lab/, star-trail/ + engine
 ├── accessibility/      # Settings validation, CSS variable mapping, presets, React hooks
 ├── learn/              # spelling/, maths/: the subject graphs over learn-kit (nodes, items, grade bands); data and pure code; mnemonic-pictures.ts (a node's grind-drawn picture, asked once) over svg-rules.ts (Lampas's picture rules)
-├── shell/              # worlds.ts (the four worlds, every screen's route, openView), Shell, WorldSwitch, screens/, app-state, last-route
+├── shell/              # worlds.ts (the worlds, every screen's route, openView), Shell, WorldSwitch, screens/, app-state, last-route
 ├── bsv/                # licence token and chain code
 └── features/           # UI: practice, dashboard, profiles, onboarding, word-lists, tutor, settings, about, update, ...
 ```
