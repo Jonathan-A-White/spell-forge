@@ -20,8 +20,9 @@ const SPECS = [...specsIn(''), ...specsIn('phone')];
 // moved.spec.ts (mw-79en7t.22) is not about the app: it builds the moved page (vite.moved.config.ts) into a temp directory, never dist/, and serves it
 // on a port the system picks.
 // keyboard-apostrophe.spec.ts (mw-2y20jqq) does the same: a test page of the spelling input alone, on a port of its own.
+// kit-360.spec.ts (mw-9m54psq.9) does the same: a test page of the Kestrel kit (src/kit) alone, on a port of its own.
 // Every other spec uses the config's server.
-const OWN_SERVER = ['worlds.spec.ts', 'spelling-world.spec.ts', 'grown-ups.spec.ts', 'maths-world.spec.ts', 'moved.spec.ts', 'unscramble-touch-drag.spec.ts', 'keyboard-apostrophe.spec.ts'];
+const OWN_SERVER = ['worlds.spec.ts', 'spelling-world.spec.ts', 'grown-ups.spec.ts', 'maths-world.spec.ts', 'moved.spec.ts', 'unscramble-touch-drag.spec.ts', 'keyboard-apostrophe.spec.ts', 'kit-360.spec.ts'];
 const CONFIG_SERVER = SPECS.filter((name) => !OWN_SERVER.includes(name));
 
 describe('the e2e specs and the Playwright config (mw-79en7t.66)', () => {
