@@ -6,6 +6,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { shot } from '../shot';
 import { leaveTheDoor } from '../door';
+import { fromHome } from '../from-home';
 import { noTapGuard } from '../tap-guard';
 
 test.use({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block' });
@@ -54,7 +55,7 @@ test('Tapping the square opens the sheet of that one fact: its marks, its times,
   await expect(page.getByRole('heading', { name: 'Hey, Rowan!' })).toBeVisible();
   await keepTheFacts(page);
 
-  await page.getByRole('button', { name: /^Math/ }).click();
+  await fromHome(page, 'math');
   await page.getByRole('button', { name: 'Times tables' }).click();
   await page.getByRole('button', { name: 'See the tables' }).click();
   await page.getByRole('button', { name: 'All my facts', exact: true }).click();

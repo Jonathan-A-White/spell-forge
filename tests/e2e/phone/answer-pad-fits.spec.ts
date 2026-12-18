@@ -8,6 +8,7 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { shot } from '../shot';
 import { leaveTheDoor } from '../door';
+import { fromHome } from '../from-home';
 import { noTapGuard } from '../tap-guard';
 import { TIMES_TABLES, mathsGraph } from '../../../src/learn/maths';
 
@@ -87,7 +88,7 @@ test('the answer pad fits the phone: Drill with a row open, and Math with a time
   await leaveTheDoor(page);
   await expect(page.getByRole('heading', { name: 'Hey, Rowan!' })).toBeVisible();
 
-  await page.getByRole('button', { name: /^Tutor/ }).click();
+  await fromHome(page, 'homework-tutor');
   await expect(page.getByRole('heading', { name: 'Tutor', exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Grown-ups' }).click();
   await expect(page.getByRole('heading', { name: 'Choose a 4-digit PIN' })).toBeVisible();
@@ -118,9 +119,7 @@ test('the answer pad fits the phone: Drill with a row open, and Math with a time
   await expect(page.getByRole('heading', { name: 'Hey, Rowan!' })).toBeVisible();
 
   // --- Drill on x4: the last row, so the list has been scrolled to reach it; the pad is all in the window once it opens ---
-  const tile = page.getByRole('button', { name: /^Times tables/ });
-  await tile.scrollIntoViewIfNeeded();
-  await tile.click();
+  await fromHome(page, 'times-tables');
   await page.getByRole('button', { name: 'Drill the ×4 table' }).click();
   const drillRows = page.getByRole('list', { name: 'Drill the 4 times table' });
   await expect(drillRows.getByRole('listitem')).toHaveCount(13);
@@ -147,7 +146,7 @@ test('the answer pad fits the phone: Drill with a row open, and Math with a time
   await page.getByRole('button', { name: 'Go back' }).click();
   await page.getByRole('button', { name: 'Go back' }).click();
   await expect(page.getByRole('heading', { name: 'Hey, Rowan!' })).toBeVisible();
-  await page.getByRole('button', { name: /^Math/ }).click();
+  await fromHome(page, 'math');
   await expect(page.getByRole('heading', { name: 'Math' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Not sure' })).toBeVisible();
   await insideTheWindow('Math: Check', page.getByRole('button', { name: 'Check' }));

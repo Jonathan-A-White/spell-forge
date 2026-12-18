@@ -14,6 +14,7 @@
 import { expect, test, type CDPSession, type Locator, type Page } from '@playwright/test';
 import { shot } from '../shot';
 import { leaveTheDoor } from '../door';
+import { fromHome } from '../from-home';
 import { noTapGuard } from '../tap-guard';
 import { TIMES_TABLES, mathsGraph } from '../../../src/learn/maths';
 import { VIEW_WIDTH, pegCenter, type Fact } from '../../../src/worlds/maths/playground/array-board';
@@ -60,7 +61,7 @@ async function aWrongTwoByFour(page: Page): Promise<void> {
   await expect(page.getByRole('heading', { name: 'Hey, Rowan!' })).toBeVisible();
 
   // Grown-ups (the PIN gate, set the first time) > Math: where to start (so Math asks the tables) > Math: Times tables, tick x4
-  await page.getByRole('button', { name: /^Tutor/ }).click();
+  await fromHome(page, 'homework-tutor');
   await expect(page.getByRole('heading', { name: 'Tutor', exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Grown-ups' }).click();
   await expect(page.getByRole('heading', { name: 'Choose a 4-digit PIN' })).toBeVisible();
@@ -93,7 +94,7 @@ async function aWrongTwoByFour(page: Page): Promise<void> {
   await page.getByRole('button', { name: /Back/ }).click();
   await page.getByRole('button', { name: 'Go back' }).click();
   await expect(page.getByRole('heading', { name: 'Hey, Rowan!' })).toBeVisible();
-  await page.getByRole('button', { name: /^Math/ }).click();
+  await fromHome(page, 'math');
   await expect(page.getByRole('heading', { name: 'Math' })).toBeVisible();
 
   // every question but 2 × 4 is passed with "Not sure"; 2 × 4 is answered 9
@@ -476,7 +477,7 @@ test('"Playground" sits in the heading row of the Times tables list, opens 2 × 
     });
     localStorage.setItem(`sf-maths-keep:${profileId}`, JSON.stringify({ placement: null, tries: {}, tables: [1, 2, 5] }));
   });
-  await page.getByRole('button', { name: /^Math/ }).click();
+  await fromHome(page, 'math');
   await expect(page.getByRole('heading', { name: 'Math' })).toBeVisible();
   // with a table open Math's heading carries the focus selector: Times tables asks sets, and "See the tables" on the start card is the way to the list
   await page.getByRole('button', { name: 'Times tables' }).click();

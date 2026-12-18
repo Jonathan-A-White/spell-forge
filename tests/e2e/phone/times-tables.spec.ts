@@ -7,6 +7,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { shot } from '../shot';
 import { leaveTheDoor } from '../door';
+import { fromHome } from '../from-home';
 import { noTapGuard } from '../tap-guard';
 
 test.use({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block' });
@@ -100,7 +101,7 @@ test('the Times tables screen: the list, its chips, a lock with its reason and L
   await keepTheTables(page);
 
   // --- The way in: Home, Math, and the Times tables button above Math ---
-  await page.getByRole('button', { name: /^Math/ }).click();
+  await fromHome(page, 'math');
   await expect(page.getByRole('heading', { name: 'Math' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Times tables' })).toBeVisible();
   await expect(page.getByText('One moment...')).toBeHidden();
@@ -230,7 +231,7 @@ test('Make ×4 solid: the aimed round and its solid ending, at 390x844', async (
   await keepTheAimedTables(page);
 
   // --- The list: a quiet "Make ×4 solid" on the open table that is not solid, and on no solid one ---
-  await page.getByRole('button', { name: /^Math/ }).click();
+  await fromHome(page, 'math');
   await page.getByRole('button', { name: 'Times tables' }).click();
   await page.getByRole('button', { name: 'See the tables' }).click();
   await expect(page.getByTestId('table-4').getByRole('button', { name: 'Make ×4 solid' })).toBeVisible();
@@ -366,7 +367,7 @@ test('"All my facts": the square of every fact, its words and the facts to look 
   await keepTheFacts(page);
 
   // --- The list: the name, "Playground" and "All my facts" share the heading's row, inside the window ---
-  await page.getByRole('button', { name: /^Math/ }).click();
+  await fromHome(page, 'math');
   await page.getByRole('button', { name: 'Times tables' }).click();
   await page.getByRole('button', { name: 'See the tables' }).click();
   const heading = (await page.getByRole('heading', { name: 'Times tables' }).boundingBox())!;
@@ -415,7 +416,7 @@ test('A set of 10: the start card, ten questions with their place in the heading
   await keepTheAimedTables(page);
 
   // --- The focus is on: Math opens on the start card, the selector in the heading's row ---
-  await page.getByRole('button', { name: /^Math/ }).click();
+  await fromHome(page, 'math');
   await page.getByRole('button', { name: 'Times tables' }).click();
   await expect(page.getByText('10 questions')).toBeVisible();
   await selectorIsInTheHeadingRow(page);
@@ -469,7 +470,7 @@ test('Time me: the ready card, a question and an end with a best, at 390x844', a
   await keepTheTimedTables(page);
 
   // --- The list: his best beside Solid, and a quiet Time me on every solid table (with a table open, Math's selector comes first: Times tables, then See the tables) ---
-  await page.getByRole('button', { name: /^Math/ }).click();
+  await fromHome(page, 'math');
   await page.getByRole('button', { name: 'Times tables' }).click();
   await page.getByRole('button', { name: 'See the tables' }).click();
   await expect(page.getByTestId('table-3')).toContainText('best 60 s');
