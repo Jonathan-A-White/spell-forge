@@ -12,6 +12,7 @@ import {
   openWorld,
   viewAtRoute,
   WORLD_ENTRY,
+  type ViewId,
 } from '../../src/shell/worlds';
 
 // The hidden BSV Debug screen's id, built in pieces so a grep for the deleted screen finds nothing.
@@ -43,9 +44,9 @@ const ADDED = [
   'times-tables', // the Times tables screen: the list x0 to x12, locks and Learn (mw-g2cslw4.4)
 ];
 
-describe('worlds.ts: the four worlds and the route of every kept view', () => {
-  it('names the four worlds', () => {
-    expect(WORLDS.map((w) => w.id)).toEqual(['front-door', 'spelling', 'maths', 'grown-ups']);
+describe('worlds.ts: the five worlds and the route of every kept view', () => {
+  it('names the five worlds', () => {
+    expect(WORLDS.map((w) => w.id)).toEqual(['front-door', 'spelling', 'maths', 'rewards', 'grown-ups']);
   });
 
   it('keeps every view App.tsx had, except the ones dropped on purpose', () => {
@@ -88,6 +89,19 @@ describe('worlds.ts: the four worlds and the route of every kept view', () => {
     const open = vi.fn();
     expect(openWorld('front-door', open)).toBe(true);
     expect(open).toHaveBeenCalledExactlyOnceWith('door');
+  });
+
+  it("AC1: Games, the collection, the coin history and the calendar are in the world 'rewards' at /rewards/<id>, ids kept", () => {
+    for (const id of ['practice-games', 'monster-stable', 'coin-history', 'practice-calendar']) {
+      expect(viewWorld(id as ViewId)).toBe('rewards');
+      expect(viewRoute(id as ViewId)).toBe(`/rewards/${id}`);
+      expect(viewAtRoute(`/spelling/${id}`)).toBeUndefined();
+      const open = vi.fn();
+      expect(openView(id, open)).toBe(true);
+      expect(open).toHaveBeenCalledExactlyOnceWith(id);
+    }
+    expect(WORLD_ENTRY.rewards).toBeUndefined();
+    expect(openWorld('rewards', vi.fn())).toBe(false);
   });
 
   it('openView(id) opens each kept screen by id, and by route', () => {

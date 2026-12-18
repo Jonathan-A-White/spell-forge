@@ -83,6 +83,8 @@ Every feature is a folder under `src/features/`; the screens are reached only fr
 |---|---|---|---|
 | `src/App.tsx` (1324 lines), `src/main.tsx`, `src/error-boundary.tsx`, `src/version.ts` | Mount the app: load the database and the profile, hold the state of every screen, pick the screen by `view`, and carry out every action a screen asks for | `src/App.tsx` exports `App`; `type AppView` names 28 screens; 18 lines use `useState` and 30 use `useCallback`; the handlers (`selectProfile`, `handleSessionEnd`, `handleSaveList`, `handleQrImport`, `handleSaveTestResults`, `handleExportProfile`, the profile archive/restore/delete set) are all defined in it | every module above; it imports into features by file in 23 places (`src/features/word-lists/list-editor.tsx`, `src/features/practice/practice-screen.tsx`) as well as by barrel |
 
+Since mw-9m54psq.8 the screens are drawn by five worlds (`src/shell/worlds.ts`): the front door, Spelling, Math, Rewards and Grown-ups. The rewards world, `src/shell/screens/rewards.tsx`, draws Games, the collection, the coin history and the calendar (`practice-games`, `monster-stable`, `coin-history`, `practice-calendar`, routes `/rewards/<id>`; they were `/spelling/<id>`, and a kept place at an old route is let go by `src/shell/last-route.ts`). It has no entry screen and is not one of the tutor's `TALK_WORLDS`.
+
 Observed dependency facts (from the import statements at the base commit):
 
 - Engines (`src/core/`, `src/accessibility/`, `src/themes/`, `src/ocr/`, `src/i18n/`) import only `src/contracts/`, `src/i18n/` or each other; none imports a feature. That is a healthy layering, and it is why a core change rarely collides with a screen change.

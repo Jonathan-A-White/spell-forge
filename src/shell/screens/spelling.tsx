@@ -1,10 +1,9 @@
-// src/shell/screens/spelling.tsx: the spelling world's screens: practice, games, quiz, learning, the word lists and
-// their editor, tests, the monster stable, coins and the calendar.
+// src/shell/screens/spelling.tsx: the spelling world's screens: practice, quiz, learning, the word lists and
+// their editor and tests. The rewards screens are the rewards world's (screens/rewards.tsx).
 import type { TestResult } from '../../contracts/types';
 import { ProgressView } from '../../features/dashboard/progress-view';
-import { WordDetailView, CoinHistory, PracticeCalendar } from '../../features/dashboard';
+import { WordDetailView } from '../../features/dashboard';
 import { PracticeScreen } from '../../features/practice/practice-screen';
-import { PracticeGames } from '../../features/practice/practice-games';
 import { QuizScreen } from '../../features/practice/quiz-screen';
 import { LearningScreen } from '../../features/learning';
 import { ListEditor } from '../../features/word-lists/list-editor';
@@ -16,11 +15,9 @@ import { RecordTestResults } from '../../features/word-lists/record-test-results
 import { TestHistory } from '../../features/word-lists/test-history';
 import { TestResultDetail } from '../../features/word-lists/test-result-detail';
 import { TroubleWords } from '../../features/word-lists/trouble-words';
-import { MonsterStable } from '../../features/rewards/monster-stable';
-import { monsterCollection } from '../../features/rewards';
 import { SpellingWorld as Spelling } from '../../worlds/spelling';
 import { useApp } from '../app-state';
-import { openView, type ViewId } from '../worlds';
+import type { ViewId } from '../worlds';
 
 /** The words missed on tests, most missed first. */
 function troubleWordsOf(testResults: TestResult[]) {
@@ -88,23 +85,6 @@ export function SpellingWorld({ view }: { view: ViewId | null }) {
           onSessionEnd={(log) => { app.handleSessionEnd(log); app.setPracticeWordFilter(null); }}
           onStatsUpdate={app.handleStatsUpdate}
           onBack={goBack}
-          onSpeak={onSpeak}
-          audioBusy={audioBusy}
-        />
-      );
-
-    case 'practice-games':
-      return (
-        <PracticeGames
-          profile={activeProfile}
-          activeList={app.activeList}
-          allWords={app.activeWords}
-          coinBalance={app.coinBalance}
-          allMastered={app.allMastered}
-          onSpendCoin={app.handleSpendCoin}
-          onSessionEnd={app.handleSessionEnd}
-          onBack={goBack}
-          onGoLearn={() => setView('learning')}
           onSpeak={onSpeak}
           audioBusy={audioBusy}
         />
@@ -289,31 +269,6 @@ export function SpellingWorld({ view }: { view: ViewId | null }) {
           existingListNames={wordLists.filter((l) => !l.archived).map((l) => l.name)}
         />
       );
-
-    case 'monster-stable':
-      return (
-        <MonsterStable
-          profile={activeProfile}
-          collection={monsterCollection.getCollection(activeProfile.id)}
-          onBack={goBack}
-        />
-      );
-
-    case 'coin-history':
-      return (
-        <CoinHistory
-          profileId={activeProfile.id}
-          coinBalance={app.coinBalance}
-          allStats={app.activeStats}
-          activeWordCount={app.activeWords.length}
-          onBack={goBack}
-          onNavigate={(v, wordFilter) => { if (wordFilter) app.setPracticeWordFilter(wordFilter); openView(v, setView); }}
-          onAddWords={() => editList(null)}
-        />
-      );
-
-    case 'practice-calendar':
-      return <PracticeCalendar profileId={activeProfile.id} streakData={app.streakData} onBack={goBack} />;
 
     default:
       return null;
