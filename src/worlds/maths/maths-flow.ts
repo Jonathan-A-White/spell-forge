@@ -13,35 +13,30 @@ import { below, review, setLevel, teach, type Graph, type GraphStore } from 'lea
 import { missedLast } from '../../learn/fresh-store';
 import { triesSolid } from '../../learn/solid-rule';
 import {
+  MATHS_FAMILIES,
+  TIMES,
   TIMES_TABLES,
-  allTablesSolid,
   checkAnswer,
-  factKey,
-  factOf,
   makeProblems,
   mathsGraph,
-  SET_RULES,
-  openNext,
-  pickSet,
   problemKey,
-  recordTableTry,
   rightsToSolid,
-  tableLevels,
-  tidyTables,
-  timesFact,
+  type MathsFamily,
   type MathsItem,
   type MathsNode,
   type RowMark,
   type SetPool,
 } from '../../learn/maths';
+import { allTablesSolid, factItem, factKey, levelsOf, openNext, pickSet, readFact, recordTableTry, tidyTables } from '../../learn/table-family';
 import type { Earning } from '../../rewards';
 import { memoryFactStore, noteAnswers, type FactStore } from './fact-store';
+import { familyPartOf, withFamilyPart } from './family-store';
 import { answerEarnings, factChanged, type FactHappened, type Happened } from './maths-earnings';
-import type { MathsKept, MathsKeep } from './maths-store';
+import type { FamilyPart, MathsKept, MathsKeep } from './maths-store';
 import { withMarks } from './table-path-store';
-import { drillItem, redRoundOrder, redRowsOf } from './times-tables-list';
+import { drillItem, redRoundOrder, redRowsOf, rowOfFact } from './times-tables-list';
 
-export { DEFAULT_SET_POOL, focusOf, memoryKeep, setPoolOf, storageGraphStore, storageKeep, timingOn } from './maths-store';
+export { DEFAULT_SET_POOL, familiesOpen, focusOf, focusedFamily, memoryKeep, setPoolOf, storageGraphStore, storageKeep, timingOn } from './maths-store';
 export type { MathsKept, MathsKeep } from './maths-store';
 
 /** The form every item of this story is put in: a problem and a box for the answer. The hear, see and do forms (19b) register beside it. */
@@ -160,6 +155,16 @@ export interface MathsFlowDeps {
    * it: each graded times fact is written through `noteAnswers`, load, change and save at that answer.
    */
   facts?: FactStore;
+  /**
+   * Where the facts of a family other than times are kept: its own value, sf-maths-facts.<id>:<profileId> (family-store.ts, `familyFactStore`); one in memory for each
+   * family, lasting as long as the flow, when absent. The times tables' are `facts`.
+   */
+  familyFacts?: (family: MathsFamily) => FactStore;
+  /**
+   * The table families of Math (MATHS_FAMILIES when absent): the node of a question names its family by this registry (a family's `nodeId`), and its tries, marks and
+   * facts are that family's. The family of an aim is in it whether or not it is given here.
+   */
+  families?: readonly MathsFamily[];
   /** The child's seen ledger (src/learn/fresh-store.ts); one in memory, lasting as long as the flow, when absent. */
   fresh?: FreshStore;
   graph?: Graph<MathsNode>;
@@ -179,8 +184,10 @@ export interface MathsFlowDeps {
    * Or `{ red: table }`, "Math on my red rows" (mw-g2cslw4.106): only the table's look-again and nearly rows, shuffled, each asked twice and never the same fact twice running (a single
    * row has one solid fact of the table between its two askings). The second asking is not a repeat: the round decides a row's mark itself (both right with no hint is Know it, one right
    * is Nearly, none is look again), each answer writes its fact record as any Math answer does, and no try is written toward solid. A table that is not open is asked nothing.
+   *
+   * Each aim is of one table family, its `family` (the times tables when absent): its tables, its node's rule, its part of the keep and its facts (docs/kestrel-home.md, section 2).
    */
-  aim?: { table: number } | { set: SetPool; size?: number } | { red: number };
+  aim?: ({ table: number } | { set: SetPool; size?: number } | { red: number }) & { family?: MathsFamily };
 }
 
 /** What a grown-up placement needs: the child's graph store and keep, the graph and the clock (Date.now when absent). */
@@ -219,16 +226,17 @@ export async function placeAt(deps: PlaceAtDeps, nodeId: string): Promise<void> 
 }
 
 /**
- * A grown-up's choice of the times tables open for the child (Grown-ups > Math: times tables): 'times-tables' asks only these, and the next opens
- * itself when the newest is solid. No tables at all goes back to the mix 'times-tables' asked before there were tables. Tries already kept stay.
+ * A grown-up's choice of a family's tables open for the child (Grown-ups > Math: Times tables, and a row for each family): its node asks only these, and the next opens
+ * itself when the newest is solid. No tables at all goes back to the mix 'times-tables' asked before there were tables. Tries already kept stay. The times tables'
+ * are the keep's top-level `tables`, any other family's its `families.<id>` (family-store.ts, the lens).
  */
-export async function setOpenTables(keep: MathsKeep, tables: readonly number[]): Promise<void> {
+export async function setOpenTables(keep: MathsKeep, tables: readonly number[], family: MathsFamily = TIMES): Promise<void> {
   const kept = await keep.load();
-  const open = tidyTables(tables);
-  const next: MathsKept = { ...kept };
+  const open = tidyTables(family, tables);
+  const next: FamilyPart = { ...familyPartOf(kept, family) };
   if (open.length > 0) next.tables = open;
   else delete next.tables;
-  await keep.save(next);
+  await keep.save(withFamilyPart(kept, family, next));
 }
 
 /** Which tables a set of 10 draws on (Grown-ups > Math: Sets of 10 draw on, and the start card): loads the keep, changes `sets` and saves. The default is `DEFAULT_SET_POOL`, read by `setPoolOf`. */
@@ -247,10 +255,10 @@ export async function setTiming(keep: MathsKeep, on: boolean): Promise<void> {
 }
 
 /**
- * The focus (the Math screen's selector, and Grown-ups > Math: Only times tables in Math): 'times-tables' asks only sets of times facts, null is all of Math. Turning it on notes the
- * day from `now` as `focusSince` (a focus already on keeps the day it was turned on); turning it off removes both. Loads the keep, changes its own two fields and saves.
+ * The focus (the Math screen's selector, and Grown-ups > Math: Only times tables in Math): a family's node ('times-tables' asks only sets of times facts), null is all of Math. Turning it
+ * on notes the day from `now` as `focusSince` (a focus already on keeps the day it was turned on); turning it off removes both. Loads the keep, changes its own two fields and saves.
  */
-export async function setFocus(keep: MathsKeep, focus: 'times-tables' | null, now: () => number = Date.now): Promise<void> {
+export async function setFocus(keep: MathsKeep, focus: string | null, now: () => number = Date.now): Promise<void> {
   const kept = await keep.load();
   const next: MathsKept = { ...kept };
   if (focus === null) {
@@ -268,10 +276,11 @@ export async function setFocus(keep: MathsKeep, focus: 'times-tables' | null, no
  * wrong, and only then: rights there never count, so practice cannot make a table solid and cannot open the next one (the next opens through Math, as before).
  * The miss goes on the end of the table's own tries, cut to the node's `of`, so it can take a solid table back to learning but never the other way.
  */
-export async function recordTableMiss(keep: MathsKeep, table: number): Promise<void> {
+export async function recordTableMiss(keep: MathsKeep, table: number, family: MathsFamily = TIMES): Promise<void> {
   const kept = await keep.load();
-  const rule = (mathsGraph.byId.get(TIMES_TABLES) as MathsNode).solid;
-  await keep.save({ ...kept, tableTries: recordTableTry(kept.tableTries ?? {}, table, false, rule.of) });
+  const rule = (mathsGraph.byId.get(family.nodeId) as MathsNode).solid;
+  const part = familyPartOf(kept, family);
+  await keep.save(withFamilyPart(kept, family, { ...part, tableTries: recordTableTry(family, part.tableTries ?? {}, table, false, rule.of) }));
 }
 
 /** 'Redo the placement test': forgets the placement, so the child's next entry runs it again (it does not ask what is solid already). */
@@ -290,6 +299,31 @@ interface Queued {
   repeat?: boolean;
 }
 
+/** The key of a fact from its two numbers as a problem writes them ('4 × 7' is '4x7'; in a family that commutes the smaller comes first). */
+const writtenKey = (family: MathsFamily, [left, right]: readonly [number, number]): string =>
+  family.commutes ? `${Math.min(left, right)}${family.code}${Math.max(left, right)}` : `${left}${family.code}${right}`;
+
+const gcd = (a: number, b: number): number => (b === 0 ? a : gcd(b, a % b));
+
+/**
+ * The item at an index when only the `open` tables of a family are asked, as the times node's `openItem` does for times (timesItem): the tables take turns, and each table goes
+ * through its own rows, all of them before any comes round again, then (in a family that commutes) each the other way round.
+ */
+function familyOpenItem(family: MathsFamily): (index: number, open: readonly number[]) => MathsItem {
+  const rows = family.rows.length;
+  const step = [5, 7, 3, 1].find((n) => gcd(n, rows) === 1) ?? 1;
+  return (index, open) => {
+    const n = Math.max(open.length, 1);
+    const table = open[index % n] ?? family.order[0] ?? (family.tables[0] as number);
+    const k = Math.floor(index / n);
+    const row = family.rows[(k * step + 3) % rows] as number;
+    return factItem(family, factKey(family, table, row), table, family.commutes && Math.floor(k / rows) % 2 === 1);
+  };
+}
+
+/** The node a family's tables are asked of: the times node asks through its own `openItem`, as it always did; any other family's node through the family's rows. */
+const askingNode = (family: MathsFamily, node: MathsNode): MathsNode => (family.id === TIMES.id && node.openItem ? node : { ...node, openItem: familyOpenItem(family) });
+
 /** The mark a row of a red round ends on, from its two askings (each 'known' for a right with no hint, 'nearly' for a right after a hint, 'missed'): both Know it is Know it, one right is Nearly, none is look again. */
 function redMarkOf(askings: readonly RowMark[]): RowMark {
   if (askings.every((how) => how === 'known')) return 'known';
@@ -304,6 +338,23 @@ export function createMathsFlow(deps: MathsFlowDeps): MathsFlow {
   const now = deps.now ?? Date.now;
   const seedOf = (): number => deps.seed ?? Math.floor(now() / 1000);
 
+  // The families: the aim's (times when it names none), and the registry a question's node is looked up in, the aim's family first
+  const aimFamily = deps.aim?.family ?? TIMES;
+  const registry: readonly MathsFamily[] = [aimFamily, ...(deps.families ?? MATHS_FAMILIES).filter((family) => family.id !== aimFamily.id)];
+  /** The family a node's tables are of, or undefined for a node that is no family's. */
+  const familyOf = (nodeId: string): MathsFamily | undefined => registry.find((family) => family.nodeId === nodeId);
+  /** The facts of a family: the times tables' are `facts`, any other family's its own store. */
+  const otherFacts = new Map<string, FactStore>();
+  const factsOf = (family: MathsFamily): FactStore => {
+    if (family.id === TIMES.id) return facts;
+    let store = otherFacts.get(family.id);
+    if (!store) {
+      store = deps.familyFacts?.(family) ?? memoryFactStore();
+      otherFacts.set(family.id, store);
+    }
+    return store;
+  };
+
   /**
    * The item maker for the kit: a node's problems, `count` of them from a place in its generator that the seed picks, outside the node's seen
    * ledger. A node whose generator has no problem left that he has not seen (a few nodes make only a handful) starts its ledger over, so that it
@@ -312,12 +363,14 @@ export function createMathsFlow(deps: MathsFlowDeps): MathsFlow {
   const itemMaker = (useTables: boolean): ItemMaker<MathsItem> => async (node, ask) => {
     const maths = node as MathsNode;
     const avoid = ask.avoid ?? [...(await fresh.getAsked(maths.id))];
-    // the times tables a grown-up has open (none: the node as it always was); the placement test never narrows to them
-    const open = useTables && maths.openItem ? (await load()).tables : undefined;
-    let made = makeProblems(maths, { count: ask.count, seed: ask.seed, avoid, open });
+    // the tables of the node's family a grown-up has open (none: the node as it always was); the placement test never narrows to them
+    const family = useTables ? familyOf(maths.id) : undefined;
+    const open = family ? familyPartOf(await load(), family).tables : undefined;
+    const asking = family ? askingNode(family, maths) : maths;
+    let made = makeProblems(asking, { count: ask.count, seed: ask.seed, avoid, open });
     if (avoid.length > 0 && !made.some((m) => m.fresh)) {
       await fresh.putAsked(maths.id, []);
-      made = makeProblems(maths, { count: ask.count, seed: ask.seed, open });
+      made = makeProblems(asking, { count: ask.count, seed: ask.seed, open });
     }
     return made.map(({ index, item }) => ({ key: `${maths.id}:${index}${open && open.length > 0 ? `:t${open.join('.')}` : ''}`, form: TYPE_FORM, payload: item }));
   };
@@ -371,7 +424,9 @@ export function createMathsFlow(deps: MathsFlowDeps): MathsFlow {
   const aim = deps.aim && 'table' in deps.aim ? deps.aim : undefined;
   const setAim = deps.aim && 'set' in deps.aim ? deps.aim : undefined;
   const redAim = deps.aim && 'red' in deps.aim ? deps.aim : undefined;
-  const timesNode = graph.byId.get(TIMES_TABLES) as MathsNode | undefined;
+  const aimNode = graph.byId.get(aimFamily.nodeId) as MathsNode | undefined;
+  /** The aim's family's part of the keep: its open tables, tries and marks. */
+  const aimPart = async (): Promise<FamilyPart> => familyPartOf(await load(), aimFamily);
   let aimAsked = 0;
   let aimMade = false;
   // The round of a set: the picked questions' count, its first askings that went right, and whether its questions have been picked
@@ -386,13 +441,13 @@ export function createMathsFlow(deps: MathsFlowDeps): MathsFlow {
   let redMade = false;
   const redGot = new Map<number, RowMark[]>();
 
-  const aimOpen = async (): Promise<boolean> => !!aim && (await load()).tables?.includes(aim.table) === true;
-  const aimTries = async (): Promise<boolean[]> => (aim ? (await load()).tableTries?.[String(aim.table)] ?? [] : []);
+  const aimOpen = async (): Promise<boolean> => !!aim && (await aimPart()).tables?.includes(aim.table) === true;
+  const aimTries = async (): Promise<boolean[]> => (aim ? (await aimPart()).tableTries?.[String(aim.table)] ?? [] : []);
 
   /** Has the aimed round come to its end: at solid, after the last of `of` first askings, or when the steps left are more than the askings left. */
   async function aimOver(): Promise<boolean> {
-    if (!aim || !timesNode) return true;
-    const rule = timesNode.solid;
+    if (!aim || !aimNode) return true;
+    const rule = aimNode.solid;
     const toGo = rightsToSolid(await aimTries(), rule);
     return toGo === 0 || aimAsked >= rule.of || toGo > rule.of - aimAsked;
   }
@@ -402,15 +457,17 @@ export function createMathsFlow(deps: MathsFlowDeps): MathsFlow {
    * `of` of the table's problems are fresh the table's own problems are taken off the seen ledger first (the other tables' stay), and every asking of the round can count.
    */
   async function makeAimedQueue(): Promise<void> {
-    const node = timesNode as MathsNode;
+    const node = aimNode as MathsNode;
+    const asking = askingNode(aimFamily, node);
+    const itemAt = asking.openItem as NonNullable<MathsNode['openItem']>;
     const table = (aim as { table: number }).table;
-    const mine = new Set(Array.from({ length: 2 * 13 }, (_, i) => problemKey(timesFact(table, i))));
+    const mine = new Set(Array.from({ length: 2 * aimFamily.rows.length }, (_, i) => problemKey(itemAt(i, [table]))));
     let avoid = [...(await fresh.getAsked(node.id))];
     if ([...mine].filter((key) => !avoid.includes(key)).length < node.solid.of) {
       avoid = avoid.filter((key) => !mine.has(key));
       await fresh.putAsked(node.id, avoid);
     }
-    const made = makeProblems(node, { count: node.solid.of, seed: seedOf(), avoid, open: [table] });
+    const made = makeProblems(asking, { count: node.solid.of, seed: seedOf(), avoid, open: [table] });
     queue = made.map(({ index, item }) => ({ role: 'frontier' as const, entry: { key: `${node.id}:${index}:t${table}`, form: TYPE_FORM, payload: item, nodeId: node.id } }));
     aimMade = true;
   }
@@ -430,9 +487,12 @@ export function createMathsFlow(deps: MathsFlowDeps): MathsFlow {
   async function makeSetQueue(): Promise<void> {
     if (setMade || !setAim) return;
     setMade = true;
-    const node = timesNode as MathsNode;
-    const rules = { ...SET_RULES, ...(setAim.size === undefined ? {} : { size: setAim.size }) };
-    const picks = pickSet({ pool: setAim.set, levels: tableLevels(await load()), facts: (await facts.load()).facts, now: now(), seed: seedOf(), rules });
+    const node = aimNode as MathsNode;
+    const rules = { ...aimFamily.rules.sets, ...(setAim.size === undefined ? {} : { size: setAim.size }) };
+    // the tables' levels by the rule of the family's node in the maths graph, as the list reads them
+    const rule = ((mathsGraph.byId.get(aimFamily.nodeId) as MathsNode | undefined) ?? node).solid;
+    const levels = levelsOf(aimFamily, await aimPart(), (tries) => triesSolid(tries, rule));
+    const picks = pickSet(aimFamily, { pool: setAim.set, levels, facts: (await factsOf(aimFamily).load()).facts, now: now(), seed: seedOf(), rules });
     const taken = new Set(picks.map((pick) => problemKey(pick.item)));
     const asked = [...(await fresh.getAsked(node.id))];
     if (asked.some((key) => taken.has(key))) await fresh.putAsked(node.id, asked.filter((key) => !taken.has(key)));
@@ -451,16 +511,16 @@ export function createMathsFlow(deps: MathsFlowDeps): MathsFlow {
   async function makeRedQueue(): Promise<void> {
     if (redMade || !redAim) return;
     redMade = true;
-    const node = timesNode as MathsNode;
-    const path = (await load()).tablePath?.[String(redAim.red)] ?? {};
-    redRows = redRowsOf(path);
-    const order = redRoundOrder(path, seedOf());
+    const node = aimNode as MathsNode;
+    const path = (await aimPart()).tablePath?.[String(redAim.red)] ?? {};
+    redRows = redRowsOf(path, aimFamily);
+    const order = redRoundOrder(path, seedOf(), aimFamily);
     redSize = order.length;
-    queue = order.map((row, i) => ({ role: 'frontier' as const, entry: { key: `${node.id}:red${i}:${row}:t${redAim.red}`, form: TYPE_FORM, payload: drillItem(redAim.red, row), nodeId: node.id } }));
+    queue = order.map((row, i) => ({ role: 'frontier' as const, entry: { key: `${node.id}:red${i}:${row}:t${redAim.red}`, form: TYPE_FORM, payload: drillItem(redAim.red, row, aimFamily), nodeId: node.id } }));
   }
 
   async function redQuestion(): Promise<MathsQuestion | null> {
-    if (!redAim || (await load()).tables?.includes(redAim.red) !== true) return null;
+    if (!redAim || (await aimPart()).tables?.includes(redAim.red) !== true) return null;
     await makeRedQueue();
     const next = queue.shift();
     return next ? questionOf('frontier', next.entry.key, next.entry.payload, next.entry.nodeId) : null;
@@ -510,13 +570,14 @@ export function createMathsFlow(deps: MathsFlowDeps): MathsFlow {
    * too). It goes into the flow's own copy of the keep and its own save, never through table-path-store's writers: the flow saves its copy whole, which would wipe it.
    */
   async function markTableRow(question: MathsQuestion, right: boolean, hinted: boolean): Promise<void> {
+    const family = familyOf(question.nodeId) ?? TIMES;
     const table = question.item.table;
-    const fact = table === undefined ? null : factOf(question.item.problem);
+    const fact = table === undefined ? null : readFact(family, question.item.problem);
     if (table === undefined || !fact) return;
-    const row = fact[0] === table ? fact[1] : fact[0];
-    if (fact[0] !== table && fact[1] !== table) return;
+    const row = rowOfFact(family, table, writtenKey(family, fact));
+    if (row === undefined) return;
     const answer: RowMark = !right ? 'missed' : hinted || question.repeat ? 'nearly' : 'known';
-    await save(withMarks(await load(), table, { [String(row)]: answer }));
+    await save(withMarks(await load(), table, { [String(row)]: answer }, family));
   }
 
   /**
@@ -525,10 +586,12 @@ export function createMathsFlow(deps: MathsFlowDeps): MathsFlow {
    * change and save at this answer (`noteAnswers`): the flow keeps no copy of the facts, so a save of the keep cannot undo it.
    */
   async function noteTimesFact(question: MathsQuestion, right: boolean, hinted: boolean): Promise<Pick<Happened, 'how' | 'fact'> | undefined> {
-    const fact = factOf(question.item.problem);
+    // a fact of the question's node's family, written to that family's facts; a problem of a node that is no family's is read as a times fact, as it always was
+    const family = familyOf(question.nodeId) ?? TIMES;
+    const fact = readFact(family, question.item.problem);
     if (!fact) return undefined;
     const how = right && (hinted || question.repeat) ? 'helped' : 'recalled';
-    const [changed] = await noteAnswers(facts, [{ fact: factKey(fact[0], fact[1]), right, how }], now());
+    const [changed] = await noteAnswers(factsOf(family), [{ fact: writtenKey(family, fact), right, how }], now(), family);
     return { how, ...(changed ? { fact: factChanged(changed) as FactHappened } : {}) };
   }
 
@@ -549,8 +612,8 @@ export function createMathsFlow(deps: MathsFlowDeps): MathsFlow {
     const table = (redAim as { red: number }).red;
     const noted = await noteTimesFact(question, right, hinted);
     const said = happened(question, right, hinted, noted);
-    const fact = factOf(question.item.problem);
-    const row = fact ? (fact[0] === table ? fact[1] : fact[0]) : undefined;
+    const fact = readFact(aimFamily, question.item.problem);
+    const row = fact ? rowOfFact(aimFamily, table, writtenKey(aimFamily, fact)) : undefined;
     if (row === undefined || !redRows.includes(row)) {
       await markTableRow(question, right, hinted);
       return said;
@@ -562,8 +625,9 @@ export function createMathsFlow(deps: MathsFlowDeps): MathsFlow {
       return said;
     }
     const k = await load();
-    const entry = k.tablePath?.[String(table)] ?? {};
-    await save({ ...k, tablePath: { ...k.tablePath, [String(table)]: { ...entry, rows: { ...entry.rows, [String(row)]: redMarkOf(askings) } } } });
+    const part = familyPartOf(k, aimFamily);
+    const entry = part.tablePath?.[String(table)] ?? {};
+    await save(withFamilyPart(k, aimFamily, { ...part, tablePath: { ...part.tablePath, [String(table)]: { ...entry, rows: { ...entry.rows, [String(row)]: redMarkOf(askings) } } } }));
     return said;
   }
 
@@ -588,7 +652,8 @@ export function createMathsFlow(deps: MathsFlowDeps): MathsFlow {
     const wasSolid = (await store.get(node.id))?.level === 'solid';
     // In a round of a set a question may be asked of a table that is not open (Any asks facts of two closed tables): it is the fact's answer and nothing else. What is open stays the
     // grown-up's, so no try is written for the table or the node, no table opens from it and the node is put to no review; its row's mark is not written either.
-    const closed = !!setAim && question.item.table !== undefined && !((await load()).tables ?? []).includes(question.item.table);
+    const family = familyOf(node.id);
+    const closed = !!setAim && question.item.table !== undefined && !((family ? familyPartOf(await load(), family).tables : undefined) ?? []).includes(question.item.table);
     if (!closed) await markTableRow(question, right, hinted);
     const noted = await noteTimesFact(question, right, hinted);
     let solidTable: number | undefined;
@@ -596,22 +661,24 @@ export function createMathsFlow(deps: MathsFlowDeps): MathsFlow {
       const k = await load();
       const counted = verdict === 'known';
       const tries = [...(k.tries[node.id] ?? []), counted].slice(-node.solid.of);
-      // the times tables a grown-up has open: the try is also the table's own, the next table opens when the newest is solid, and the node is solid
-      // only when all of ×1 to ×12 are open and solid (the node's own tries do not decide it)
-      const tabled = node.id === TIMES_TABLES && (k.tables?.length ?? 0) > 0 && question.item.table !== undefined;
+      // the tables of the node's family a grown-up has open (its part of the keep): the try is also the table's own, the next table opens by the family's order when the
+      // newest is solid, and the node is solid only when every table of the family's order is open and solid (the node's own tries do not decide it)
+      const part = family ? familyPartOf(k, family) : {};
+      const tabled = family !== undefined && (part.tables?.length ?? 0) > 0 && question.item.table !== undefined;
       const isSolid = (t: readonly boolean[]): boolean => triesSolid(t, node.solid);
-      let tableTries = k.tableTries ?? {};
-      let tables = k.tables;
+      let tableTries = part.tableTries ?? {};
+      let tables = part.tables;
       if (tabled) {
         const was = isSolid(tableTries[String(question.item.table)] ?? []);
-        tableTries = recordTableTry(tableTries, question.item.table as number, counted, node.solid.of);
+        tableTries = recordTableTry(family, tableTries, question.item.table as number, counted, node.solid.of);
         // a table made solid by this answer: it was not solid, and its own tries are solid now
         if (!was && isSolid(tableTries[String(question.item.table)] ?? [])) solidTable = question.item.table;
-        tables = openNext(k.tables as number[], tableTries, isSolid);
+        tables = openNext(family, part.tables as number[], tableTries, isSolid);
       }
-      await save({ ...k, tries: { ...k.tries, [node.id]: tries }, ...(tabled ? { tables, tableTries } : {}) });
-      const nodeSolid = tabled ? allTablesSolid(tables as number[], tableTries, isSolid) : triesSolid(tries, node.solid);
-      // learn-kit's review makes a node solid from its own schedule: a times-tables node with tables closed, or not yet solid, is not put to it
+      const withTries: MathsKept = { ...k, tries: { ...k.tries, [node.id]: tries } };
+      await save(tabled ? withFamilyPart(withTries, family, { ...part, tables, tableTries }) : withTries);
+      const nodeSolid = tabled ? allTablesSolid(family, tables as number[], tableTries, isSolid) : triesSolid(tries, node.solid);
+      // learn-kit's review makes a node solid from its own schedule: a family's node with tables closed, or not yet solid, is not put to it
       const held = tabled && !nodeSolid && !wasSolid;
       if (!held) await review(store, graph, node.id, counted, now());
       if (counted && nodeSolid && (await store.get(node.id))?.level !== 'solid') {
@@ -631,9 +698,10 @@ export function createMathsFlow(deps: MathsFlowDeps): MathsFlow {
     const table = aim ? aim.table : (question.item.table as number);
     if (!question.repeat) aimAsked += 1;
     if (setAim && !question.repeat && counted) setRight += 1;
-    const tries = aim ? await aimTries() : (await load()).tableTries?.[String(table)] ?? [];
-    const toGo = rightsToSolid(tries, (timesNode as MathsNode).solid);
-    const opened = ((await load()).tables ?? []).find((t) => !tablesBefore.includes(t));
+    const part = await aimPart();
+    const tries = aim ? await aimTries() : part.tableTries?.[String(table)] ?? [];
+    const toGo = rightsToSolid(tries, (aimNode as MathsNode).solid);
+    const opened = (part.tables ?? []).find((t) => !tablesBefore.includes(t));
     return { table, tableSolid: toGo === 0, toGo, ...(opened === undefined ? {} : { opened }) };
   }
 
@@ -654,7 +722,7 @@ export function createMathsFlow(deps: MathsFlowDeps): MathsFlow {
         const placing = question.stage === 'placement';
         const placementOver = placing ? await placementAnswered(counted) : false;
         if (placing) await markAsked(fresh, question.nodeId, problemKey(question.item));
-        const before = aim || setAim ? [...((await load()).tables ?? [])] : [];
+        const before = aim || setAim ? [...((await aimPart()).tables ?? [])] : [];
         let verdict: Verdict | undefined;
         let said: Happened;
         if (placing) said = { right, how: counted ? 'recalled' : 'helped' };
@@ -674,16 +742,16 @@ export function createMathsFlow(deps: MathsFlowDeps): MathsFlow {
       serial(async () => {
         if (redAim) {
           await makeRedQueue();
-          const rows = ((await load()).tablePath?.[String(redAim.red)]?.rows ?? {}) as Record<string, RowMark>;
-          return { red: redAim.red, rows: redRows.length, size: redSize, asked: redAsked, green: redRows.filter((row) => rows[String(row)] === 'known').length, left: redRowsOf({ rows }).length };
+          const rows = ((await aimPart()).tablePath?.[String(redAim.red)]?.rows ?? {}) as Record<string, RowMark>;
+          return { red: redAim.red, rows: redRows.length, size: redSize, asked: redAsked, green: redRows.filter((row) => rows[String(row)] === 'known').length, left: redRowsOf({ rows }, aimFamily).length };
         }
         if (setAim) {
           await makeSetQueue();
           return { pool: setAim.set, size: setSize, asked: aimAsked, right: setRight };
         }
-        if (!aim || !timesNode) return null;
-        const { right, of } = timesNode.solid;
-        return { table: aim.table, right, of, toGo: rightsToSolid(await aimTries(), timesNode.solid), asked: aimAsked };
+        if (!aim || !aimNode) return null;
+        const { right, of } = aimNode.solid;
+        return { table: aim.table, right, of, toGo: rightsToSolid(await aimTries(), aimNode.solid), asked: aimAsked };
       }),
   };
 }

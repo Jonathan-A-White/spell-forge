@@ -3,7 +3,7 @@
 // per child, in localStorage: a few hundred nodes at most, read and written whole, with no network and no Dexie version of its own.
 import type { GraphStore, NodeState } from 'learn-kit/graph';
 import type { PlacementState } from 'learn-kit/drill';
-import type { Piece, RowMark, SetPool, TableTries } from '../../learn/maths';
+import { MATHS_FAMILIES, TIMES, type MathsFamily, type Piece, type RowMark, type SetPool, type TableTries } from '../../learn/maths';
 
 /** What practice and Math have shown of one table (docs/times-tables-path.md, What is kept). */
 export interface TablePath {
@@ -44,8 +44,11 @@ export interface MathsKept {
    * and by the practice screens through table-path-store.ts.
    */
   tablePath?: Record<string, TablePath>;
-  /** The one topic Math asks while this is set; absent is all of Math (docs/times-tables-path.md, Part 2). Read with `focusOf`. */
-  focus?: 'times-tables';
+  /**
+   * The one topic Math asks while this is set: a table family's node ('times-tables' is the times tables, as it always was); absent is all of Math (docs/times-tables-path.md,
+   * Part 2; docs/kestrel-home.md, How today's times code maps onto it). Read with `focusOf`, and as a family with `focusedFamily`.
+   */
+  focus?: string;
   /** What a set of 10 draws on; absent is 'solid+frontier'. Read with `setPoolOf`. */
   sets?: SetPool;
   /** false when a grown-up has switched Time me off; absent is on. Read with `timingOn`. */
@@ -62,8 +65,19 @@ export interface MathsKept {
 /** The pool a set draws on when none is kept: the list's own default (learn-kit/table's DEFAULT_EXTENT). */
 export const DEFAULT_SET_POOL: SetPool = 'solid+frontier';
 
-/** The focus a keep holds: null for all of Math. */
-export const focusOf = (kept: MathsKept): 'times-tables' | null => kept.focus ?? null;
+/** The focus a keep holds (a family's node): null for all of Math. */
+export const focusOf = (kept: MathsKept): string | null => kept.focus ?? null;
+
+/** Does a family have a table open in a keep? Its part is the top-level fields for times, `families.<id>` for any other (family-store.ts, the lens). */
+const hasOpen = (kept: MathsKept, family: MathsFamily): boolean =>
+  ((family.id === TIMES.id ? kept.tables : kept.families?.[family.id]?.tables)?.length ?? 0) > 0;
+
+/** The families of a registry with a table open, in its order: what the focus selector lists beside All math. */
+export const familiesOpen = (kept: MathsKept, families: readonly MathsFamily[] = MATHS_FAMILIES): MathsFamily[] => families.filter((family) => hasOpen(kept, family));
+
+/** The family in focus: the one whose node the keep's focus names, when it has a table open; null for all of Math (a focus with no table open asks nothing of it, as before). */
+export const focusedFamily = (kept: MathsKept, families: readonly MathsFamily[] = MATHS_FAMILIES): MathsFamily | null =>
+  familiesOpen(kept, families).find((family) => family.nodeId === kept.focus) ?? null;
 
 /** What a set of 10 draws on, the default when none is kept. */
 export const setPoolOf = (kept: MathsKept): SetPool => kept.sets ?? DEFAULT_SET_POOL;
