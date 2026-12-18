@@ -5,6 +5,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Earning } from '../../src/rewards';
 import { ALL_FACTS, factKey, noteFact, type FactAnswer, type FactKnown } from '../../src/learn/maths';
 import { noteAnswers, memoryFactStore } from '../../src/worlds/maths/fact-store';
+import type { MathsFamily } from '../../src/learn/maths';
+import { TIMES } from '../../src/learn/maths';
 import { answerEarnings, endSitting, factChanged, heldNow, madeFastLabel, noteAnswered, madeSolidLabel, sittingEarning, type Happened } from '../../src/worlds/maths/maths-earnings';
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -175,5 +177,57 @@ describe('a sitting begins at its first answer (mw-9m54psq.42)', () => {
     const said: Earning[] = [];
     endSitting(heldNow(), async (earning) => Promise.resolve(said.push(earning)));
     expect(said).toEqual([]);
+  });
+});
+
+/** A made-up family: adding. Its code 'p' and sign '+' are its own, so no id or label of times can be right for it. */
+const PLUS: MathsFamily = {
+  ...TIMES,
+  id: 'plus',
+  sign: '+',
+  code: 'p',
+  fact: (table, row) => ({ left: table, right: row, answer: table + row }),
+  words: { name: 'Adding', table: (table) => `Adding ${table}`, short: (table) => `+${table}`, said: (table, row) => `${table} plus ${row}` },
+  nodeId: 'plus-tables',
+  view: 'plus-tables',
+};
+
+describe('another family is paid under ids and words of its own (mw-9m54psq.47)', () => {
+  const fast = { key: '2p3', due: true, before: 'know-it', after: 'fast' } as const;
+
+  it('a fact made fast is mastered once, under the family id, worded with its sign', () => {
+    expect(answerEarnings({ right: true, how: 'timed', fact: fast, family: PLUS })).toEqual([
+      { kind: 'right', subject: 'maths' },
+      { kind: 'mastered', subject: 'maths', label: '2 + 3 made fast', once: 'maths:plus:2p3:fast' },
+    ]);
+  });
+
+  it('a table made solid is a set once, under the family id, worded with its own short name', () => {
+    expect(answerEarnings({ right: true, how: 'recalled', solidTable: 4, family: PLUS })).toEqual([
+      { kind: 'right', subject: 'maths' },
+      { kind: 'set', subject: 'maths', label: '+4 made solid', once: 'maths:plus:p4:solid' },
+    ]);
+  });
+
+  it('no id of another family is a times id, and a label never holds a product', () => {
+    const earnings = answerEarnings({ right: true, how: 'recalled', fact: fast, solidTable: 4, family: PLUS });
+    for (const earning of earnings) {
+      if ('once' in earning && earning.once) expect(earning.once).not.toMatch(/^maths:times:/);
+    }
+    expect(madeFastLabel('2p3', PLUS)).toBe('2 + 3 made fast');
+    expect(madeSolidLabel(4, PLUS)).toBe('+4 made solid');
+  });
+
+  it('the times tables are paid exactly as before, with the family given or not', () => {
+    const times = { key: '2x3', due: true, before: 'know-it', after: 'fast' } as const;
+    const expected = [
+      { kind: 'right', subject: 'maths' },
+      { kind: 'mastered', subject: 'maths', label: '2 × 3 made fast', once: 'maths:times:2x3:fast' },
+      { kind: 'set', subject: 'maths', label: '×4 made solid', once: 'maths:times:x4:solid' },
+    ];
+    expect(answerEarnings({ right: true, how: 'timed', fact: times, solidTable: 4 })).toEqual(expected);
+    expect(answerEarnings({ right: true, how: 'timed', fact: times, solidTable: 4, family: TIMES })).toEqual(expected);
+    expect(madeFastLabel('7x8', TIMES)).toBe('7 × 8 made fast');
+    expect(madeSolidLabel(12, TIMES)).toBe('×12 made solid');
   });
 });

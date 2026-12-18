@@ -601,6 +601,7 @@ export function createMathsFlow(deps: MathsFlowDeps): MathsFlow {
     how: noted?.how ?? (right && (hinted || question.repeat) ? 'helped' : 'recalled'),
     ...(noted?.fact ? { fact: noted.fact } : {}),
     ...(solidTable === undefined ? {} : { solidTable }),
+    ...(familyOf(question.nodeId) ? { family: familyOf(question.nodeId) as MathsFamily } : {}),
   });
 
   /**

@@ -1,11 +1,11 @@
 // src/worlds/maths/maths-earnings.ts: what Math says happened, never what it is worth (docs/kestrel-home.md, 'What Math earns, beside Spelling').
 // From one answer (how it was given, the fact's record before and after, whether its table went solid with it) the Earnings to feed `earn`
 // (src/rewards), which prices them; Math never touches a coin, the streak or the creature. The rule in one line: effort feeds the creature, proof
-// pays coins. A right answer with no hint is a 'right' (a times fact only when it was due or had no record: right today counts once); an answer by a
+// pays coins. A right answer with no hint is a 'right' (a fact only when it was due or had no record: right today counts once); an answer by a
 // chosen tile or after help is nothing; a fact made fast is 'mastered' once; a table made solid is a 'set' once. A label names the fact or the table,
 // never its product. Pure, but for payEarnings, the one place Math calls the `earn` it is given.
 import type { Earning } from '../../rewards';
-import { factLevel, mathsGraph, TIMES_TABLES, type FactHow, type FactLevel, type MathsNode, type TableTries } from '../../learn/maths';
+import { factLevel, mathsGraph, TIMES, TIMES_TABLES, type FactHow, type FactLevel, type MathsFamily, type MathsNode, type TableTries } from '../../learn/maths';
 import { triesSolid } from '../../learn/solid-rule';
 import type { FactChange, FactsKept } from './fact-store';
 
@@ -29,6 +29,8 @@ export interface Happened {
   fact?: FactHappened;
   /** The table that went solid with this answer, if one did. */
   solidTable?: number;
+  /** The family the fact and the table are of; times when absent. It words the labels and names the once ids. */
+  family?: MathsFamily;
 }
 
 /** A change of a record, as the earnings read it. */
@@ -38,20 +40,23 @@ export function factChanged(change: FactChange): FactHappened {
 
 const SUBJECT = 'maths' as const;
 
-/** '7 × 8 made fast': the fact, never its product. */
-export function madeFastLabel(key: string): string {
-  const [a, b] = key.split('x');
-  return `${a} × ${b} made fast`;
+/** '7 × 8 made fast' (times), '28 ÷ 4 made fast' (another family, by its sign and the code of its keys): the fact, never its answer. */
+export function madeFastLabel(key: string, family: Pick<MathsFamily, 'sign' | 'code'> = TIMES): string {
+  const [a, b] = key.split(family.code);
+  return `${a} ${family.sign} ${b} made fast`;
 }
 
-/** '×4 made solid'. */
-export function madeSolidLabel(table: number): string {
-  return `×${table} made solid`;
+/** '×4 made solid' (times), the family's own short name of a table for another. */
+export function madeSolidLabel(table: number, family: Pick<MathsFamily, 'words'> = TIMES): string {
+  return `${family.words.short(table)} made solid`;
 }
 
-/** The once id of a table made solid, and of a fact made fast: one each, however often it is lost and won again. */
-const solidOnce = (table: number): string => `maths:times:x${table}:solid`;
-const fastOnce = (key: string): string => `maths:times:${key}:fast`;
+/**
+ * The once id of a table made solid, and of a fact made fast: one each, however often it is lost and won again. Under the family's id and code, so the times tables'
+ * stay 'maths:times:x4:solid' and 'maths:times:4x7:fast' (what is already paid is never paid again) and no other family's is ever one of them.
+ */
+const solidOnce = (table: number, family: Pick<MathsFamily, 'id' | 'code'> = TIMES): string => `maths:${family.id}:${family.code}${table}:solid`;
+const fastOnce = (key: string, family: Pick<MathsFamily, 'id'> = TIMES): string => `maths:${family.id}:${key}:fast`;
 
 /**
  * What he already holds, as earnings, for the first open after the update (docs/kestrel-home.md, 'What he already holds is paid, once'): a 'set' for every table
@@ -79,15 +84,15 @@ export function owedEarnings(kept: { tableTries?: TableTries }, facts: FactsKept
  * for a fact that became fast, once; a 'set' for a table that became solid, once. A wrong answer, an answer after help and an answer by a chosen tile are nothing.
  */
 export function answerEarnings(happened: Happened): Earning[] {
-  const { right, how, fact, solidTable } = happened;
+  const { right, how, fact, solidTable, family = TIMES } = happened;
   if (!right || how === 'chosen' || how === 'helped') return [];
   const earnings: Earning[] = [];
   if (!fact || fact.due) earnings.push({ kind: 'right', subject: SUBJECT });
   if (fact && fact.before !== 'fast' && fact.after === 'fast') {
-    earnings.push({ kind: 'mastered', subject: SUBJECT, label: madeFastLabel(fact.key), once: fastOnce(fact.key) });
+    earnings.push({ kind: 'mastered', subject: SUBJECT, label: madeFastLabel(fact.key, family), once: fastOnce(fact.key, family) });
   }
   if (solidTable !== undefined) {
-    earnings.push({ kind: 'set', subject: SUBJECT, label: madeSolidLabel(solidTable), once: solidOnce(solidTable) });
+    earnings.push({ kind: 'set', subject: SUBJECT, label: madeSolidLabel(solidTable, family), once: solidOnce(solidTable, family) });
   }
   return earnings;
 }
