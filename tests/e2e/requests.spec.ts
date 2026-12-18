@@ -11,6 +11,7 @@ import { EncryptedMessage, PrivateKey, PublicKey, Utils } from '@bsv/sdk';
 import { clips, micInitScript } from 'voice-kit/testing/mic';
 import { speechInitScript } from 'voice-kit/testing/speech';
 import { decodeRecordScript } from '../../src/bsv/record';
+import { fromHome } from './from-home';
 import { shot } from './shot';
 import { noTapGuard } from './tap-guard';
 
@@ -223,7 +224,7 @@ test('he asks for what the app cannot do, taps Send once, and a grown-up finds i
 
   // --- Settings > Requests to the maker: who asked, where it stands, and the asks people are expected to make ---
   await page.getByRole('button', { name: 'Home' }).click();
-  await page.getByRole('button', { name: 'Settings' }).click();
+  await fromHome(page, 'settings');
   await expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible();
   await expect(page.getByRole('button', { name: /Send Feedback/ })).toHaveCount(0);
   await page.getByRole('button', { name: /Requests to the maker/ }).click();
