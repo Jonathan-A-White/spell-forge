@@ -118,17 +118,29 @@ export function payEarnings(earn: MathsEarn | undefined, earnings: readonly Earn
   }
 }
 
-/** The first askings answered since the last sitting ended: a screen says one sitting for them when a round ends, or when Math is left with answers given. */
-export type Held = Omit<SittingHeld, 'endedAt'>;
+/** The first askings answered since the last sitting ended: a screen says one sitting for them when a round ends, or when Math is left with answers given. `startedAt` is the first answer's time, null until there is one: Math open and idle is no sitting. */
+export type Held = Omit<SittingHeld, 'endedAt' | 'startedAt'> & { startedAt: number | null };
 
-/** A fresh count of a sitting, begun now. */
-export const heldNow = (): Held => ({ answered: 0, right: 0, startedAt: Date.now() });
+/** A fresh count of a sitting, with no answer yet. */
+export const heldNow = (): Held => ({ answered: 0, right: 0, startedAt: null });
+
+/** Marks the sitting begun at its first answer; a later answer leaves it. */
+export function beginSitting(held: Held, now = Date.now()): void {
+  held.startedAt ??= now;
+}
+
+/** One first asking answered: counted, and the sitting begun by the first. */
+export function noteAnswered(held: Held, right: boolean, now = Date.now()): void {
+  beginSitting(held, now);
+  held.answered += 1;
+  if (right) held.right += 1;
+}
 
 /** Says the sitting held, if he answered anything, and starts the next one. A screen never touches a coin, the streak or the creature: `earn` is the shell's. */
-export function endSitting(held: Held, earn: MathsEarn | undefined): void {
-  const sitting = sittingEarning({ ...held, endedAt: Date.now() });
+export function endSitting(held: Held, earn: MathsEarn | undefined, now = Date.now()): void {
+  const sitting = sittingEarning({ answered: held.answered, right: held.right, startedAt: held.startedAt ?? now, endedAt: now });
   held.answered = 0;
   held.right = 0;
-  held.startedAt = Date.now();
+  held.startedAt = null;
   if (sitting) payEarnings(earn, [sitting]);
 }

@@ -22,7 +22,7 @@ import { MarkIcon } from './table-marks';
 import { storageFactStore, type FactStore } from './fact-store';
 import { useHoldPacks } from '../../features/rewards/hatch-hold';
 import { useSittingPaid } from './use-sitting-paid';
-import { endSitting, payEarnings, type Held, type MathsEarn } from './maths-earnings';
+import { endSitting, heldNow, noteAnswered, payEarnings, type Held, type MathsEarn } from './maths-earnings';
 import { DEFAULT_SET_POOL, createMathsFlow, setSetPool, storageGraphStore, storageKeep, type MathsAnswer, type MathsKeep, type MathsKept, type MathsFlow, type MathsQuestion, type MathsRedRound, type MathsRound, type MathsSetRound } from './maths-flow';
 import { IDLE_LOOK_MS, MATHS_SCREEN_NAME, screenReport, type ScreenReport } from './maths-report';
 import { SolidEnd, SolidMarks, SolidPromise } from './solid-round-view';
@@ -182,7 +182,7 @@ export function MathsWorld({ flow: given, profileId, report, language = 'en', pi
   const factsBefore = useRef<Promise<FactRecords> | null>(null);
   const said = useRef({ promise: false, end: false });
   // The sitting so far, said to `earn` when a round ends or Math is left (the object is kept, its counts change)
-  const held = useRef<Held>({ answered: 0, right: 0, startedAt: Date.now() });
+  const held = useRef<Held>(heldNow());
   const earnNow = useRef(earn);
   useEffect(() => {
     earnNow.current = earn;
@@ -271,8 +271,7 @@ export function MathsWorld({ flow: given, profileId, report, language = 'en', pi
     const made = await flow.answer(answer, { hinted });
     payEarnings(earn, made.earnings ?? []);
     if (!question.repeat) {
-      held.current.answered += 1;
-      if (made.counted) held.current.right += 1;
+      noteAnswered(held.current, made.counted);
     }
     setResult({ answer: made, given: answer, hinted });
     if (inSets && !question.repeat) setOutcomes((all) => [...all, { counted: made.counted, place: practiceFor(question.item.problem, question.item.table, family) }]);

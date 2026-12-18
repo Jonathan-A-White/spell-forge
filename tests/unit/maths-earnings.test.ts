@@ -1,10 +1,11 @@
 // mw-9m54psq.6: what Math says happened (src/worlds/maths/maths-earnings.ts), pure. From one answer (how it was given, the fact's
 // record before and after, the table it made solid) the Earnings to feed `earn`; never a coin, never a price. Design:
 // docs/kestrel-home.md, 'What Math earns, beside Spelling'.
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { Earning } from '../../src/rewards';
 import { ALL_FACTS, factKey, noteFact, type FactAnswer, type FactKnown } from '../../src/learn/maths';
 import { noteAnswers, memoryFactStore } from '../../src/worlds/maths/fact-store';
-import { answerEarnings, factChanged, madeFastLabel, madeSolidLabel, sittingEarning, type Happened } from '../../src/worlds/maths/maths-earnings';
+import { answerEarnings, endSitting, factChanged, heldNow, madeFastLabel, noteAnswered, madeSolidLabel, sittingEarning, type Happened } from '../../src/worlds/maths/maths-earnings';
 
 const DAY = 24 * 60 * 60 * 1000;
 const NOW = new Date('2026-12-18T09:00:00Z').getTime();
@@ -134,5 +135,45 @@ describe('a sitting (AC2)', () => {
       endedAt: 9,
     });
     expect(sittingEarning({ answered: 0, right: 0, startedAt: 5, endedAt: 9 })).toBeNull();
+  });
+});
+
+describe('a sitting begins at its first answer (mw-9m54psq.42)', () => {
+  afterEach(() => vi.useRealTimers());
+
+  it('a Math left open a long time before the first answer records a sitting that begins at that answer', () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(NOW);
+    const held = heldNow();
+    const said: Earning[] = [];
+    vi.setSystemTime(NOW + 10 * 60 * 1000);
+    noteAnswered(held, true);
+    vi.setSystemTime(NOW + 10 * 60 * 1000 + 4000);
+    noteAnswered(held, false);
+    vi.setSystemTime(NOW + 10 * 60 * 1000 + 9000);
+    endSitting(held, async (earning) => Promise.resolve(said.push(earning)));
+    expect(said).toEqual([
+      { kind: 'sitting', subject: 'maths', answered: 2, right: 1, startedAt: NOW + 10 * 60 * 1000, endedAt: NOW + 10 * 60 * 1000 + 9000 },
+    ]);
+  });
+
+  it('the next sitting begins at its own first answer, not when the last one ended', () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(NOW);
+    const held = heldNow();
+    const said: Earning[] = [];
+    noteAnswered(held, true);
+    endSitting(held, async (earning) => Promise.resolve(said.push(earning)));
+    vi.setSystemTime(NOW + 60 * 1000);
+    noteAnswered(held, true);
+    vi.setSystemTime(NOW + 61 * 1000);
+    endSitting(held, async (earning) => Promise.resolve(said.push(earning)));
+    expect(said[1]).toMatchObject({ startedAt: NOW + 60 * 1000, endedAt: NOW + 61 * 1000 });
+  });
+
+  it('a sitting with no answer says nothing', () => {
+    const said: Earning[] = [];
+    endSitting(heldNow(), async (earning) => Promise.resolve(said.push(earning)));
+    expect(said).toEqual([]);
   });
 });

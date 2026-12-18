@@ -16,7 +16,7 @@ import { noteAnswers, noteRun, type FactStore, type TableTimes } from './fact-st
 import { EarnedLine } from '../../features/rewards/EarnedLine';
 import { useHoldPacks } from '../../features/rewards/hatch-hold';
 import { useSittingPaid } from './use-sitting-paid';
-import { answerEarnings, endSitting, factChanged, heldNow, payEarnings, type MathsEarn } from './maths-earnings';
+import { answerEarnings, endSitting, factChanged, heldNow, noteAnswered, payEarnings, type MathsEarn } from './maths-earnings';
 import type { MathsKeep } from './maths-store';
 import { markRows } from './table-path-store';
 import { MarkIcon } from './table-marks';
@@ -157,7 +157,6 @@ export function TableTimed({ family = TIMES, table, keep, facts, clock = () => p
 
   const start = (): void => {
     drawnAt.current = null;
-    held.current.startedAt = Date.now();
     setRound(startTimed(family, table, seed ?? Math.floor(Math.random() * 2 ** 32)));
     setEnding(null);
     setValue('');
@@ -216,8 +215,7 @@ export function TableTimed({ family = TIMES, table, keep, facts, clock = () => p
       // a right answer in time that counted (the fact was due or new) feeds the creature; a fact made fast pays once
       payEarnings(earn, answerEarnings({ right, how: 'timed', ...(changed ? { fact: factChanged(changed) } : {}) }));
     });
-    held.current.answered += 1;
-    if (right) held.current.right += 1;
+    noteAnswered(held.current, right);
     setRound(next);
     setValue('');
     if (right) {
