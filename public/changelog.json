@@ -1,5 +1,12 @@
 [
   {
+    "version": "0.2.84",
+    "date": "2026-12-18",
+    "story": "mw-9m54psq.49",
+    "kind": "fixed",
+    "text": "The end-of-practice line now counts everything a sitting earned, a finished quiz is counted however you leave its results, and the streak is named only once."
+  },
+  {
     "version": "0.2.83",
     "date": "2026-12-18",
     "story": "mw-9m54psq.41",
