@@ -13,8 +13,10 @@ import { DebugOverlay } from '../debug';
 import { AskTutorButton } from './AskTutorButton';
 import { useApp } from './app-state';
 import { installScrollGuard } from './focus';
+import { HatchMoment } from './HatchMoment';
 import { HearAnyWord } from './HearAnyWord';
 import { usePersistStorage } from './persist';
+import { eventBus } from './services';
 import { useTapGuard } from './tap-guard';
 import { WorldSwitch } from './WorldSwitch';
 import { viewRoute, type ViewId } from './worlds';
@@ -47,6 +49,7 @@ export function Shell() {
       </main>
       {showAsk && <AskTutorButton view={view} open={setView} />}
       <div data-shell-bar="bottom" className="sf-bar-bottom" aria-hidden="true" />
+      <HatchMoment view={view} bus={eventBus} />
       <TtsDebugOverlay enabled={ttsDebugEnabled} />
       <DebugOverlay enabled={debugModeEnabled} />
     </div>

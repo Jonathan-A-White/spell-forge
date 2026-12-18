@@ -1,6 +1,8 @@
 // src/worlds/maths/set-cards.tsx: the cards of a set of 10 (docs/times-tables-path.md, Part 2, Sets of 10 questions): the start card, with the count, the four chips and the line under them,
 // and the end card, with the picture (the score, and under the line the square of his facts with the cells this set changed arriving), the line, one primary button and at most three quiet ones. The words are set-words.ts's.
+import { EarnedLine } from '../../features/rewards/EarnedLine';
 import { MarkIcon } from './table-marks';
+import type { SittingPaid } from './use-sitting-paid';
 import { FactSquare, type FactSquareProps } from './fact-square';
 import {
   GENTLE_POOL_LABEL,
@@ -85,6 +87,8 @@ export interface EndCardProps {
   onButton: (button: EndButton) => void;
   /** The square of his facts under the line, with the cells that changed in this set arriving; none is drawn when absent. */
   square?: FactSquareProps;
+  /** What the set's sitting paid, for the line under the end line; none is drawn when absent or nothing was paid. */
+  paid?: SittingPaid | null;
 }
 
 /** The picture of a set's score: a mark for each question, a tick or a cross, one image with its label in words. */
@@ -101,13 +105,14 @@ function ScoreMarks({ marks, size, right }: { marks: readonly boolean[]; size: n
 }
 
 /** The end of a set: the picture, the line (shown and spoken by the screen), one primary button and the quiet ones. */
-export function SetEndCard({ line, marks, size, right, card, onButton, square }: EndCardProps) {
+export function SetEndCard({ line, marks, size, right, card, onButton, square, paid }: EndCardProps) {
   return (
     <div className="flex flex-col gap-3 p-3 rounded-xl bg-sf-surface border border-sf-border">
       <ScoreMarks marks={marks} size={size} right={right} />
       <p role="status" data-testid="set-end" className="text-sf-heading text-xl font-bold">
         {line}
       </p>
+      {paid && <EarnedLine earned={paid} unitName={paid.unitName} />}
       {square && <FactSquare {...square} />}
       <div className="flex flex-col gap-2">
         <button type="button" data-primary="true" onClick={() => onButton(card.primary)} style={TAP} className={PRIMARY}>

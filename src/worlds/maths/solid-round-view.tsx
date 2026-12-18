@@ -1,8 +1,10 @@
 // src/worlds/maths/solid-round-view.tsx — what "Make ×4 solid" draws on the Math screen (mw-g2cslw4.43): the promise, the steps to solid as small marks under the heading, and the
 // panel the round ends on. The words are solid-round.ts's and the numbers are the flow's (`MathsRound`): nothing here writes a 4 or a 5.
 import type { ReactNode } from "react";
+import { EarnedLine } from "../../features/rewards/EarnedLine";
 import type { MathsRound } from "./maths-flow";
 import { promiseLine, stepsLabel } from "./solid-round";
+import type { SittingPaid } from "./use-sitting-paid";
 
 /** The promise: '5 questions. 4 right makes ×4 solid.' */
 export function SolidPromise({ round }: { round: MathsRound }) {
@@ -47,9 +49,12 @@ export function SolidMarks({ round }: { round: MathsRound }) {
 /** The end of a round: the line, and the buttons that lead on (the table that opened; practice on a round that ends short). */
 export function SolidEnd({
   line,
+  paid,
   children,
 }: {
   line: string;
+  /** What the round's sitting paid, for the line under the end line; none is drawn when absent or nothing was paid. */
+  paid?: SittingPaid | null;
   children?: ReactNode;
 }) {
   return (
@@ -61,6 +66,7 @@ export function SolidEnd({
       >
         {line}
       </p>
+      {paid && <EarnedLine earned={paid} unitName={paid.unitName} />}
       {children && <div className="flex flex-wrap gap-2">{children}</div>}
     </div>
   );

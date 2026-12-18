@@ -17,6 +17,8 @@ import { GENTLE_POOL, SEE_TABLES_LABEL, endCardOf, placeLabel, poolHasFacts, set
 import { VisualizeIt, factFrom } from './playground';
 import { MarkIcon } from './table-marks';
 import { storageFactStore, type FactStore } from './fact-store';
+import { useHoldPacks } from '../../features/rewards/hatch-hold';
+import { useSittingPaid } from './use-sitting-paid';
 import { endSitting, payEarnings, type Held, type MathsEarn } from './maths-earnings';
 import { DEFAULT_SET_POOL, createMathsFlow, setSetPool, storageGraphStore, storageKeep, type MathsAnswer, type MathsKeep, type MathsKept, type MathsFlow, type MathsQuestion, type MathsRedRound, type MathsRound, type MathsSetRound } from './maths-flow';
 import { IDLE_LOOK_MS, MATHS_SCREEN_NAME, screenReport, type ScreenReport } from './maths-report';
@@ -107,7 +109,9 @@ const TAP = { minHeight: 'var(--sf-tap-target-size)' } as const;
 
 const BUTTON = 'px-5 sf-control font-bold active:scale-[0.97] transition-transform';
 
-export function MathsWorld({ flow: given, profileId, report, language = 'en', picture, forms = MATHS_FORM_IDS, onPractice, keep: givenKeep, facts: givenFacts, onLookUp, aim, makeFlow, onSeeTables, onRedRows, speak, onOpenTable, onBack, action, earn }: MathsWorldProps) {
+export function MathsWorld({ flow: given, profileId, report, language = 'en', picture, forms = MATHS_FORM_IDS, onPractice, keep: givenKeep, facts: givenFacts, onLookUp, aim, makeFlow, onSeeTables, onRedRows, speak, onOpenTable, onBack, action, earn: earnGiven }: MathsWorldProps) {
+  // what each sitting pays is summed for the line on its end card
+  const { earn, paid } = useSittingPaid(earnGiven);
   const tableAim = aim && 'table' in aim ? aim : undefined;
   const redAim = aim && 'red' in aim ? aim : undefined;
   const redTable = redAim?.red;
@@ -139,6 +143,8 @@ export function MathsWorld({ flow: given, profileId, report, language = 'en', pi
   const [round, setRound] = useState(0);
   const [loaded, setLoaded] = useState(false);
   const [question, setQuestion] = useState<MathsQuestion | null>(null);
+  // a question showing is a round running: a pack earned meanwhile waits for the end card (HatchMoment); a round is never interrupted
+  useHoldPacks(question !== null);
   const [text, setText] = useState('');
   const [hint, setHint] = useState(false);
   const [result, setResult] = useState<{ answer: MathsAnswer; given: string; hinted: boolean } | null>(null);
@@ -435,6 +441,7 @@ export function MathsWorld({ flow: given, profileId, report, language = 'en', pi
               canPractice: onPractice !== undefined,
               canSeeTables: onSeeTables !== undefined,
             })}
+            paid={paid}
             onButton={onEndButton}
             square={{ facts: setEnded?.facts ?? {}, changed: setEnded?.changed ?? [], openTables: setEnded?.open ?? [], onLook: onPractice }}
           />
@@ -449,7 +456,7 @@ export function MathsWorld({ flow: given, profileId, report, language = 'en', pi
         )}
 
         {endLine !== null && tableAim && (
-          <SolidEnd line={endLine}>
+          <SolidEnd line={endLine} paid={paid}>
             {last?.opened !== undefined && onOpenTable && (
               <button type="button" onClick={() => onOpenTable(last.opened as number)} style={TAP} className={`${BUTTON} bg-sf-primary text-sf-primary-text`}>
                 {openedLabel(last.opened)}
@@ -464,7 +471,7 @@ export function MathsWorld({ flow: given, profileId, report, language = 'en', pi
         )}
 
         {endLine !== null && redEnded && (
-          <SolidEnd line={endLine}>
+          <SolidEnd line={endLine} paid={paid}>
             {redNow.left > 0 && onRedRows && (
               <button type="button" onClick={() => onRedRows(redNow.red)} style={TAP} className={`${BUTTON} bg-sf-primary text-sf-primary-text`}>
                 {redRowsLabel(redNow.left)}
