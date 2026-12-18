@@ -1,5 +1,12 @@
 [
   {
+    "version": "0.2.88",
+    "date": "2026-12-18",
+    "story": "mw-9m54psq.55",
+    "kind": "fixed",
+    "text": "In the spelling lessons, a game's score is now kept as soon as its results show, even if the child goes back before tapping Done."
+  },
+  {
     "version": "0.2.87",
     "date": "2026-12-18",
     "story": "mw-9m54psq.56",
