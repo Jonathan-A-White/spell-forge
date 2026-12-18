@@ -5,10 +5,12 @@
 // under it count facts, not cells. A cell is 23 px at a phone's width, under what a finger needs, so the cells are not buttons: the facts to look at are listed under the words as
 // buttons of full size, six at most, each opening its table in Drill with the row ringed. The square as a whole takes the tap instead (mw-g2cslw4.107): the cell under the finger
 // (or the nearest to it, across a gap) opens a sheet for that one fact (fact-sheet.tsx). For a screen reader it is one image with one label in words (fact-square-words.ts).
+// By keyboard (mw-g2cslw4.110) the square is one Tab stop: a button beside the image, unseen, is the cursor. The arrow keys move it over the cells (the cell it is on is outlined while it
+// has the focus), its name is the fact and its level and never the product, Enter or Space opens the sheet of that cell, and closing the sheet gives the focus back to it.
 // The cells that changed in a set (`changed`, fact keys) arrive one after the other on the named durations; under reduced motion they carry the mark and no delay.
 // It is the square of a table family (times when none is given; docs/kestrel-home.md, One screen for any family): a row for each of its tables and a column for each of its
 // rows, every number, sign and count from the family's data. The two halves fill together only when the family commutes; when it does not, each cell is its own fact.
-import { Fragment, useState, type MouseEvent } from 'react';
+import { Fragment, useEffect, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react';
 import { DURATION, reducedMotion } from '../../look';
 import { TIMES, type FactLevel, type FactRecords } from '../../learn/maths';
 import { allFacts, factKey, factLevel, levelCounts, tablesOfFact, type TableFamily } from '../../learn/table-family';
@@ -78,10 +80,24 @@ function factAt(event: MouseEvent<HTMLElement>, family: TableFamily): string | n
   return col >= 0 && col < family.rows.length && row >= 0 && row < family.tables.length ? factKey(family, family.tables[row], family.rows[col]) : null;
 }
 
+/** The key presses that move the cursor: a step in a table (down is the next table) and in a row. */
+const MOVES: Readonly<Record<string, readonly [number, number]>> = { ArrowUp: [-1, 0], ArrowDown: [1, 0], ArrowLeft: [0, -1], ArrowRight: [0, 1] };
+
 /** The square, the words under it, the key, and the facts to look at. */
 export function FactSquare({ family = TIMES, facts, openTables = [], onLook, changed = [] }: FactSquareProps) {
   const counts = levelCounts(family, facts);
   const [picked, setPicked] = useState<string | null>(null);
+  // The cursor of the keyboard: a table's place among the family's tables and a row's among its rows; drawn only while the button has the focus.
+  const [cursor, setCursor] = useState<readonly [number, number]>([0, 0]);
+  const [focused, setFocused] = useState(false);
+  const stop = useRef<HTMLButtonElement>(null);
+  const fromKeys = useRef(false);
+  useEffect(() => {
+    if (picked === null && fromKeys.current) {
+      fromKeys.current = false;
+      stop.current?.focus();
+    }
+  }, [picked]);
   const quiet = reducedMotion();
   const step = Math.min(DURATION.instant, Math.floor((DURATION.second - DURATION.base) / Math.max(changed.length, 1)));
   const looking = onLook
@@ -90,13 +106,32 @@ export function FactSquare({ family = TIMES, facts, openTables = [], onLook, cha
         return place ? [{ key, place }] : [];
       }).slice(0, MAX_LOOK_AT)
     : [];
+  const [cursorTable, cursorRow] = [family.tables[cursor[0]], family.rows[cursor[1]]];
+  const cursorKey = factKey(family, cursorTable, cursorRow);
+  const open = (key: string, byKeys: boolean) => {
+    fromKeys.current = byKeys;
+    setPicked(key);
+  };
+  const onKeyDown = (event: KeyboardEvent<HTMLButtonElement>) => {
+    const move = MOVES[event.key];
+    if (move) {
+      event.preventDefault();
+      setCursor(([t, r]) => [Math.min(Math.max(t + move[0], 0), family.tables.length - 1), Math.min(Math.max(r + move[1], 0), family.rows.length - 1)]);
+    } else if (event.key === 'Enter' || event.key === ' ') {
+      event.preventDefault();
+      open(cursorKey, true);
+    }
+  };
   return (
-    <div data-testid="fact-square" className="flex flex-col gap-3">
+    <div data-testid="fact-square" className="relative flex flex-col gap-3">
       <div
         role="img"
         aria-label={squareLabel(counts, family)}
         data-testid="fact-square-grid"
-        onClick={(event) => setPicked(factAt(event, family) ?? picked)}
+        onClick={(event) => {
+          const hit = factAt(event, family);
+          if (hit) open(hit, false);
+        }}
         className="grid gap-px"
         style={{ gridTemplateColumns: `repeat(${family.rows.length + 1}, minmax(0, 1fr))` }}
       >
@@ -116,6 +151,7 @@ export function FactSquare({ family = TIMES, facts, openTables = [], onLook, cha
               const level = factLevel(facts[key]);
               const index = changed.indexOf(key);
               const arriving = index >= 0;
+              const here = focused && row === cursorTable && col === cursorRow;
               return (
                 <span
                   key={col}
@@ -126,8 +162,9 @@ export function FactSquare({ family = TIMES, facts, openTables = [], onLook, cha
                   data-state={level}
                   data-sign={SIGN[level]}
                   data-changed={arriving ? 'true' : undefined}
+                  data-cursor={here ? 'true' : undefined}
                   aria-hidden="true"
-                  className={`${CELL} ${BOX[level]} ${arriving ? 'ring-2 ring-sf-primary animate-sf-arrive' : ''}`}
+                  className={`${CELL} ${BOX[level]} ${arriving ? 'ring-2 ring-sf-primary animate-sf-arrive' : ''} ${here ? 'relative z-10 outline outline-2 outline-offset-1 outline-sf-text' : ''}`}
                   style={arriving && !quiet ? { animationDelay: `${index * step}ms` } : undefined}
                 >
                   {GLYPH[level]}
@@ -137,6 +174,19 @@ export function FactSquare({ family = TIMES, facts, openTables = [], onLook, cha
           </Fragment>
         ))}
       </div>
+      <button
+        ref={stop}
+        type="button"
+        data-testid="fact-square-cursor"
+        aria-label={`${rowLabel(family, cursorTable, cursorRow)}, ${LEVEL_WORD[factLevel(facts[cursorKey])]}`}
+        aria-haspopup="dialog"
+        onKeyDown={onKeyDown}
+        onKeyUp={(event) => event.key === ' ' && event.preventDefault()}
+        onClick={() => open(cursorKey, true)}
+        onFocus={() => setFocused(true)}
+        onBlur={() => setFocused(false)}
+        className="sr-only"
+      />
       <p data-testid="square-words" className="text-sf-text">
         {squareWords(counts, family)}
       </p>

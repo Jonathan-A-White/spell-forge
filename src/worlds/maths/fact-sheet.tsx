@@ -1,7 +1,7 @@
 // src/worlds/maths/fact-sheet.tsx: the sheet one tap on the square opens (mw-g2cslw4.107): the fact in large type, its level, how right he has been as ✓ and ✕, how quick, and one
 // next step by level (its words are fact-sheet-words.ts). It is for motivation and direction and is kept small on purpose: a few short lines, no table. It writes nothing; closing it
 // leaves the square as it was, ready for another tap. The one button that is not Close opens the fact's table in Drill with the row ringed (the square's onLook).
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import type { FactKnown, FactRules } from '../../learn/maths';
 import type { TableFamily } from '../../learn/table-family';
 import type { PracticeTable } from './practice-table';
@@ -26,6 +26,9 @@ export interface FactSheetProps {
 /** The sheet of one fact, at the foot of the screen over a veil that closes it when tapped. */
 export function FactSheet({ fact, known, place = null, onLook, onClose, rules, family }: FactSheetProps) {
   const words = factSheetWords(fact, known, rules, family);
+  const sheet = useRef<HTMLDivElement>(null);
+  // The focus moves into the sheet as it opens, so a keyboard or screen reader user is in it and not left on the square behind the veil.
+  useEffect(() => sheet.current?.focus(), []);
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (event.key === 'Escape') onClose();
@@ -36,6 +39,8 @@ export function FactSheet({ fact, known, place = null, onLook, onClose, rules, f
   return (
     <div data-testid="fact-sheet-veil" className="fixed inset-0 z-40 flex items-end bg-black/40" onClick={onClose}>
       <div
+        ref={sheet}
+        tabIndex={-1}
         role="dialog"
         aria-modal="true"
         aria-label={`${words.title}, ${words.levelWord}`}
@@ -43,7 +48,7 @@ export function FactSheet({ fact, known, place = null, onLook, onClose, rules, f
         data-level={words.level}
         onClick={(event) => event.stopPropagation()}
         style={{ paddingBottom: 'max(1rem, env(safe-area-inset-bottom))' }}
-        className="flex w-full flex-col gap-3 rounded-t-2xl border border-sf-border bg-sf-surface p-4 text-sf-text"
+        className="flex w-full flex-col gap-3 rounded-t-2xl outline-none border border-sf-border bg-sf-surface p-4 text-sf-text"
       >
         <div className="flex items-baseline justify-between gap-3">
           <p data-testid="fact-sheet-title" className="text-sf-heading text-3xl font-bold">

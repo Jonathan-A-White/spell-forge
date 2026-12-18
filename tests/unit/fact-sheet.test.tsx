@@ -1,9 +1,10 @@
 // tests/unit/fact-sheet.test.tsx: the sheet a tap on the square opens (mw-g2cslw4.107): the cell under the tap picks one fact, the sheet names it with its level, a Look again or New
 // fact offers Drill with the row ringed, closing it lets another be picked, and the square stays one image with no button in it.
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import type { FactKnown } from '../../src/learn/maths';
 import { FactSquare } from '../../src/worlds/maths/fact-square';
+import { FAST_RULES, type TableFamily } from '../../src/learn/table-family';
 
 afterEach(cleanup);
 
@@ -68,5 +69,97 @@ describe('the sheet of a tapped fact', () => {
     const image = screen.getByTestId('fact-square-grid');
     expect(image.getAttribute('role')).toBe('img');
     expect(within(image).queryAllByRole('button')).toHaveLength(0);
+  });
+});
+
+// mw-g2cslw4.110: the square by keyboard. One Tab stop, the arrow keys move a cursor over the cells, Enter or Space opens the sheet of the cell in focus, closing it puts focus back.
+const TABBABLE = 'a[href], button:not([disabled]), input, select, textarea, [tabindex]:not([tabindex="-1"])';
+const stops = () => Array.from(screen.getByTestId('fact-square').querySelectorAll<HTMLElement>(TABBABLE));
+const key = (el: Element, k: string) => fireEvent.keyDown(el, { key: k });
+
+describe('the square by keyboard', () => {
+  it('is one Tab stop, named for the fact and its level and never its answer, and the arrows move it', () => {
+    render(<FactSquare facts={{ '7x8': fast, '2x3': miss }} />);
+    expect(stops()).toHaveLength(1);
+    const stop = stops()[0];
+    act(() => stop.focus());
+    expect(document.activeElement).toBe(stop);
+    expect(stop.getAttribute('aria-label')).toBe('0 × 0, New');
+    key(stop, 'ArrowRight');
+    key(stop, 'ArrowRight');
+    key(stop, 'ArrowRight');
+    expect(stop.getAttribute('aria-label')).toBe('0 × 3, New');
+    key(stop, 'ArrowDown');
+    key(stop, 'ArrowDown');
+    expect(stop.getAttribute('aria-label')).toBe('2 × 3, Look again');
+    expect(cell(2, 3).getAttribute('data-cursor')).toBe('true');
+    expect(document.querySelectorAll('[data-cursor]')).toHaveLength(1);
+    key(stop, 'ArrowLeft');
+    key(stop, 'ArrowUp');
+    expect(stop.getAttribute('aria-label')).toBe('1 × 2, New');
+    for (let i = 0; i < 20; i++) key(stop, 'ArrowRight');
+    for (let i = 0; i < 20; i++) key(stop, 'ArrowDown');
+    expect(stop.getAttribute('aria-label')).toBe('12 × 12, New');
+    for (let i = 0; i < 20; i++) key(stop, 'ArrowLeft');
+    for (let i = 0; i < 8; i++) key(stop, 'ArrowUp');
+    expect(stop.getAttribute('aria-label')).toBe('4 × 0, New');
+    expect(stop.getAttribute('aria-label')).not.toMatch(/=/);
+  });
+
+  it('opens the sheet of the cell in focus with Enter or Space, and gives the focus back on closing', () => {
+    render(<FactSquare facts={{ '7x8': fast }} />);
+    const stop = stops()[0];
+    act(() => stop.focus());
+    for (let i = 0; i < 7; i++) key(stop, 'ArrowDown');
+    for (let i = 0; i < 8; i++) key(stop, 'ArrowRight');
+    expect(stop.getAttribute('aria-label')).toBe('7 × 8, Fast');
+    key(stop, 'Enter');
+    let sheet = screen.getByRole('dialog');
+    expect(within(sheet).getByTestId('fact-sheet-title').textContent).toBe('7 × 8 = 56');
+    expect(sheet.contains(document.activeElement)).toBe(true);
+    key(sheet, 'Escape');
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(document.activeElement).toBe(stop);
+    expect(stop.getAttribute('aria-label')).toBe('7 × 8, Fast');
+    key(stop, ' ');
+    sheet = screen.getByRole('dialog');
+    expect(within(sheet).getByTestId('fact-sheet-title').textContent).toBe('7 × 8 = 56');
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Close' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(document.activeElement).toBe(stop);
+  });
+
+  it('works for a family that is not times: its own tables and rows, each cell its own fact', () => {
+    const divide: TableFamily = {
+      id: 'divide', sign: '÷', code: 'd', tables: [1, 2, 3], rows: [0, 1, 2], order: [1, 2, 3], commutes: false,
+      fact: (table, row) => ({ left: table * row, right: table, answer: row }),
+      hint: () => 'Think of the times table.',
+      rules: { fast: FAST_RULES },
+      words: { name: 'Division tables', table: (t) => `The ${t} division table`, short: (t) => `÷${t}`, said: (t, r) => `${t * r} divided by ${t} is ${r}` },
+    };
+    render(<FactSquare family={divide} facts={{}} />);
+    const stop = stops()[0];
+    act(() => stop.focus());
+    expect(stop.getAttribute('aria-label')).toBe('0 ÷ 1, New');
+    key(stop, 'ArrowDown');
+    key(stop, 'ArrowRight');
+    key(stop, 'ArrowRight');
+    key(stop, 'ArrowRight');
+    expect(stop.getAttribute('aria-label')).toBe('4 ÷ 2, New');
+    key(stop, 'Enter');
+    expect(within(screen.getByRole('dialog')).getByTestId('fact-sheet-title').textContent).toBe('4 ÷ 2 = 2');
+  });
+
+  it('draws the cursor only while the square has the keyboard focus, and a tap leaves it unfocused', () => {
+    render(<FactSquare facts={{}} />);
+    expect(document.querySelectorAll('[data-cursor]')).toHaveLength(0);
+    const stop = stops()[0];
+    act(() => stop.focus());
+    expect(document.querySelectorAll('[data-cursor]')).toHaveLength(1);
+    act(() => stop.blur());
+    expect(document.querySelectorAll('[data-cursor]')).toHaveLength(0);
+    fireEvent.click(cell(5, 5));
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Close' }));
+    expect(document.activeElement).not.toBe(stop);
   });
 });
