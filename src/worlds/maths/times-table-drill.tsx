@@ -35,7 +35,8 @@ export interface TableDrillProps {
   /** Start on these rows alone (their names, '4 × 3'), every other row shown with its product: the missed rows of a Fill round. Absent: all the rows. */
   only?: readonly string[];
   /**
-   * Where each fact's record is kept. A first answer in a full round writes its fact (a right is from memory, a miss is a miss); a round of missed rows writes a fact only for a miss
+   * Where each fact's record is kept. A first answer in a full round writes its fact (a right is from memory, a miss is a miss); a round of missed rows, and the rest of a round in
+   * which he has opened the playground, writes a fact only for a miss
    * (docs/times-tables-path.md, Story 24). No record is written when absent, and then no answer is a fact the rewards can tell is due.
    */
   facts?: FactStore;
@@ -61,8 +62,9 @@ export function TableDrill({ family = TIMES, table, keep, language = 'en', ringe
     only && only.length > 0 ? startRun(only, new Set(places.filter((place) => !only.includes(place)))) : startRun(places),
   );
   const [value, setValue] = useState('');
-  // Whether this round is a full one (every row, first answers from memory), and what it has answered, said to `earn` as one sitting when it ends
-  const full = useRef(!only || only.length === 0);
+  // Whether a right in this round is from memory: a full round (every row) in which he has not looked at the playground. A new round starts afresh.
+  const fromMemory = useRef(!only || only.length === 0);
+  // what the round has answered, said to `earn` as one sitting when it ends
   const held = useRef(heldNow());
   const [note, setNote] = useState<Note | null>(null);
   /** The row just graded and how many have been: it flashes (right) or shakes (missed) once, and the key makes a repeat play again. */
@@ -109,8 +111,8 @@ export function TableDrill({ family = TIMES, table, keep, language = 'en', ringe
     held.current.answered += 1;
     if (right) held.current.right += 1;
     if (facts) {
-      // a first answer in a full round is from memory; in a round of missed rows a right is help, and only a miss is written
-      const how = full.current ? 'recalled' : 'helped';
+      // a first answer is from memory in a full round until he looks; otherwise a right is help, and only a miss is written
+      const how = fromMemory.current ? 'recalled' : 'helped';
       void noteAnswers(facts, [{ fact: factKey(family, table, family.rows[other]), right, how }], Date.now(), family).then(([changed]) => {
         payEarnings(earn, answerEarnings({ right, how, ...(changed ? { fact: factChanged(changed) } : {}) }));
       });
@@ -139,7 +141,7 @@ export function TableDrill({ family = TIMES, table, keep, language = 'en', ringe
   }, [score.done, earn]);
 
   const again = (next: Drill, fullRound = false) => {
-    full.current = fullRound;
+    fromMemory.current = fullRound;
     setValue('');
     setNote(null);
     setDrill(next);
@@ -188,7 +190,13 @@ export function TableDrill({ family = TIMES, table, keep, language = 'en', ringe
           </p>
           {note.look && (
             <div className="flex">
-              <VisualizeIt fact={note.look} className={`${BUTTON} grow`} />
+              <VisualizeIt
+                fact={note.look}
+                className={`${BUTTON} grow`}
+                onOpen={() => {
+                  fromMemory.current = false;
+                }}
+              />
             </div>
           )}
         </>

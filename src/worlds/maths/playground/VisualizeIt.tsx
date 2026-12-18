@@ -15,6 +15,8 @@ export const VISUALIZE_LABEL = 'Visualize it';
 export interface VisualizeItProps {
   /** The fact the picture opens on, as it was asked: 2 × 4 is 2 rows of 4. */
   fact: Fact;
+  /** Told each time the playground is opened: a look is help, and Drill counts no right after one as from memory. */
+  onOpen?: () => void;
   /** The host's classes for the button's size and place (a growing share of a wrapping row); the quiet surface style is this component's. */
   className?: string;
   /** The way to look the fact up in its table (Math passes it; Drill and Fill do not): the playground closes itself after calling it. */
@@ -33,7 +35,7 @@ function SixDots() {
   );
 }
 
-export function VisualizeIt({ fact, className = '', onLookUp, openTables, asked }: VisualizeItProps) {
+export function VisualizeIt({ fact, className = '', onOpen, onLookUp, openTables, asked }: VisualizeItProps) {
   const [open, setOpen] = useState(false);
   const button = useRef<HTMLButtonElement>(null);
   const wasOpen = useRef(false);
@@ -49,7 +51,10 @@ export function VisualizeIt({ fact, className = '', onLookUp, openTables, asked 
       <button
         ref={button}
         type="button"
-        onClick={() => setOpen(true)}
+        onClick={() => {
+          onOpen?.();
+          setOpen(true);
+        }}
         style={{ minHeight: 'var(--sf-tap-target-size)' }}
         className={`inline-flex items-center justify-center gap-2 border border-sf-border bg-sf-surface px-5 font-bold text-sf-text ${className}`}
       >
