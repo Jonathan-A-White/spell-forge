@@ -1,6 +1,6 @@
 // src/rewards/earn.ts: earn, the only way in. Inside it is the machinery there was before, and nothing new: the reward
 // tracker for the creature, the coin repositories for coins, sessionRepo and streakRepo for a sitting; then it says so
-// on the bus (coins:earned, streak:updated, reward:earned) and the Shell refreshes what it shows.
+// on the bus (coins:earned, streak:updated, reward:earned: a sitting's, and a right answer's that finishes a creature) and the Shell refreshes what it shows.
 import type { AppEvent, EventBus, RewardEvent, SessionLog, StreakData } from '../contracts/types';
 import { rewardTracker } from '../features/rewards/reward-tracker';
 import { coinRepo } from '../data/repositories/coin-repo';
@@ -62,6 +62,9 @@ async function earnNow(deps: EarnDeps, profileId: string, earning: Earning, now:
     case 'right': {
       const themeId = await deps.themeOf(profileId);
       const reward = rewardTracker.processEvent(profileId, themeId, unitsEvent(PRICES.right.units, null));
+      // A right answer that finishes a creature has opened its pack: say so, once, at that answer. One that finishes
+      // nothing stays quiet, as it always has (a sitting says its own reward, and never carries this pack again).
+      if (reward.creatureCompleted) deps.bus.emit({ type: 'reward:earned', payload: reward });
       return { ...NOTHING_PAID, units: reward.unitsEarned, reward };
     }
     case 'sitting':

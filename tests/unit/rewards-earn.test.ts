@@ -6,7 +6,8 @@ import { readdirSync, readFileSync, existsSync } from 'node:fs';
 import { join, resolve, relative } from 'node:path';
 import { db } from '../../src/data/db';
 import { createEventBus } from '../../src/contracts/events';
-import type { AppEvent, Profile, CoinTransaction } from '../../src/contracts/types';
+import type { AppEvent, Profile, CoinTransaction, RewardEvent } from '../../src/contracts/types';
+import { themeEngine } from '../../src/themes/engine';
 import { dragonForgeTheme } from '../../src/themes/dragon-forge/theme';
 import { monsterLabTheme } from '../../src/themes/monster-lab/theme';
 import { starTrailTheme } from '../../src/themes/star-trail/theme';
@@ -61,6 +62,45 @@ describe('earn feeds the creature by the theme (AC1)', () => {
     const spelling = await rewards.earn(profile.id, { kind: 'right', subject: 'spelling' }, NOW);
     const maths = await rewards.earn(profile.id, { kind: 'right', subject: 'maths' }, NOW);
     expect(maths.units).toBe(spelling.units);
+  });
+});
+
+describe('a right answer that finishes a creature says so (mw-9m54psq.35)', () => {
+  const theme = monsterLabTheme;
+  const max = themeEngine.getMaxProgress(theme.id);
+
+  it("emits exactly one reward:earned at that earning, holding the pack of three that joined the collection", async () => {
+    const { rewards, profile, ready, events } = setup(theme.id);
+    await ready;
+    rewardTracker.setProgress(profile.id, theme.id, max - 1);
+    const earned = await rewards.earn(profile.id, { kind: 'right', subject: 'spelling' }, NOW);
+    expect(earned.reward?.creatureCompleted).toBe(true);
+    const rewardEvents = events.filter((e) => e.type === 'reward:earned');
+    expect(rewardEvents).toHaveLength(1);
+    const payload = rewardEvents[0].payload as RewardEvent;
+    expect(payload.creatureCompleted).toBe(true);
+    expect(payload.packEarned).toHaveLength(3);
+    expect(payload.packEarned).toEqual(earned.reward?.packEarned);
+    // the pack is the three that joined the collection, and the creature's tracker started over
+    const collection = await db.completedCreatures.where('profileId').equals(profile.id).toArray();
+    expect(collection.map((c) => c.id).sort()).toEqual(payload.packEarned!.map((c) => c.id).sort());
+    expect(rewardTracker.getProgress(profile.id, theme.id)).toBe(0);
+  });
+
+  it('a right that finishes nothing emits no reward:earned; the next sitting emits its own, without that pack', async () => {
+    const { rewards, profile, ready, events } = setup(theme.id);
+    await ready;
+    rewardTracker.setProgress(profile.id, theme.id, max - 1);
+    await rewards.earn(profile.id, { kind: 'right', subject: 'spelling' }, NOW); // finishes the creature
+    events.length = 0;
+    await rewards.earn(profile.id, { kind: 'right', subject: 'spelling' }, NOW); // finishes nothing
+    expect(events.filter((e) => e.type === 'reward:earned')).toEqual([]);
+    await rewards.earn(profile.id, sitting(1), NOW);
+    const rewardEvents = events.filter((e) => e.type === 'reward:earned');
+    expect(rewardEvents).toHaveLength(1);
+    const payload = rewardEvents[0].payload as RewardEvent;
+    expect(payload.creatureCompleted).toBe(false);
+    expect(payload.packEarned).toBeUndefined();
   });
 });
 
