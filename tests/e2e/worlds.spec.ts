@@ -14,6 +14,7 @@ import { killGroup, spawnGroup } from '../support/spawned-processes';
 import { previewPort } from '../support/preview-port';
 import { shot } from './shot';
 import { leaveTheDoor } from './door';
+import { fromHome } from './from-home';
 import { noTapGuard } from './tap-guard';
 
 test.use({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block' });
@@ -104,7 +105,7 @@ test('the four worlds, an old screen from the tutor, and getting a licence, at 3
   await shot(page, 'worlds-front-door');
 
   // --- Spelling: an old screen reached from its world (Home's My Words) ---
-  await page.getByRole('button', { name: /My Words/ }).click();
+  await fromHome(page, 'my-words');
   await expect(page.getByRole('heading', { name: 'Word Lists' })).toBeVisible();
   await fitsThePhone(page);
   await shot(page, 'worlds-spelling');
@@ -113,7 +114,7 @@ test('the four worlds, an old screen from the tutor, and getting a licence, at 3
   await page.goBack();
   await expect(page.getByRole('heading', { name: 'Hey, Rowan!' })).toBeVisible();
   await expect(page.locator('body')).not.toContainText(/maths/i);
-  await page.getByRole('button', { name: /^Math/ }).click();
+  await fromHome(page, 'math');
   await expect(page.getByRole('heading', { name: 'Math' })).toBeVisible();
   await expect(page.getByText(/see what you know/i)).toBeVisible();
   await expect(page.getByLabel('Your answer')).toBeVisible();
@@ -127,7 +128,7 @@ test('the four worlds, an old screen from the tutor, and getting a licence, at 3
   // --- Grown-ups: Settings reached from Home ---
   await page.goBack();
   await expect(page.getByRole('heading', { name: 'Hey, Rowan!' })).toBeVisible();
-  await page.getByRole('button', { name: 'Settings' }).click();
+  await fromHome(page, 'settings');
   await expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible();
   await fitsThePhone(page);
   await shot(page, 'worlds-grown-ups');

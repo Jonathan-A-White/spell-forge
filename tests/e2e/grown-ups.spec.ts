@@ -16,6 +16,7 @@ import { previewPort } from '../support/preview-port';
 import { spellingGraph } from '../../src/learn/spelling';
 import { shot } from './shot';
 import { leaveTheDoor } from './door';
+import { fromHome } from './from-home';
 import { noTapGuard } from './tap-guard';
 
 test.use({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block' });
@@ -139,7 +140,7 @@ test('Who is learning, the PIN gate, Licence, Settings, at 390x844', async ({ pa
   await expect(page.getByRole('heading', { name: 'Hey, Rowan!' })).toBeVisible();
 
   // --- Who is learning: the learner, what the tutor knows of them, the first line; tapping them opens Home ---
-  await page.getByRole('button', { name: 'Profiles' }).click();
+  await fromHome(page, 'profiles');
   await expect(page.getByRole('heading', { name: 'Who is learning?' })).toBeVisible();
   await expect(page.getByTestId('first-line')).toHaveText('Tap who is learning today, or add someone new.');
   await expect(page.getByRole('button', { name: /^Rowan/ })).toContainText('The tutor has not learned about them yet.');
@@ -155,7 +156,7 @@ test('Who is learning, the PIN gate, Licence, Settings, at 390x844', async ({ pa
   await makeSolidInSpelling(page, 12);
 
   // --- the gate: the first time a PIN and a question are chosen; the Tutor's Grown-ups button leads here ---
-  await page.getByRole('button', { name: /^Tutor/ }).click();
+  await fromHome(page, 'homework-tutor');
   await expect(page.getByRole('heading', { name: 'Tutor', exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Grown-ups' }).click();
   await expect(page.getByRole('heading', { name: 'Choose a 4-digit PIN' })).toBeVisible();
@@ -263,7 +264,7 @@ test('Who is learning, the PIN gate, Licence, Settings, at 390x844', async ({ pa
   await page.getByRole('button', { name: /Back/ }).click();
   await page.getByRole('button', { name: 'Go back' }).click();
   await expect(page.getByRole('heading', { name: 'Hey, Rowan!' })).toBeVisible();
-  await page.getByRole('button', { name: 'Settings' }).click();
+  await fromHome(page, 'settings');
   await expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible();
   await expect(page.getByTestId('first-line')).toHaveText('Change how the app looks and works, or search for any setting.');
   await expect(page.getByRole('searchbox', { name: 'Search settings' })).toBeVisible();

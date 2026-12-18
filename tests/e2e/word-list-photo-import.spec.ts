@@ -16,6 +16,7 @@
 
 import { test, expect, type Page } from '@playwright/test';
 import { leaveTheDoor } from './door';
+import { fromHome } from './from-home';
 import { noTapGuard } from './tap-guard';
 import { mkdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -153,7 +154,7 @@ test.describe('photo import status in the list editor and Word Lists (mw-z361n.5
     await giveDeviceKey(page, deviceKey);
 
     // --- A new list, a photo, and no name typed ---
-    await page.getByRole('button', { name: /My Words/ }).click();
+    await fromHome(page, 'my-words');
     await expect(page.getByRole('heading', { name: 'Word Lists' })).toBeVisible();
     await page.getByRole('button', { name: '+ New' }).click();
     await expect(page.getByRole('heading', { name: 'New Word List' })).toBeVisible();

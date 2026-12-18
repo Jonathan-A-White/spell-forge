@@ -12,6 +12,7 @@
 
 import { test, expect, type Page } from '@playwright/test';
 import { leaveTheDoor } from './door';
+import { fromHome } from './from-home';
 import { noTapGuard } from './tap-guard';
 import { mkdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -95,7 +96,7 @@ test.describe('a long problem stays readable while he holds (mw-kuy7rx.6)', () =
     await completeOnboarding(page, 'Long Kid');
     await seedLongProblemSession(page, PROBLEM);
     await page.reload();
-    await page.getByRole('button', { name: /Tutor/ }).click();
+    await fromHome(page, 'homework-tutor');
 
     const button = page.getByRole('button', { name: 'Read it' });
     await expect(button).toBeVisible({ timeout: 15_000 });
@@ -135,7 +136,7 @@ test.describe('a long problem stays readable while he holds (mw-kuy7rx.6)', () =
     await completeOnboarding(page, 'Long Kid');
     await seedLongProblemSession(page, PROBLEM);
     await page.reload();
-    await page.getByRole('button', { name: /Tutor/ }).click();
+    await fromHome(page, 'homework-tutor');
     await expect(page.getByRole('button', { name: 'Read it' })).toBeVisible({ timeout: 15_000 });
     await expect(page.getByTestId('reading-text')).toContainText('Line 1:');
   }

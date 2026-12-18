@@ -7,6 +7,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { PRESETS } from '../../src/accessibility/presets';
 import { shot } from './shot';
 import { leaveTheDoor } from './door';
+import { fromHome } from './from-home';
 import { noTapGuard } from './tap-guard';
 
 test.use({ viewport: { width: 390, height: 844 } });
@@ -18,7 +19,7 @@ async function openSettings(page: Page): Promise<void> {
   await page.getByRole('button', { name: 'Next' }).click();
   await page.getByRole('button', { name: 'Start Forging!' }).click();
   await leaveTheDoor(page);
-  await page.getByRole('button', { name: 'Settings' }).click();
+  await fromHome(page, 'settings');
   await expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible();
 }
 
