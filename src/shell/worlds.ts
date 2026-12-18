@@ -35,7 +35,7 @@ export const VIEWS = [
   ...inWorld('spelling', [
     'progress', 'practice', 'quiz', 'learning', 'list-editor', 'word-lists',
     'word-list-detail', 'word-detail', 'qr-import', 'record-test-results', 'test-history', 'test-result-detail', 'trouble-words',
-    'spelling-home',
+    'spelling-home', 'spelling-door',
   ]),
   ...inWorld('maths', ['maths-home', 'times-tables']),
   // Shared by every subject, so a world of their own; ids kept, routes moved from /spelling/<id> (mw-9m54psq.8).
