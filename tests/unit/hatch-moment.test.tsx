@@ -106,8 +106,8 @@ describe('HatchMoment on a screen that asks nothing', () => {
 });
 
 describe('HatchMoment on a screen that asks', () => {
-  it('waits on a practice screen and draws when he is on a screen that asks nothing', () => {
-    const view = render(<HatchMoment view="practice" bus={bus} />);
+  it('waits on the learning screen and draws when he is on a screen that asks nothing', () => {
+    const view = render(<HatchMoment view="learning" bus={bus} />);
     say(done());
     expect(pack()).toBeNull();
     view.rerender(<HatchMoment view="home" bus={bus} />);

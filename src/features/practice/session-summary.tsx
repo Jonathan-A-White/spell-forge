@@ -1,11 +1,16 @@
 // src/features/practice/session-summary.tsx — End-of-session celebration screen
 
-import type { SessionLog, RewardEvent } from '../../contracts/types';
+import type { SessionLog } from '../../contracts/types';
+import type { Earned } from '../../rewards';
+import { EarnedLine } from '../rewards/EarnedLine';
+import { unitNameOf } from '../rewards/earned-words';
 import { PerformanceReport, type WordResult } from './performance-report';
 
 interface SessionSummaryProps {
   session: SessionLog;
-  reward: RewardEvent | null;
+  /** What the sitting was paid; null until it is known, or when nothing said. */
+  earned: Earned | null;
+  themeId: string;
   streakCount: number;
   wordResults: WordResult[];
   totalWordsInList: number;
@@ -33,7 +38,8 @@ function getEncouragement(
 
 export function SessionSummary({
   session,
-  reward,
+  earned,
+  themeId,
   streakCount,
   wordResults,
   totalWordsInList,
@@ -75,18 +81,7 @@ export function SessionSummary({
 
       <p className="text-xl font-bold text-sf-heading">Accuracy: {accuracy}%</p>
 
-      {reward && reward.unitsEarned > 0 && (
-        <div className="bg-sf-surface-active rounded-xl p-4 w-full text-center">
-          <p className="text-lg font-bold text-sf-heading">
-            +{reward.unitsEarned} earned!
-          </p>
-          {reward.milestoneReached && (
-            <p className="text-sf-text mt-1">
-              Milestone reached: {reward.milestoneReached}!
-            </p>
-          )}
-        </div>
-      )}
+      {earned && <EarnedLine earned={earned} unitName={unitNameOf(themeId)} />}
 
       {streakCount > 0 && (
         <p className="text-lg text-sf-text">

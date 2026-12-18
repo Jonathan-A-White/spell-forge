@@ -83,7 +83,7 @@ export function SpellingWorld({ view }: { view: ViewId | null }) {
           allStats={app.activeStats}
           daysUntilTest={app.daysUntilTest}
           streakCount={app.streakData?.currentStreak ?? 0}
-          onSessionEnd={(log) => { app.handleSessionEnd(log); app.setPracticeWordFilter(null); }}
+          onSessionEnd={(log) => { const paid = app.handleSessionEnd(log); app.setPracticeWordFilter(null); return paid; }}
           onStatsUpdate={app.handleStatsUpdate}
           onBack={goBack}
           onSpeak={onSpeak}
