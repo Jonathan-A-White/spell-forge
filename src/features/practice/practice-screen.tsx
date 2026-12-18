@@ -9,10 +9,11 @@ import type {
   WordStats,
   WordList,
   SessionLog,
-  RewardEvent,
   Profile,
 } from '../../contracts/types';
 import type { WordResult } from './performance-report';
+import { useSittingEarned, type SessionEnd } from './use-sitting-earned';
+import { useHoldPacks } from '../rewards/hatch-hold';
 import {
   createSession,
   recordAttempt,
@@ -31,7 +32,7 @@ interface PracticeScreenProps {
   allStats: WordStats[];
   daysUntilTest: number | null;
   streakCount: number;
-  onSessionEnd: (log: SessionLog) => void;
+  onSessionEnd: SessionEnd;
   onStatsUpdate?: (stats: WordStats) => void;
   onBack: () => void;
   onSpeak?: (word: string) => void;
@@ -140,7 +141,7 @@ export function PracticeScreen({
 }: PracticeScreenProps) {
   const [session, setSession] = useState<SessionState | null>(null);
   const [sessionLog, setSessionLog] = useState<SessionLog | null>(null);
-  const [reward] = useState<RewardEvent | null>(null);
+  const { earned, end } = useSittingEarned(onSessionEnd);
   const [wordResults, setWordResults] = useState<WordResult[]>([]);
   const [resumePrompt, setResumePrompt] = useState<SessionState | null>(null);
   const [loading, setLoading] = useState(true);
@@ -295,12 +296,12 @@ export function PracticeScreen({
         const log = endSession(newState);
         setSessionLog(log);
         setWordResults(buildWordResults(newState));
-        onSessionEnd(log);
+        end(log);
         // Clear saved progress on completion
         activityProgressRepo.clear(profile.id, 'practice');
       }
     },
-    [session, profile, allStats, onSessionEnd, onStatsUpdate],
+    [session, profile, allStats, end, onStatsUpdate],
   );
 
   const handleSuccessFlashDone = useCallback(() => {
@@ -333,11 +334,14 @@ export function PracticeScreen({
       const log = endSession(session, 'user-quit');
       setSessionLog(log);
       setWordResults(buildWordResults(session));
-      onSessionEnd(log);
+      end(log);
       // Clear saved progress on quit
       activityProgressRepo.clear(profile.id, 'practice');
     }
-  }, [session, onSessionEnd, profile.id]);
+  }, [session, end, profile.id]);
+
+  // A pack earned while a word is being asked waits for the summary
+  useHoldPacks(!sessionLog && !session?.isComplete && Boolean(session?.currentWord));
 
   // Loading state
   if (loading) {
@@ -400,7 +404,8 @@ export function PracticeScreen({
     return (
       <SessionSummary
         session={sessionLog}
-        reward={reward}
+        earned={earned}
+        themeId={profile.themeId}
         streakCount={streakCount}
         wordResults={wordResults}
         totalWordsInList={allWords.length}

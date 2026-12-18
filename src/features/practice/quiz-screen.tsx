@@ -6,12 +6,16 @@ import { SpellingQuiz, type QuizResults, type QuizSavedState } from './spelling-
 import { activityProgressRepo } from '../../data/repositories/activity-progress-repo';
 import { learningProgressRepo } from '../../data/repositories/learning-progress-repo';
 import { statsRepo } from '../../data/repositories/stats-repo';
+import { useSittingEarned, type SessionEnd } from './use-sitting-earned';
+import { EarnedLine } from '../rewards/EarnedLine';
+import { unitNameOf } from '../rewards/earned-words';
+import { useHoldPacks } from '../rewards/hatch-hold';
 
 interface QuizScreenProps {
   profile: Profile;
   activeList: WordList | null;
   allWords: Word[];
-  onSessionEnd: (log: SessionLog) => void;
+  onSessionEnd: SessionEnd;
   onBack: () => void;
   onSpeak?: (word: string) => void;
   audioBusy?: boolean;
@@ -35,6 +39,7 @@ export function QuizScreen({
   const [resumePrompt, setResumePrompt] = useState<QuizScreenSavedState | null>(null);
   const [started, setStarted] = useState(false);
   const [done, setDone] = useState(false);
+  const { earned, end } = useSittingEarned(onSessionEnd);
 
   // Load word IDs that are at least familiar (completed learning or practiced)
   useEffect(() => {
@@ -138,11 +143,14 @@ export function QuizScreen({
         endReason: 'completed',
         rewardEarned: null,
       };
-      onSessionEnd(log);
+      end(log);
       activityProgressRepo.clear(profile.id, 'quiz' as ActivityType);
     },
-    [profile.id, onSessionEnd],
+    [profile.id, end],
   );
+
+  // A pack earned while a question is being asked waits for the quiz's end
+  useHoldPacks(started && !done && !resumePrompt && wordTexts.length > 0);
 
   // Loading state
   if (masteredWordIds === null) {
@@ -239,6 +247,12 @@ export function QuizScreen({
             savedState={quizSaved}
             onProgress={handleQuizProgress}
           />
+        )}
+
+        {done && earned && (
+          <div className="text-center mt-4">
+            <EarnedLine earned={earned} unitName={unitNameOf(profile.themeId)} />
+          </div>
         )}
 
         {done && (

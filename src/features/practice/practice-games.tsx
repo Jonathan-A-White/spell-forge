@@ -12,6 +12,10 @@ import { drillForms, openGame, type DrillFormId, type GameItem, type GameResult 
 import { activityProgressRepo } from '../../data/repositories/activity-progress-repo';
 import { learningProgressRepo } from '../../data/repositories/learning-progress-repo';
 import { statsRepo } from '../../data/repositories/stats-repo';
+import { useSittingEarned, type SessionEnd } from './use-sitting-earned';
+import { EarnedLine } from '../rewards/EarnedLine';
+import { unitNameOf } from '../rewards/earned-words';
+import { useHoldPacks } from '../rewards/hatch-hold';
 
 type GameMode = 'select' | 'word-search-difficulty' | 'word-search' | 'relay-race' | 'spell-catcher' | 'word-volcano' | 'letter-invasion';
 
@@ -41,7 +45,7 @@ interface PracticeGamesProps {
   coinBalance: CoinBalance | null;
   allMastered: boolean;
   onSpendCoin: () => Promise<boolean>;
-  onSessionEnd: (log: SessionLog) => void;
+  onSessionEnd: SessionEnd;
   onBack: () => void;
   onGoLearn?: () => void;
   onSpeak?: (word: string) => void;
@@ -82,6 +86,7 @@ export function PracticeGames({
   const [pendingCoinGameMode, setPendingCoinGameMode] = useState<GameMode | null>(null);
   const [savedProgressTypes, setSavedProgressTypes] = useState<Set<ActivityType>>(new Set());
   const coins = coinBalance?.coins ?? 0;
+  const { earned, end } = useSittingEarned(onSessionEnd);
 
   // Load which games have saved progress — for showing resume indicators on game cards
   useEffect(() => {
@@ -317,11 +322,11 @@ export function PracticeGames({
         endReason: 'completed',
         rewardEarned: null,
       };
-      onSessionEnd(log);
+      end(log);
       // Clear saved progress on completion
       if (activityType) activityProgressRepo.clear(profile.id, activityType);
     },
-    [mode, profile.id, onSessionEnd],
+    [mode, profile.id, end],
   );
 
   const activeGame = GAME_FORMS[mode];
@@ -332,6 +337,9 @@ export function PracticeGames({
     wordVolcano: wordVolcanoSaved,
     letterInvasion: letterInvasionSaved,
   };
+
+  // A pack earned while a game is being played waits for its end
+  useHoldPacks(Boolean(activeGame) && !gameResult && !resumePrompt && !coinGateVisible && wordTexts.length > 0);
 
   if (loading) {
     return (
@@ -670,6 +678,8 @@ export function PracticeGames({
             <p className="text-sf-text">
               {gameResult.correct} out of {gameResult.total} words
             </p>
+
+            {earned && <EarnedLine earned={earned} unitName={unitNameOf(profile.themeId)} />}
 
             <div className="flex gap-3 w-full">
               <button

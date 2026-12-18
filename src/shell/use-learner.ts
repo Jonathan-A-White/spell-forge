@@ -127,9 +127,9 @@ export function useLearner(setView: (view: ViewId) => void, landingRef: MutableR
 
   const handleSessionEnd = useCallback(
     async (log: SessionLog) => {
-      if (!activeProfile) return;
+      if (!activeProfile) return undefined;
       // The rewards write the log, count the day and feed the creature; the streak shown follows streak:updated.
-      await rewards.earn(activeProfile.id, {
+      const earned = await rewards.earn(activeProfile.id, {
         kind: 'sitting',
         subject: 'spelling',
         answered: log.wordsAttempted,
@@ -140,6 +140,8 @@ export function useLearner(setView: (view: ViewId) => void, landingRef: MutableR
         engagementScore: log.engagementScore,
       });
       eventBus.emit({ type: 'session:ended', payload: { sessionLog: log } });
+      // what was paid, for the line at the sitting's end
+      return earned;
     },
     [activeProfile],
   );
