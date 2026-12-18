@@ -60,13 +60,15 @@ export function WordSearch({ words, difficulty, onComplete, tapTargetSize, saved
     () => new Set(savedState?.highlightedCells ?? []),
   );
 
-  // Report progress when found words change
+  // Report progress when found words change, while the puzzle is not finished: a finished puzzle is paid and its save cleared, and saving it again
+  // would leave a save behind that opens the next start with no coin asked.
+  const isDone = foundWords.size === placed.length;
   const onProgressRef = useRef(onProgress);
   useEffect(() => {
     onProgressRef.current = onProgress;
   }, [onProgress]);
   useEffect(() => {
-    if (foundWords.size > 0) {
+    if (foundWords.size > 0 && !isDone) {
       onProgressRef.current?.({
         grid,
         placed,
@@ -74,7 +76,7 @@ export function WordSearch({ words, difficulty, onComplete, tapTargetSize, saved
         highlightedCells: [...highlightedCells],
       });
     }
-  }, [foundWords, highlightedCells, grid, placed]);
+  }, [foundWords, highlightedCells, grid, placed, isDone]);
 
   const handleCellDown = useCallback((r: number, c: number) => {
     setSelecting(true);
@@ -171,7 +173,6 @@ export function WordSearch({ words, difficulty, onComplete, tapTargetSize, saved
   }, [tapTargetSize, containerWidth, gridSize]);
 
   const fontSize = `${Math.max(10, cellSize * 0.45)}px`;
-  const isDone = foundWords.size === placed.length;
 
   return (
     <div ref={containerRef} className="flex flex-col items-center gap-3 w-full max-w-full overflow-x-auto px-1">

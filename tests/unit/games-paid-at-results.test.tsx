@@ -296,3 +296,89 @@ describe('a Word Relay Race left half way is still saved, and resumes where it w
     await screen.findByRole('button', { name: 'Continue' });
   });
 });
+
+// mw-9m54psq.57: a finished Word Search saved itself again after its save was cleared (it saved on every change of its found words, finished or not), so
+// the next start found a save, offered "Continue" on a finished puzzle and asked no coin.
+describe('Word Search: a finished puzzle leaves no save, a puzzle half way is kept', () => {
+  const GRID = [
+    ['c', 'a', 't', 'x'],
+    ['q', 'q', 'q', 'q'],
+    ['d', 'o', 'g', 'z'],
+    ['q', 'q', 'q', 'q'],
+  ];
+  const placed = (word: string, row: number) => ({
+    word, row, col: 0, direction: [0, 1] as [number, number], cells: [...word].map((_, i) => [row, i] as [number, number]),
+  });
+  const searchState = (foundWords: string[]) => ({
+    mode: 'word-search', difficulty: 'medium',
+    wordSearch: { grid: GRID, placed: [placed('cat', 0), placed('dog', 2)], foundWords, highlightedCells: [] },
+  });
+  // jsdom has no ResizeObserver, which the grid measures itself with
+  beforeEach(() => {
+    vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} });
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+  const props = (coins: number, allMastered: boolean) => ({
+    profile, activeList: null, allWords: [word('w1', 'cat'), word('w2', 'dog'), word('w3', 'zzz')],
+    coinBalance: { profileId: 'p1', coins, totalEarned: coins, totalSpent: 0, updatedAt: NOW },
+    allMastered, onSpendCoin: async () => true, onSessionEnd: () => undefined, onBack: () => undefined,
+  });
+  /** Drag over a row of the grid, from its first cell to the end of the word. */
+  const findRow = (row: number, length: number) => {
+    const cell = (c: number) => document.querySelector(`[data-row="${row}"][data-col="${c}"]`) as HTMLElement;
+    fireEvent.mouseDown(cell(0));
+    for (let c = 1; c < length; c++) fireEvent.mouseEnter(cell(c));
+    fireEvent.mouseUp(cell(length - 1));
+  };
+  const openSaved = async (state: Record<string, unknown>, p: ReturnType<typeof props>) => {
+    await activityProgressRepo.save('p1', 'word-search', state);
+    render(<PracticeGames {...p} />);
+    fireEvent.click(await screen.findByRole('button', { name: /Word Search/ }));
+  };
+
+  it('every word found, then the results, leaves no row in activityProgress', async () => {
+    const onSessionEnd = vi.fn();
+    await openSaved(searchState(['cat']), { ...props(0, true), onSessionEnd });
+    fireEvent.click(await screen.findByRole('button', { name: 'Continue' }));
+    findRow(2, 3);
+    await screen.findByText('Game Complete!');
+    await wait(300);
+    expect(onSessionEnd).toHaveBeenCalledTimes(1);
+    expect(await db.activityProgress.toArray()).toEqual([]);
+  });
+
+  it('a save with every placed word found cannot be resumed: the coin gate shows, and the save is gone after', async () => {
+    await openSaved(searchState(['cat', 'dog']), props(5, false));
+    await screen.findByText('Spend 1 Coin to Play?');
+    await wait(100);
+    expect(screen.queryByRole('button', { name: 'Continue' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: /Spend 1 Coin/ }));
+    await waitFor(() => expect(screen.queryByText('Spend 1 Coin to Play?')).toBeNull());
+    expect(await db.activityProgress.toArray()).toEqual([]);
+  });
+
+  it('a save with some words still to find opens "Continue" with no coin asked', async () => {
+    await openSaved(searchState(['cat']), props(5, false));
+    await screen.findByRole('button', { name: 'Continue' });
+    expect(screen.queryByText('Spend 1 Coin to Play?')).toBeNull();
+  });
+
+  it('a puzzle left half way is still saved with its found words, and resumes with them', async () => {
+    await openSaved(searchState([]), props(0, true));
+    fireEvent.click(await screen.findByRole('button', { name: 'Continue' }));
+    findRow(0, 3);
+    await waitFor(async () => {
+      const row = await activityProgressRepo.get('p1', 'word-search');
+      expect((row?.state as { wordSearch?: { foundWords: string[] } }).wordSearch?.foundWords).toEqual(['cat']);
+    });
+    click('Back to Games');
+    await screen.findByText('Practice Games');
+    await wait(300);
+    fireEvent.click(await screen.findByRole('button', { name: /Word Search/ }));
+    await screen.findByText(/1 of 2 words found/);
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
+    await screen.findByText('Found: 1 / 2');
+  });
+});

@@ -61,7 +61,7 @@ function resumableState(activityType: ActivityType, raw: unknown, validTexts: Se
   const inside = (words: string[], index: number) => index < words.length && words.every((w) => validTexts.has(w));
   const ok =
     (activityType === 'word-search' && state.mode === 'word-search' && !!state.wordSearch)
-      ? state.wordSearch.placed.every((p) => validTexts.has(p.word))
+      ? state.wordSearch.placed.every((p) => validTexts.has(p.word)) && state.wordSearch.foundWords.length < state.wordSearch.placed.length
     : (activityType === 'relay-race' && state.mode === 'relay-race' && state.relayRace)
       ? inside(state.relayRace.words, state.relayRace.currentIndex)
     : (activityType === 'spell-catcher' && state.mode === 'spell-catcher' && state.spellCatcher)
