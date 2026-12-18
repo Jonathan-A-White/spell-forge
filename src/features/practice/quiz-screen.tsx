@@ -129,9 +129,12 @@ export function QuizScreen({
     [profile.id],
   );
 
-  const handleQuizComplete = useCallback(
+  // The quiz is paid once, when its last question has been answered and the results show: leaving them by Done or by Back pays nothing more.
+  const paidFor = useRef<QuizResults | null>(null);
+  const handleQuizResults = useCallback(
     (results: QuizResults) => {
-      setDone(true);
+      if (paidFor.current === results) return;
+      paidFor.current = results;
       const log: SessionLog = {
         id: crypto.randomUUID?.() ?? `qz-${Date.now()}`,
         profileId: profile.id,
@@ -147,6 +150,14 @@ export function QuizScreen({
       activityProgressRepo.clear(profile.id, 'quiz' as ActivityType);
     },
     [profile.id, end],
+  );
+
+  const handleQuizComplete = useCallback(
+    (results: QuizResults) => {
+      handleQuizResults(results);
+      setDone(true);
+    },
+    [handleQuizResults],
   );
 
   // A pack earned while a question is being asked waits for the quiz's end
@@ -241,6 +252,7 @@ export function QuizScreen({
           <SpellingQuiz
             words={wordTexts}
             onComplete={handleQuizComplete}
+            onResults={handleQuizResults}
             onSpeak={onSpeak}
             audioBusy={audioBusy}
             tapTargetSize={profile.settings.tapTargetSize}
