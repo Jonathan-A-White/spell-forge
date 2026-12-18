@@ -155,7 +155,7 @@ describe('the times tables are the first family', () => {
     expect(TIMES.code).toBe('x');
     expect(TIMES.nodeId).toBe(TIMES_TABLES);
     expect(TIMES.view).toBe('times-tables');
-    expect(VIEWS).toContain(TIMES.view);
+    expect(VIEWS.map((v) => v.id as string)).toContain(TIMES.view);
     expect(MATHS_FAMILIES).toEqual([TIMES]);
     expect(TIMES.commutes).toBe(true);
     expect(factKey(TIMES, 7, 4)).toBe('4x7');

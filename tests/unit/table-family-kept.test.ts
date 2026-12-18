@@ -1,7 +1,8 @@
 // mw-9m54psq.3, AC1 and AC2: a child's stored times-table progress is still read after the times tables become a table family (docs/kestrel-home.md, What is kept,
 // and why nothing moves). tests/fixtures/maths/kept-0-2-71.json is the three localStorage values of one child as 0.2.71's own writers made them. Every expected
 // value below was given by 0.2.71's functions reading that fixture, and is written here by hand so that it cannot drift with the code: a reader that gives
-// anything else has lost or changed his progress.
+// anything else has lost or changed his progress. Each check runs twice: through 0.2.71's names (now bound to the times family) and through the generic
+// functions of src/learn/table-family given TIMES.
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import type { Levels } from 'learn-kit/table';
@@ -11,6 +12,7 @@ import {
   factKey,
   factLevel,
   levelCounts,
+  mathsGraph,
   noteFact,
   tableFastCount,
   tableLevels,
@@ -18,8 +20,12 @@ import {
   type FactKnown,
   type FactLevel,
   type FactRecords,
+  type MathsNode,
   type TableKept,
 } from '../../src/learn/maths';
+import * as family from '../../src/learn/table-family';
+import { TIMES } from '../../src/learn/maths/families';
+import { triesSolid } from '../../src/learn/solid-rule';
 import { storageGraphStore, storageKeep, type MathsKept } from '../../src/worlds/maths/maths-store';
 import { markRows, readTablePath } from '../../src/worlds/maths/table-path-store';
 import { noteAnswers, storageFactStore, type FactsKept } from '../../src/worlds/maths/fact-store';
@@ -100,7 +106,25 @@ const TODAY: Reader = {
   noteFact: (known, answer, now) => noteFact(known, answer, now),
 };
 
-const READERS: [string, Reader][] = [['0.2.71 functions', TODAY]];
+/** The times family's node rule, read from the graph as 0.2.71 read it. */
+const timesRule = (mathsGraph.byId.get(TIMES.nodeId) as MathsNode).solid;
+
+const THROUGH_THE_FAMILY: Reader = {
+  tableKey: (table) => family.tableKey(TIMES, table),
+  factKey: (a, b) => family.factKey(TIMES, a, b),
+  allFacts: () => family.allFacts(TIMES),
+  tableLevels: (kept) => family.levelsOf(TIMES, kept, (tries) => triesSolid(tries, timesRule)),
+  factLevel: family.factLevel,
+  levelCounts: (facts) => family.levelCounts(TIMES, facts),
+  dueCount: (facts, now) => family.dueCount(TIMES, facts, now),
+  tableFastCount: (table, facts) => family.tableFastCount(TIMES, table, facts),
+  noteFact: (known, answer, now) => family.noteFact(TIMES, known, answer, now),
+};
+
+const READERS: [string, Reader][] = [
+  ['0.2.71 functions', TODAY],
+  ['times family', THROUGH_THE_FAMILY],
+];
 
 const TABLES = Array.from({ length: 13 }, (_, t) => t);
 
