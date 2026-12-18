@@ -12,7 +12,7 @@ import type {
   Profile,
 } from '../../contracts/types';
 import type { WordResult } from './performance-report';
-import { useSittingEarned, type SessionEnd } from './use-sitting-earned';
+import { useSittingEarned, type SessionEnd, type WordPaid } from './use-sitting-earned';
 import { useHoldPacks } from '../rewards/hatch-hold';
 import {
   createSession,
@@ -33,7 +33,7 @@ interface PracticeScreenProps {
   daysUntilTest: number | null;
   streakCount: number;
   onSessionEnd: SessionEnd;
-  onStatsUpdate?: (stats: WordStats) => void;
+  onStatsUpdate?: (stats: WordStats) => WordPaid;
   onBack: () => void;
   onSpeak?: (word: string) => void;
   audioBusy?: boolean;
@@ -141,7 +141,7 @@ export function PracticeScreen({
 }: PracticeScreenProps) {
   const [session, setSession] = useState<SessionState | null>(null);
   const [sessionLog, setSessionLog] = useState<SessionLog | null>(null);
-  const { earned, end } = useSittingEarned(onSessionEnd);
+  const { earned, end, note } = useSittingEarned(onSessionEnd);
   const [wordResults, setWordResults] = useState<WordResult[]>([]);
   const [resumePrompt, setResumePrompt] = useState<SessionState | null>(null);
   const [loading, setLoading] = useState(true);
@@ -287,7 +287,7 @@ export function PracticeScreen({
       );
 
       if (updatedStats) {
-        onStatsUpdate?.(updatedStats);
+        note(onStatsUpdate?.(updatedStats));
       }
 
       setSession(newState);
@@ -301,7 +301,7 @@ export function PracticeScreen({
         activityProgressRepo.clear(profile.id, 'practice');
       }
     },
-    [session, profile, allStats, end, onStatsUpdate],
+    [session, profile, allStats, end, note, onStatsUpdate],
   );
 
   const handleSuccessFlashDone = useCallback(() => {

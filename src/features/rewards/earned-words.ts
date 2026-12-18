@@ -6,6 +6,19 @@ import { themeEngine } from '../../themes/engine';
 /** What a sitting paid, as the line reads it: the units and coins, and whether the day counted. */
 export type EarnedSum = Pick<Earned, 'units' | 'coins' | 'streakDay'>;
 
+/** Everything several earnings paid, as one: their units and coins added, the day counted when any counted it, and the last reward any reached. */
+export function sumEarned(paid: Array<Earned | undefined>): Earned {
+  const sum: Earned = { units: 0, coins: 0, streakDay: false };
+  for (const one of paid) {
+    if (!one) continue;
+    sum.units += one.units;
+    sum.coins += one.coins;
+    sum.streakDay = sum.streakDay || one.streakDay;
+    if (one.reward) sum.reward = one.reward;
+  }
+  return sum;
+}
+
 /** The theme's unit of growth: 'energy', 'scales' or 'stars'. */
 export function unitNameOf(themeId: string): string {
   return themeEngine.getTheme(themeId).rewardMechanic.unitName;
