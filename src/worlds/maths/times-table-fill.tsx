@@ -20,7 +20,7 @@ import { cellName, fillOf, placeTile, showTheRest, slipWritten, startFill, type 
 import { TIMES, type MathsFamily } from '../../learn/maths';
 import { tableOf } from '../../learn/table-family';
 import type { FactStore } from './fact-store';
-import { endSitting, heldNow, type MathsEarn } from './maths-earnings';
+import { beginSitting, endSitting, heldNow, type MathsEarn } from './maths-earnings';
 import type { MathsKeep } from './maths-store';
 import { MARK_MOTION, MARK_ROW, MARK_TILE_WRONG, markAttr } from './table-mark-looks';
 import { MarkIcon } from './table-marks';
@@ -135,6 +135,7 @@ export function TableFill({ family = TIMES, table, keep, random = Math.random, f
     if (settled(round, at)) return; // a missed row takes no second try
     const placed = placeTile(fill, tileId, at);
     if (!placed.changed) return;
+    beginSitting(held.current); // the sitting begins at his first tile placed
     let next = placed.fill;
     if (!placed.right && !fill.slipWritten) {
       next = slipWritten(next);

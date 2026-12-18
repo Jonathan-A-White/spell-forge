@@ -11,7 +11,7 @@ import { TIMES, checkAnswer, type MathsFamily } from '../../learn/maths';
 import { factKey, tableOf } from '../../learn/table-family';
 import { DoForm } from './ask-forms';
 import { noteAnswers, type FactStore } from './fact-store';
-import { answerEarnings, endSitting, factChanged, heldNow, payEarnings, type MathsEarn } from './maths-earnings';
+import { answerEarnings, endSitting, factChanged, heldNow, noteAnswered, payEarnings, type MathsEarn } from './maths-earnings';
 import type { MathsKeep } from './maths-store';
 import { MARK_MOTION, MARK_ROW, markAttr, type Mark } from './table-mark-looks';
 import { MarkIcon } from './table-marks';
@@ -108,8 +108,7 @@ export function TableDrill({ family = TIMES, table, keep, language = 'en', ringe
       next = markMissWritten(next);
       void recordFamilyMiss(keep, table, family);
     }
-    held.current.answered += 1;
-    if (right) held.current.right += 1;
+    noteAnswered(held.current, right);
     if (facts) {
       // a first answer is from memory in a full round until he looks; otherwise a right is help, and only a miss is written
       const how = fromMemory.current ? 'recalled' : 'helped';
