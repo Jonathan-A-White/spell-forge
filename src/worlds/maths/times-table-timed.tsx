@@ -10,6 +10,9 @@ import { DURATION } from '../../look/motion';
 import { answered, checkAnswer, currentAsk, factItem, resultOf, roundState, shown, startTimed, type TimedRound, type TimedRun } from '../../learn/maths';
 import { DoForm } from './ask-forms';
 import { noteAnswers, noteRun, type FactStore, type TableTimes } from './fact-store';
+import { EarnedLine } from '../../features/rewards/EarnedLine';
+import { useHoldPacks } from '../../features/rewards/hatch-hold';
+import { useSittingPaid } from './use-sitting-paid';
 import { answerEarnings, endSitting, factChanged, heldNow, payEarnings, type MathsEarn } from './maths-earnings';
 import type { MathsKeep } from './maths-store';
 import { markRows } from './table-path-store';
@@ -71,8 +74,11 @@ function TimedSign() {
 /** One of his last rounds as a plain number: its seconds when every answer was right, else its count. */
 const plainRun = (run: TimedRun): string => (run.right === run.of ? String(Math.round(run.ms / 1000)) : `${run.right} of ${run.of}`);
 
-export function TableTimed({ table, keep, facts, clock = () => performance.now(), seed, language = 'en', speak, onDrillMissed, earn, onDone }: TableTimedProps) {
+export function TableTimed({ table, keep, facts, clock = () => performance.now(), seed, language = 'en', speak, onDrillMissed, earn: earnGiven, onDone }: TableTimedProps) {
   const [phase, setPhase] = useState<Phase>('ready');
+  // what the round pays is summed for the line at its end; a pack earned meanwhile waits for the end (a round is never interrupted)
+  const { earn, paid } = useSittingPaid(earnGiven);
+  useHoldPacks(phase === 'asking' || phase === 'right' || phase === 'missed');
   // the round's answers so far, said to `earn` as one sitting when it ends
   const held = useRef(heldNow());
   const [round, setRound] = useState<TimedRound | null>(null);
@@ -248,6 +254,7 @@ export function TableTimed({ table, keep, facts, clock = () => performance.now()
           {words.headline}
         </p>
         {words.more && <p className="text-sf-text text-lg">{words.more}</p>}
+        {paid && <EarnedLine earned={paid} unitName={paid.unitName} />}
         {result && (
           <p data-testid="timed-result" className="text-sf-text">
             {`${result.right} of ${result.of} · ${secondsWords(result.ms)}`}

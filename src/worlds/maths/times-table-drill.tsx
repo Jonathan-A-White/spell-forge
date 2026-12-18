@@ -15,6 +15,8 @@ import type { MathsKeep } from './maths-store';
 import { MARK_MOTION, MARK_ROW, markAttr, type Mark } from './table-mark-looks';
 import { MarkIcon } from './table-marks';
 import { RoundEnd } from './table-round-end';
+import { useHoldPacks } from '../../features/rewards/hatch-hold';
+import { useSittingPaid } from './use-sitting-paid';
 import { drillItem } from './times-tables-list';
 import { VisualizeIt, factFrom, type Fact } from './playground';
 
@@ -45,7 +47,9 @@ const BUTTON = 'px-5 sf-control font-bold active:scale-[0.97] transition-transfo
 /** What the status line says: the answer just given, or why a tapped row does not open. `look` is the fact of a missed row: "Visualize it" opens on it (the picture draws the product, so the banner does not). */
 type Note = { text: string; mark?: Mark; look?: Fact };
 
-export function TableDrill({ table, keep, language = 'en', ringed, only, facts, earn, onDone }: TableDrillProps) {
+export function TableDrill({ table, keep, language = 'en', ringed, only, facts, earn: earnGiven, onDone }: TableDrillProps) {
+  // what the round pays is summed for the line at its end
+  const { earn, paid } = useSittingPaid(earnGiven);
   const grid = useMemo(() => timesTable(table), [table]);
   const places = useMemo(() => grid.rows.map((row) => cellName(grid, row, 0)), [grid]);
   const [drill, setDrill] = useState<Drill>(() =>
@@ -66,6 +70,7 @@ export function TableDrill({ table, keep, language = 'en', ringed, only, facts, 
   }, [drill.open]);
 
   const score = scoreOf(drill);
+  useHoldPacks(!score.done);
   const asked = drill.open === null ? null : grid.rows[places.indexOf(drill.open)];
 
   const tapRow = (place: string) => {
@@ -186,7 +191,7 @@ export function TableDrill({ table, keep, language = 'en', ringed, only, facts, 
       )}
 
       {score.done && (
-        <RoundEnd right={score.had} missed={score.missed.length} countTestId="score" onDrillMissed={() => again(drillMissed(drill))}>
+        <RoundEnd right={score.had} missed={score.missed.length} countTestId="score" paid={paid} onDrillMissed={() => again(drillMissed(drill))}>
           <button type="button" onClick={() => again(startRun(places), true)} style={TAP} className={`${BUTTON} bg-sf-surface border border-sf-border text-sf-text`}>
             Start again
           </button>

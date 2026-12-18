@@ -24,6 +24,8 @@ import { MARK_MOTION, MARK_ROW, MARK_TILE_WRONG, markAttr } from './table-mark-l
 import { MarkIcon } from './table-marks';
 import { missRow, missedPlaces, rightRow, roundScore, settled, startRound } from './table-round';
 import { RoundEnd } from './table-round-end';
+import { useHoldPacks } from '../../features/rewards/hatch-hold';
+import { useSittingPaid } from './use-sitting-paid';
 import { TableDrill } from './times-table-drill';
 import { VisualizeIt, factFrom } from './playground';
 
@@ -76,7 +78,9 @@ interface Drag {
   over: string | null;
 }
 
-export function TableFill({ table, keep, random = Math.random, facts, earn, onDone, onDrilling }: TableFillProps) {
+export function TableFill({ table, keep, random = Math.random, facts, earn: earnGiven, onDone, onDrilling }: TableFillProps) {
+  // what the round pays is summed for the line at its end
+  const { earn, paid } = useSittingPaid(earnGiven);
   const cells = useMemo(() => {
     const grid = timesTable(table);
     return grid.rows.map((row) => ({ place: cellName(grid, row, 0), label: row.label, form: row.cells[0].form }));
@@ -109,6 +113,7 @@ export function TableFill({ table, keep, random = Math.random, facts, earn, onDo
   const filledAt = useRef<string | null>(null);
 
   const score = roundScore(round);
+  useHoldPacks(!score.done);
   // the round is over: one sitting, of the rows he answered, which of them were placed rightly by him
   const held = useRef(heldNow());
   useEffect(() => {
@@ -280,7 +285,7 @@ export function TableFill({ table, keep, random = Math.random, facts, earn, onDo
   if (drilling !== null) {
     return (
       <div data-testid="fill-missed-drill" className="flex-1 min-h-0 overflow-y-auto overscroll-contain">
-        <TableDrill table={table} keep={keep} only={drilling} facts={facts} earn={earn} onDone={onDone} />
+        <TableDrill table={table} keep={keep} only={drilling} facts={facts} earn={earnGiven} onDone={onDone} />
       </div>
     );
   }
@@ -294,7 +299,7 @@ export function TableFill({ table, keep, random = Math.random, facts, earn, onDo
         {score.done && note}
 
         {score.done && (
-          <RoundEnd right={score.right} missed={score.missed.length} countTestId="fill-done" onDrillMissed={() => setDrilling(missedPlaces(round))}>
+          <RoundEnd right={score.right} missed={score.missed.length} countTestId="fill-done" paid={paid} onDrillMissed={() => setDrilling(missedPlaces(round))}>
             <button type="button" onClick={restart} style={TAP} className={`${BUTTON} bg-sf-surface border border-sf-border text-sf-text`}>
               Start again
             </button>
