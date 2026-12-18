@@ -303,14 +303,17 @@ export function PracticeGames({
     [mode, saveGameState],
   );
 
-  const handleGameComplete = useCallback(
+  // A game is paid once. Four games say so when their results are drawn (onResults), so leaving them by Back to Games is paid too; the others say it when
+  // they end (onComplete); a game that said both is paid at the first.
+  const [paid, setPaid] = useState(false);
+
+  const payGame = useCallback(
     (result: GameResult) => {
+      if (paid) return;
+      setPaid(true);
       const game = GAME_FORMS[mode];
       if (!game) return;
       const { activityType, idPrefix } = drillForms.get(game.form).render;
-      const percentage = Math.round((result.correct / result.total) * 100);
-      setGameResult({ correct: result.correct, total: result.total, percentage });
-
       const log: SessionLog = {
         id: crypto.randomUUID?.() ?? `${idPrefix}-${Date.now()}`,
         profileId: profile.id,
@@ -326,7 +329,16 @@ export function PracticeGames({
       // Clear saved progress on completion
       if (activityType) activityProgressRepo.clear(profile.id, activityType);
     },
-    [mode, profile.id, end],
+    [paid, mode, profile.id, end],
+  );
+
+  const handleGameComplete = useCallback(
+    (result: GameResult) => {
+      const percentage = Math.round((result.correct / result.total) * 100);
+      setGameResult({ correct: result.correct, total: result.total, percentage });
+      payGame(result);
+    },
+    [payGame],
   );
 
   const activeGame = GAME_FORMS[mode];
@@ -635,6 +647,7 @@ export function PracticeGames({
           <button
             onClick={() => {
               setGameResult(null);
+              setPaid(false);
               setWordSearchSaved(undefined);
               setRelayRaceSaved(undefined);
               setSpellCatcherSaved(undefined);
@@ -657,6 +670,7 @@ export function PracticeGames({
           savedState: savedStates[activeGame.savedKey],
           onProgress: handleGameProgress,
           onComplete: handleGameComplete,
+          onResults: payGame,
         })}
 
         {gameResult && (
@@ -685,6 +699,7 @@ export function PracticeGames({
               <button
                 onClick={() => {
                   setGameResult(null);
+                  setPaid(false);
                   setWordSearchSaved(undefined);
                   setRelayRaceSaved(undefined);
                   setSpellCatcherSaved(undefined);

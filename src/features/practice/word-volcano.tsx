@@ -14,6 +14,7 @@ import {
   calcMaxPossibleScore,
   type VolcanoLetter,
 } from './word-volcano-logic';
+import { useResultsDrawn } from './use-results-drawn';
 
 // ─── Types ───────────────────────────────────────────────────
 
@@ -36,6 +37,8 @@ export interface WordVolcanoSavedState {
 interface WordVolcanoProps {
   words: string[];
   onComplete: (results: WordVolcanoResults) => void;
+  /** Said once, when the results are drawn, however he then leaves them. */
+  onResults?: (results: WordVolcanoResults) => void;
   onSpeak?: (word: string) => void;
   audioBusy?: boolean;
   tapTargetSize: number;
@@ -48,6 +51,7 @@ interface WordVolcanoProps {
 export function WordVolcano({
   words,
   onComplete,
+  onResults,
   onSpeak,
   audioBusy,
   tapTargetSize,
@@ -188,15 +192,16 @@ export function WordVolcano({
     setHintRevealed(null);
   }, [currentWordIndex, gameWords]);
 
-  const handleFinish = useCallback(() => {
-    const maxScore = calcMaxPossibleScore(gameWords);
-    onComplete({
-      totalWords: gameWords.length,
-      wordsCompleted,
-      totalScore,
-      maxPossibleScore: maxScore,
-    });
-  }, [gameWords, wordsCompleted, totalScore, onComplete]);
+  const buildResults = useCallback((): WordVolcanoResults => ({
+    totalWords: gameWords.length,
+    wordsCompleted,
+    totalScore,
+    maxPossibleScore: calcMaxPossibleScore(gameWords),
+  }), [gameWords, wordsCompleted, totalScore]);
+
+  useResultsDrawn(isFinished && gameStarted, buildResults, onResults);
+
+  const handleFinish = useCallback(() => onComplete(buildResults()), [buildResults, onComplete]);
 
   const buttonSize = `${tapTargetSize}px`;
 

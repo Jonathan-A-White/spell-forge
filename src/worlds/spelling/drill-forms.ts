@@ -44,6 +44,8 @@ export interface GameResult {
 export interface GameContext {
   tapTargetSize: number;
   onComplete: (result: GameResult) => void;
+  /** Said once by a game that draws its own results screen, when that screen is drawn (not when its last button is tapped): the screen pays then. */
+  onResults?: (result: GameResult) => void;
   onSpeak?: (word: string) => void;
   audioBusy?: boolean;
   /** Word Search only. */
@@ -76,6 +78,7 @@ const GAME_FORMS: { id: DrillFormId; render: GameForm }[] = [
         createElement(SpellCatcher, {
           words: words(items),
           onComplete: (r: SpellCatcherResults) => ctx.onComplete({ correct: r.wordsCompleted, total: r.totalWords }),
+          onResults: ctx.onResults && ((r: SpellCatcherResults) => ctx.onResults?.({ correct: r.wordsCompleted, total: r.totalWords })),
           onSpeak: ctx.onSpeak,
           audioBusy: ctx.audioBusy,
           tapTargetSize: ctx.tapTargetSize,
@@ -93,6 +96,7 @@ const GAME_FORMS: { id: DrillFormId; render: GameForm }[] = [
         createElement(WordVolcano, {
           words: words(items),
           onComplete: (r: WordVolcanoResults) => ctx.onComplete({ correct: r.wordsCompleted, total: r.totalWords }),
+          onResults: ctx.onResults && ((r: WordVolcanoResults) => ctx.onResults?.({ correct: r.wordsCompleted, total: r.totalWords })),
           onSpeak: ctx.onSpeak,
           audioBusy: ctx.audioBusy,
           tapTargetSize: ctx.tapTargetSize,
@@ -110,6 +114,7 @@ const GAME_FORMS: { id: DrillFormId; render: GameForm }[] = [
         createElement(WordRelayRace, {
           words: words(items),
           onComplete: (r: RelayRaceResults) => ctx.onComplete({ correct: r.wordsCorrect, total: r.totalWords, totalTimeMs: r.totalTimeMs }),
+          onResults: ctx.onResults && ((r: RelayRaceResults) => ctx.onResults?.({ correct: r.wordsCorrect, total: r.totalWords, totalTimeMs: r.totalTimeMs })),
           onSpeak: ctx.onSpeak,
           audioBusy: ctx.audioBusy,
           tapTargetSize: ctx.tapTargetSize,
@@ -128,6 +133,7 @@ const GAME_FORMS: { id: DrillFormId; render: GameForm }[] = [
         createElement(LetterInvasion, {
           words: words(items),
           onComplete: (r: LetterInvasionResults) => ctx.onComplete({ correct: r.wavesCleared, total: r.totalWords }),
+          onResults: ctx.onResults && ((r: LetterInvasionResults) => ctx.onResults?.({ correct: r.wavesCleared, total: r.totalWords })),
           onSpeak: ctx.onSpeak,
           audioBusy: ctx.audioBusy,
           tapTargetSize: ctx.tapTargetSize,

@@ -16,6 +16,7 @@ import {
   calcMaxPossibleScore,
   type Invader,
 } from './letter-invasion-logic';
+import { useResultsDrawn } from './use-results-drawn';
 
 // ─── Types ───────────────────────────────────────────────────
 
@@ -38,6 +39,8 @@ export interface LetterInvasionSavedState {
 interface LetterInvasionProps {
   words: string[];
   onComplete: (results: LetterInvasionResults) => void;
+  /** Said once, when the results are drawn, however he then leaves them. */
+  onResults?: (results: LetterInvasionResults) => void;
   onSpeak?: (word: string) => void;
   audioBusy?: boolean;
   tapTargetSize: number;
@@ -159,6 +162,7 @@ function AlienShip({ letter, isTarget, size }: { letter: string; isTarget: boole
 export function LetterInvasion({
   words,
   onComplete,
+  onResults,
   onSpeak,
   audioBusy,
   tapTargetSize,
@@ -326,15 +330,16 @@ export function LetterInvasion({
     spawnsSinceTargetRef.current = 0;
   }, [currentWaveIndex, gameWords]);
 
-  const handleFinish = useCallback(() => {
-    const maxScore = calcMaxPossibleScore(gameWords);
-    onComplete({
-      totalWords: gameWords.length,
-      wavesCleared,
-      totalScore,
-      maxPossibleScore: maxScore,
-    });
-  }, [gameWords, wavesCleared, totalScore, onComplete]);
+  const buildResults = useCallback((): LetterInvasionResults => ({
+    totalWords: gameWords.length,
+    wavesCleared,
+    totalScore,
+    maxPossibleScore: calcMaxPossibleScore(gameWords),
+  }), [gameWords, wavesCleared, totalScore]);
+
+  useResultsDrawn(isFinished && gameStarted, buildResults, onResults);
+
+  const handleFinish = useCallback(() => onComplete(buildResults()), [buildResults, onComplete]);
 
   const buttonSize = `${tapTargetSize}px`;
 
