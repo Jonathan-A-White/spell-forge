@@ -7,14 +7,16 @@ import { ALL_TABLES, TIMES } from "../../learn/maths";
 import type { TableFamily } from "../../learn/table-family";
 import { openView, type ViewId } from "../../shell/worlds";
 
-/** The table a Math round is aimed at. */
+/** The table a Math round is aimed at, and the id of its table family (absent is times). */
 export interface SolidAim {
   table: number;
+  family?: string;
 }
 
-/** The table whose red rows a Math round is aimed at ("Math on my red rows", mw-g2cslw4.106). */
+/** The table whose red rows a Math round is aimed at ("Math on my red rows", mw-g2cslw4.106), and the id of its table family (absent is times). */
 export interface RedAim {
   red: number;
+  family?: string;
 }
 
 /** What the aimed round is, as `MathsFlow.round()` reads it from the rule. */
@@ -26,10 +28,15 @@ export interface SolidRoundNumbers {
 
 let held: SolidAim | RedAim | undefined;
 
-/** An aim made safe to open at: a whole table from ×0 to ×12, else none. */
+/**
+ * An aim made safe to open at: a whole table from ×0 to ×12, else none. An aim of another family (its id) is a whole number, and the Math screen reads it against that family's
+ * tables (the flow asks nothing of a table that is not open); a times aim names no family, as it always did.
+ */
 export function tidyAim(aim: SolidAim | RedAim): SolidAim | RedAim | null {
-  if ('red' in aim) return ALL_TABLES.includes(aim.red) ? { red: aim.red } : null;
-  return ALL_TABLES.includes(aim.table) ? { table: aim.table } : null;
+  const other = aim.family !== undefined && aim.family !== TIMES.id ? { family: aim.family } : undefined;
+  const fits = (table: number): boolean => (other ? Number.isInteger(table) && table >= 0 : ALL_TABLES.includes(table));
+  if ('red' in aim) return fits(aim.red) ? { red: aim.red, ...other } : null;
+  return fits(aim.table) ? { table: aim.table, ...other } : null;
 }
 
 /** Holds an aim for the Math screen to take when it opens (a later one replaces an earlier one; one that is not a table holds none). */
@@ -47,20 +54,21 @@ export function clearAim(): void {
   held = undefined;
 }
 
-/** Holds the aim and opens Math through the shell's `open` of a view; false (and nothing held) when there is no Math screen to open. */
+/** Holds the aim (at a table of the family whose id is given; times when none) and opens Math through the shell's `open` of a view; false (and nothing held) when there is no Math screen to open. */
 export function openSolidRound(
   table: number,
   open: (view: ViewId) => void,
+  family?: string,
 ): boolean {
-  holdAim({ table });
+  holdAim({ table, family });
   if (held !== undefined && openView("maths-home", open)) return true;
   clearAim();
   return false;
 }
 
 /** Holds the aim at a table's red rows and opens Math through the shell's `open` of a view; false (and nothing held) when there is no Math screen to open. */
-export function openRedRound(table: number, open: (view: ViewId) => void): boolean {
-  holdAim({ red: table });
+export function openRedRound(table: number, open: (view: ViewId) => void, family?: string): boolean {
+  holdAim({ red: table, family });
   if (held !== undefined && openView("maths-home", open)) return true;
   clearAim();
   return false;
