@@ -1,5 +1,12 @@
 [
   {
+    "version": "0.2.87",
+    "date": "2026-12-18",
+    "story": "mw-9m54psq.56",
+    "kind": "fixed",
+    "text": "after finishing a Word Relay Race, the next race now asks for its coin again instead of starting free."
+  },
+  {
     "version": "0.2.86",
     "date": "2026-12-18",
     "story": "mw-9m54psq.54",
