@@ -126,12 +126,23 @@ export function SpellingWorld({ flow: given, profileId, focus, onSpeak, audioBus
   // With nothing to ask, look again now and then: a review comes due while the page is open. A turn showing needs no timer.
   useVisibleInterval(() => setRound((r) => r + 1), loaded && turn === null ? IDLE_LOOK_MS : null);
 
+  // A turn is answered once. A game that draws its own results says them when that screen is drawn (onResults), before its last button (onComplete)
+  // and even when the child leaves by the arrow instead: the answer is recorded then, and the last button only shows it.
+  const recorded = useRef<{ key: string; answer: Promise<SpellingAnswer> } | null>(null);
+  const record = (outcome: SpellingResult): Promise<SpellingAnswer> | null => {
+    if (!turn) return null;
+    if (recorded.current?.key !== turn.key) recorded.current = { key: turn.key, answer: flow.answer(outcome) };
+    return recorded.current.answer;
+  };
+
   const finish = async (outcome: SpellingResult, picked?: string) => {
     if (!turn || result) return;
-    setResult({ answer: await flow.answer(outcome), picked });
+    const answer = record(outcome);
+    if (answer) setResult({ answer: await answer, picked });
   };
 
   const next = () => {
+    recorded.current = null;
     setResult(null);
     setTurn(null);
     setDrawing(null);
@@ -142,6 +153,7 @@ export function SpellingWorld({ flow: given, profileId, focus, onSpeak, audioBus
   const gameContext: GameContext = {
     tapTargetSize,
     onComplete: (outcome) => void finish(outcome),
+    onResults: (outcome) => void record(outcome),
     onSpeak,
     audioBusy,
     themeId,

@@ -1,7 +1,7 @@
 // Kestrel 15c (mw-79en7t.47), AC2: the Spelling world hosts the flow's turns, shows the node's picture beside the drill when one is kept and
 // nothing when not, tells the tutor its name and the node (M37, never the words), and runs its timers through useVisibleInterval (M10).
 import { createElement } from 'react';
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { memoryStore } from 'learn-kit/graph';
 import { readFileSync } from 'node:fs';
@@ -207,5 +207,94 @@ describe('SpellingWorld, its timers (M10)', () => {
       await vi.advanceTimersByTimeAsync(61_000);
     });
     expect(screen.getByRole('button', { name: 'Finish round' })).toBeInTheDocument();
+  });
+});
+
+describe('SpellingWorld, a game that draws its own results (mw-9m54psq.55)', () => {
+  /** A game that draws its own results: one button says them (onResults), another is its last button (onComplete). */
+  const resultsGame = (result = { correct: 2, total: 3 }, completeWith = result) => (_form: string, _items: readonly GameItem[], ctx: GameContext) =>
+    createElement(
+      'div',
+      null,
+      createElement('button', { onClick: () => ctx.onResults?.(result) }, 'Show results'),
+      createElement('button', { onClick: () => ctx.onComplete(completeWith) }, 'Game done'),
+    );
+
+  it('records the answer when the results are drawn, so leaving them by "Go back" loses nothing', async () => {
+    await intoTheDrill();
+    const answer = vi.spyOn(flow, 'answer');
+    const onBack = vi.fn();
+    await renderWorld({ openGame: resultsGame(), onBack });
+    await tap('Show results');
+    await tap('Go back');
+    expect(onBack).toHaveBeenCalledTimes(1);
+    expect(answer).toHaveBeenCalledTimes(1);
+    expect(answer).toHaveBeenCalledWith({ correct: 2, total: 3 });
+  });
+
+  it('keeps the game on screen after the results are said, and its last button shows the world\'s feedback and "Next"', async () => {
+    await intoTheDrill();
+    await renderWorld({ openGame: resultsGame() });
+    await tap('Show results');
+    expect(screen.getByRole('button', { name: 'Game done' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Next' })).toBeNull();
+    await tap('Game done');
+    expect(await screen.findByRole('status')).toHaveTextContent('You spelled 2 of 3 right');
+    expect(screen.getByRole('button', { name: 'Next' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Game done' })).toBeNull();
+  });
+
+  it('records once when a game says its results and then its end, and tells that one answer', async () => {
+    await intoTheDrill();
+    const answer = vi.spyOn(flow, 'answer');
+    await renderWorld({ openGame: resultsGame({ correct: 2, total: 3 }, { correct: 3, total: 3 }) });
+    await tap('Show results');
+    await tap('Game done');
+    expect(await screen.findByRole('status')).toHaveTextContent('You spelled 2 of 3 right');
+    expect(answer).toHaveBeenCalledTimes(1);
+  });
+
+  it('a game that says only its end is recorded and told as before', async () => {
+    await intoTheDrill();
+    const answer = vi.spyOn(flow, 'answer');
+    await renderWorld({ openGame: resultsGame() });
+    await tap('Game done');
+    expect(await screen.findByRole('status')).toHaveTextContent('You spelled 2 of 3 right');
+    expect(answer).toHaveBeenCalledTimes(1);
+  });
+
+  it('a round left before its results records nothing', async () => {
+    await intoTheDrill();
+    const answer = vi.spyOn(flow, 'answer');
+    const onBack = vi.fn();
+    await renderWorld({ openGame: resultsGame(), onBack });
+    await screen.findByRole('button', { name: 'Show results' });
+    await tap('Go back');
+    cleanup();
+    expect(answer).not.toHaveBeenCalled();
+  });
+
+  it('a real game played to its results is recorded then, stays drawn, and "Done" shows the feedback and "Next"', async () => {
+    const q = await intoTheDrill();
+    const oneWord: SpellingTurn = { ...q, form: 'letter-invasion', items: [{ ...q.items[0], word: 'a' }] };
+    const real: SpellingFlow = { ...flow, question: async () => oneWord };
+    const answer = vi.spyOn(real, 'answer');
+    vi.spyOn(Math, 'random').mockReturnValue(0);
+    try {
+      await act(async () => void render(<SpellingWorld flow={real} picture={async () => undefined} onBack={() => undefined} />));
+      await act(async () => void fireEvent.click(await screen.findByRole('button', { name: 'Launch Defense!' })));
+      await act(async () => void fireEvent.click(await screen.findByRole('button', { name: 'Shoot letter A' })));
+      await tap('See Results');
+      await waitFor(() => expect(answer).toHaveBeenCalledTimes(1));
+      expect(answer).toHaveBeenCalledWith({ correct: 1, total: 1 });
+      expect(screen.getByRole('button', { name: 'Done' })).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Next' })).toBeNull();
+      await tap('Done');
+      expect(await screen.findByRole('status')).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Next' })).toBeInTheDocument();
+      expect(answer).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.restoreAllMocks();
+    }
   });
 });
