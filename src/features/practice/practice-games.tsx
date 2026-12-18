@@ -429,7 +429,7 @@ export function PracticeGames({
                 Playing a game costs 1 coin while you still have new words to learn.
               </p>
               <p className="text-sf-faint text-center text-xs">
-                Master more words to earn coins! Once all words are mastered, games are free.
+                Master words in Spelling or make tables solid in Math to earn coins! Once all words are mastered, games are free.
               </p>
               <div className="flex flex-col gap-3">
                 <button
@@ -452,7 +452,7 @@ export function PracticeGames({
                 No Coins!
               </h2>
               <p className="text-sf-muted text-center text-sm">
-                You need coins to play games. Master your spelling words to earn coins — each word you master gives you 1 coin!
+                You need coins to play games. Master words in Spelling or make tables solid in Math to earn coins!
               </p>
               <div className="flex flex-col gap-3">
                 <button

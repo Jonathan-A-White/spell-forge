@@ -39,3 +39,12 @@ Feature: Math earns as Spelling does
     Then he has 1 coin, in one transaction from "maths:times:2x3:fast"
     When he misses 2 × 3 in a round, and then answers it right in time in two more rounds
     Then he still has 1 coin, in one transaction from "maths:times:2x3:fast"
+
+  Scenario: AC5: Home shows what Math earned
+    Given a child on Monster Lab with no progress
+    And x2 is one right answer from solid
+    And his Spelling list holds one word, so Home shows his coins
+    And Home is open, showing 0 coins
+    When he opens Math on x2 and answers the question of the round right
+    And he goes back to Home
+    Then Home's coin count is the price of a table made solid, with no reload

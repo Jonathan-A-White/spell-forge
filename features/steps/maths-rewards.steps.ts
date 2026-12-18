@@ -25,6 +25,9 @@ import { holdAim, clearAim } from '../../src/worlds/maths/solid-round';
 import { TableTimed } from '../../src/worlds/maths/times-table-timed';
 import { memoryFactStore, noteAnswers, type FactStore } from '../../src/worlds/maths/fact-store';
 import { createMathsFlow, memoryKeep, type MathsFlow } from '../../src/worlds/maths/maths-flow';
+import { Shell } from '../../src/shell/Shell';
+import { leaveTheDoorIfShown } from '../../tests/support/leave-the-door';
+import { fromHome } from '../../tests/support/from-home';
 
 const feature = await loadFeature('features/maths-rewards.feature');
 
@@ -303,6 +306,56 @@ const missedThenFastTwice = async (): Promise<void> => {
   await timeMeRound(10);
 };
 
+// ─── Home shows what Math earned ──────────────────────────
+
+/** Home's coin count: the coins tile's own number, read off the screen. */
+const homeCoinCount = async (): Promise<number> => {
+  const tile = await screen.findByRole('button', { name: /^\$?\s*\d+$/ });
+  return Number(tile.textContent?.replace(/\D/g, ''));
+};
+
+/** Home shows its row of counts (coins among them) only for a child with words in an active list: today's Home, which the three doors will change. */
+const oneWordHeld = async (): Promise<void> => {
+  const when = new Date();
+  await db.wordLists.put({ id: 'l1', profileId, name: 'Week 1', language: 'en', testDate: null, createdAt: when, source: 'manual', active: true, archived: false });
+  await db.words.put({ id: 'w1', listId: 'l1', profileId, text: 'cat', phonemes: [], syllables: [], patterns: [], imageUrl: null, imageCached: false, createdAt: when });
+};
+
+const homeIsOpen = async (_ctx: unknown, count: number): Promise<void> => {
+  view = render(createElement(AppProvider, null, createElement(Shell)));
+  await leaveTheDoorIfShown();
+  await waitFor(async () => expect(await homeCoinCount()).toBe(count));
+};
+
+/** The Shell puts each question in the form its key picks: a typed answer, or number tiles to drag or tap into the answer. This gives the answer in whichever is drawn. */
+const giveInAnyForm = async (answer: string): Promise<void> => {
+  const field = await screen.findByLabelText('Your answer');
+  if (field.tagName === 'INPUT') return give(answer);
+  const form = field.closest('form') as HTMLElement;
+  for (const digit of answer) fireEvent.click(within(form).getByText(digit, { selector: 'button' }));
+  await act(async () => void fireEvent.click(within(form).getByText('Check', { selector: 'button' })));
+  await screen.findByRole('status');
+};
+
+const opensMathAndAnswers = async (): Promise<void> => {
+  clearAim();
+  holdAim({ table: 2 });
+  await fromHome('math');
+  await screen.findByRole('heading', { name: 'Make ×2 solid' }); // the aimed round is drawn, not the screen Math opens through
+  await giveInAnyForm(await problemOnScreen());
+  await screen.findByText(/That is the last step/);
+};
+
+const goesBackToHome = async (): Promise<void> => {
+  fireEvent.click(await screen.findByRole('button', { name: 'Go back' }));
+  await screen.findByRole('heading', { name: /^Hey, / });
+};
+
+const homeShowsThePrice = async (): Promise<void> => {
+  // no reload: the Shell was never remounted, and the coin was paid while Math was open
+  await waitFor(async () => expect(await homeCoinCount()).toBe(coinsBefore + PRICES.set.coins));
+};
+
 describeFeature(feature, ({ Scenario, BeforeEachScenario }) => {
   BeforeEachScenario(freshPhone);
 
@@ -346,5 +399,15 @@ describeFeature(feature, ({ Scenario, BeforeEachScenario }) => {
     Then('he has {int} coin, in one transaction from {string}', oneCoin);
     When('he misses 2 × 3 in a round, and then answers it right in time in two more rounds', missedThenFastTwice);
     Then('he still has {int} coin, in one transaction from {string}', stillPaidOnce);
+  });
+
+  Scenario("AC5: Home shows what Math earned", ({ Given, And, When, Then }) => {
+    Given('a child on Monster Lab with no progress', childOnMonsterLab);
+    And('x2 is one right answer from solid', oneRightFromSolid);
+    And('his Spelling list holds one word, so Home shows his coins', oneWordHeld);
+    And('Home is open, showing {int} coins', homeIsOpen);
+    When('he opens Math on x2 and answers the question of the round right', opensMathAndAnswers);
+    And('he goes back to Home', goesBackToHome);
+    Then("Home's coin count is the price of a table made solid, with no reload", homeShowsThePrice);
   });
 });
