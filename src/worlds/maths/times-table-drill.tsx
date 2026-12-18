@@ -54,8 +54,7 @@ type Note = { text: string; mark?: Mark; look?: Fact };
 
 export function TableDrill({ family = TIMES, table, keep, language = 'en', ringed, only, facts, earn: earnGiven, onDone }: TableDrillProps) {
   // what the round pays is summed for the line at its end
-  // another family's practice pays nothing yet: a fact made fast and a table made solid are worded and kept once for times, and a right with no times record would pay again and again
-  const { earn, paid } = useSittingPaid(family.id === TIMES.id ? earnGiven : undefined);
+  const { earn, paid } = useSittingPaid(earnGiven);
   const grid = useMemo(() => tableOf(family, table), [family, table]);
   const places = useMemo(() => grid.rows.map((row) => cellName(grid, row, 0)), [grid]);
   const [drill, setDrill] = useState<Drill>(() =>
@@ -113,7 +112,7 @@ export function TableDrill({ family = TIMES, table, keep, language = 'en', ringe
       // a first answer is from memory in a full round until he looks; otherwise a right is help, and only a miss is written
       const how = fromMemory.current ? 'recalled' : 'helped';
       void noteAnswers(facts, [{ fact: factKey(family, table, family.rows[other]), right, how }], Date.now(), family).then(([changed]) => {
-        payEarnings(earn, answerEarnings({ right, how, ...(changed ? { fact: factChanged(changed) } : {}) }));
+        payEarnings(earn, answerEarnings({ right, how, family, ...(changed ? { fact: factChanged(changed) } : {}) }));
       });
     }
     setDrill(next);

@@ -85,8 +85,7 @@ interface Drag {
 
 export function TableFill({ family = TIMES, table, keep, random = Math.random, facts, earn: earnGiven, onDone, onDrilling }: TableFillProps) {
   // what the round pays is summed for the line at its end
-  // another family's practice pays nothing yet: a fact made fast and a table made solid are worded and kept once for times, and a right with no times record would pay again and again
-  const { earn, paid } = useSittingPaid(family.id === TIMES.id ? earnGiven : undefined);
+  const { earn, paid } = useSittingPaid(earnGiven);
   const cells = useMemo(() => {
     const grid = tableOf(family, table);
     return grid.rows.map((row) => ({ place: cellName(grid, row, 0), label: row.label, form: row.cells[0].form }));

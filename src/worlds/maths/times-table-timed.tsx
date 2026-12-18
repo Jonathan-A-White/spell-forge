@@ -82,8 +82,7 @@ const plainRun = (run: TimedRun): string => (run.right === run.of ? String(Math.
 export function TableTimed({ family = TIMES, table, keep, facts, clock = () => performance.now(), seed, language = 'en', speak, onDrillMissed, earn: earnGiven, onDone }: TableTimedProps) {
   const [phase, setPhase] = useState<Phase>('ready');
   // what the round pays is summed for the line at its end; a pack earned meanwhile waits for the end (a round is never interrupted)
-  // another family's practice pays nothing yet: a fact made fast and a table made solid are worded and kept once for times, and a right with no times record would pay again and again
-  const { earn, paid } = useSittingPaid(family.id === TIMES.id ? earnGiven : undefined);
+  const { earn, paid } = useSittingPaid(earnGiven);
   useHoldPacks(phase === 'asking' || phase === 'right' || phase === 'missed');
   // the round's answers so far, said to `earn` as one sitting when it ends
   const held = useRef(heldNow());
@@ -213,7 +212,7 @@ export function TableTimed({ family = TIMES, table, keep, facts, clock = () => p
     void markRows(keep, table, { [String(otherFactor(table, ask.fact, family))]: right ? 'known' : 'missed' }, family);
     void noteAnswers(facts, [{ fact: ask.fact, right, how: 'timed', ms }], Date.now(), family).then(([changed]) => {
       // a right answer in time that counted (the fact was due or new) feeds the creature; a fact made fast pays once
-      payEarnings(earn, answerEarnings({ right, how: 'timed', ...(changed ? { fact: factChanged(changed) } : {}) }));
+      payEarnings(earn, answerEarnings({ right, how: 'timed', family, ...(changed ? { fact: factChanged(changed) } : {}) }));
     });
     noteAnswered(held.current, right);
     setRound(next);
