@@ -1,6 +1,13 @@
 // src/worlds/maths/table-round.ts — the round of a times table's Fill (Kestrel, mw-g2cslw4.25), pure, no React. A round asks some rows; each is settled once, right or missed, and
 // a settled row takes no second try in the round. The round is done when every row it asks is settled. The next round asks only the missed rows (missedPlaces), and so on
 // until none is missed. Drill's own round is learn-kit/table's (startRun, gradeCell, scoreOf, drillMissed), which does the same; the words of the round's end are shared (countLine, drillMissedLabel).
+// The one write a run of Drill or Fill makes is here too (recordFamilyMiss), for any table family: the round itself is pure.
+
+import { TIMES, type MathsFamily } from '../../learn/maths';
+import { recordTableTry } from '../../learn/table-family';
+import { familyPartOf, withFamilyPart } from './family-store';
+import type { MathsKeep } from './maths-store';
+import { familyRule } from './times-tables-list';
 
 export interface Round {
   /** The rows this round asks (their names, cellName), in the table's order. */
@@ -52,3 +59,14 @@ export const countLine = (right: number, missed: number): string => `${right} ri
 
 /** The button that asks the missed rows alone: 'Drill the ones I missed (3)'. */
 export const drillMissedLabel = (missed: number): string => `Drill the ones I missed (${missed})`;
+
+/**
+ * A run's first miss: one uncounted try on the end of the table's own tries, cut to the node's `of`, in the family's part of the keep (the times tables' top-level fields for
+ * times) and no other. It can take a solid table back to learning but never the other way.
+ */
+export async function recordFamilyMiss(keep: MathsKeep, table: number, family: MathsFamily = TIMES): Promise<void> {
+  const kept = await keep.load();
+  const part = familyPartOf(kept, family);
+  const tableTries = recordTableTry(family, part.tableTries ?? {}, table, false, familyRule(family).of);
+  await keep.save(withFamilyPart(kept, family, { ...part, tableTries }));
+}

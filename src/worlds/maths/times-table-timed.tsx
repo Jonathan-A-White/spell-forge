@@ -5,9 +5,12 @@
 // (`clock`, performance.now when absent), so nothing ticks while he thinks and nothing is left running on a phone whose screen has gone dark; the only timer is the tick's short
 // wait, one DURATION.quick, put away when the screen is. Each answer writes its row's mark (markRows) and its fact (noteAnswers); a round that ran to its end writes its result
 // (noteRun). It writes no try: Time me is practice, and practice makes nothing solid.
+// It takes a family (docs/kestrel-home.md, section 5, FamilyTimed; times when none is given): its questions are the family's facts of the table as it writes them, graded by the family's answer, hinted
+// by the family's hint (never the answer), its fast time counts the digits of the family's answer (noteAnswers over the family), and its marks go under the family's part of the keep.
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { DURATION } from '../../look/motion';
-import { answered, checkAnswer, currentAsk, factItem, resultOf, roundState, shown, startTimed, type TimedRound, type TimedRun } from '../../learn/maths';
+import { TIMES, checkAnswer, type MathsFamily } from '../../learn/maths';
+import { answered, currentAsk, factItem, resultOf, roundState, shown, startTimed, type TimedRound, type TimedRun } from '../../learn/table-family';
 import { DoForm } from './ask-forms';
 import { noteAnswers, noteRun, type FactStore, type TableTimes } from './fact-store';
 import { EarnedLine } from '../../features/rewards/EarnedLine';
@@ -21,6 +24,8 @@ import { drillMissedLabel } from './table-round';
 import { TIME_ME_LABEL, TIME_ME_RULE, clockAway, otherFactor, roundWords, rowOf, secondsWords, yourBest, type TimedWords } from './times-tables-list';
 
 export interface TableTimedProps {
+  /** The table family the table is of: its facts, answers and hints, and where its marks are kept. Times when absent. */
+  family?: MathsFamily;
   table: number;
   /** The child's keep: where each answer's row mark is written. No try is. */
   keep: MathsKeep;
@@ -74,10 +79,11 @@ function TimedSign() {
 /** One of his last rounds as a plain number: its seconds when every answer was right, else its count. */
 const plainRun = (run: TimedRun): string => (run.right === run.of ? String(Math.round(run.ms / 1000)) : `${run.right} of ${run.of}`);
 
-export function TableTimed({ table, keep, facts, clock = () => performance.now(), seed, language = 'en', speak, onDrillMissed, earn: earnGiven, onDone }: TableTimedProps) {
+export function TableTimed({ family = TIMES, table, keep, facts, clock = () => performance.now(), seed, language = 'en', speak, onDrillMissed, earn: earnGiven, onDone }: TableTimedProps) {
   const [phase, setPhase] = useState<Phase>('ready');
   // what the round pays is summed for the line at its end; a pack earned meanwhile waits for the end (a round is never interrupted)
-  const { earn, paid } = useSittingPaid(earnGiven);
+  // another family's practice pays nothing yet: a fact made fast and a table made solid are worded and kept once for times, and a right with no times record would pay again and again
+  const { earn, paid } = useSittingPaid(family.id === TIMES.id ? earnGiven : undefined);
   useHoldPacks(phase === 'asking' || phase === 'right' || phase === 'missed');
   // the round's answers so far, said to `earn` as one sitting when it ends
   const held = useRef(heldNow());
@@ -152,7 +158,7 @@ export function TableTimed({ table, keep, facts, clock = () => performance.now()
   const start = (): void => {
     drawnAt.current = null;
     held.current.startedAt = Date.now();
-    setRound(startTimed(table, seed ?? Math.floor(Math.random() * 2 ** 32)));
+    setRound(startTimed(family, table, seed ?? Math.floor(Math.random() * 2 ** 32)));
     setEnding(null);
     setValue('');
     setNudge('');
@@ -163,7 +169,7 @@ export function TableTimed({ table, keep, facts, clock = () => performance.now()
   /** The round is over: a round that ran to its end writes its result; the clock put away writes none. */
   const finish = (last: TimedRound): void => {
     endSitting(held.current, earn);
-    const missed = last.missed.map((fact) => rowOf(table, fact));
+    const missed = last.missed.map((fact) => rowOf(table, fact, family));
     if (roundState(last) === 'away') {
       const words = { headline: clockAway(missed.length) };
       setEnding({ words, missed });
@@ -199,14 +205,14 @@ export function TableTimed({ table, keep, facts, clock = () => performance.now()
     if (phase !== 'asking' || !round || drawnAt.current === null) return;
     const ask = currentAsk(round);
     if (!ask) return;
-    const item = factItem(ask.fact, table, ask.swapped);
+    const item = factItem(family, ask.fact, table, ask.swapped);
     const right = given.trim() !== '' && checkAnswer(item, given);
     const next = answered(shown(round, drawnAt.current), right, clock());
     drawnAt.current = null;
     const ms = next.times[next.times.length - 1] ?? 0;
     // Each answer writes its row's mark (right is know it, a miss or Not sure is look again) and its fact's record; never a try.
-    void markRows(keep, table, { [String(otherFactor(table, ask.fact))]: right ? 'known' : 'missed' });
-    void noteAnswers(facts, [{ fact: ask.fact, right, how: 'timed', ms }], Date.now()).then(([changed]) => {
+    void markRows(keep, table, { [String(otherFactor(table, ask.fact, family))]: right ? 'known' : 'missed' }, family);
+    void noteAnswers(facts, [{ fact: ask.fact, right, how: 'timed', ms }], Date.now(), family).then(([changed]) => {
       // a right answer in time that counted (the fact was due or new) feeds the creature; a fact made fast pays once
       payEarnings(earn, answerEarnings({ right, how: 'timed', ...(changed ? { fact: factChanged(changed) } : {}) }));
     });
@@ -230,7 +236,7 @@ export function TableTimed({ table, keep, facts, clock = () => performance.now()
   };
 
   const ask = round && phase !== 'ready' && phase !== 'over' ? (round.asks[Math.min(round.index - (phase === 'asking' ? 0 : 1), round.asks.length - 1)] ?? null) : null;
-  const item = ask ? factItem(ask.fact, table, ask.swapped) : null;
+  const item = ask ? factItem(family, ask.fact, table, ask.swapped) : null;
   const number = round ? Math.min(round.index + (phase === 'asking' ? 1 : 0), round.asks.length) : 0;
 
   if (phase === 'ready') {

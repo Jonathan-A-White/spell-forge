@@ -4,7 +4,7 @@
 // is never left stuck, and those rows are missed too (he did not place them). The round (table-round.ts) is done when every row is right or missed: it ends with its count, 'All done!'
 // when nothing was missed, and else 'Drill the ones I missed (N)', which opens a Drill of only those rows (TableDrill's `only`), round after round until none is missed.
 // The tiles are learn-kit/table's (startFill, placeTile, showTheRest). Counting is Drill's
-// (design decision 4, option A, still to be confirmed by the Governor): a run's first slip writes one uncounted try for the table (recordTableMiss, maths-flow.ts); a clean Fill never counts.
+// (design decision 4, option A, still to be confirmed by the Governor): a run's first slip writes one uncounted try for the table (recordFamilyMiss, table-round.ts); a clean Fill never counts.
 // The tray (the tiles and Show me) is a bar pinned to the bottom of the Shell's scroll box while tiles remain (mw-g2cslw4.22): it follows the rows in the page, because
 // `position: sticky; bottom: 0` pins only what would otherwise sit below the fold, so a tile and its open row are in view together and the end of the list sits above it.
 // Right and wrong are marked by colour and a symbol on the row and the tile, not only by the note (mw-g2cslw4.24; table-marks.tsx, shared with Drill): a row placed rightly turns green
@@ -13,23 +13,28 @@
 // After a right placement the next open row is scrolled into view clear of the tray (a scroll margin the height of the tray).
 // A tile can also be dragged (mw-g2cslw4.23): pointer events on the tile (touch-action none, so a finger drags it rather than scrolling), the open row under the finger is
 // lit while it moves, and a drop on a row runs the same placement as tile-then-row (right fills it, wrong counts as a tap does); a drop on no row returns the tile.
+// It takes a family (docs/kestrel-home.md, section 5, FamilyFill; times when none is given): its rows are the family's as it writes them, its tiles the family's answers, and its first slip is one
+// uncounted try under the family's own part of the keep.
 import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { cellName, fillOf, placeTile, showTheRest, slipWritten, startFill, type Fill } from 'learn-kit/table';
-import { timesTable } from '../../learn/maths';
+import { TIMES, type MathsFamily } from '../../learn/maths';
+import { tableOf } from '../../learn/table-family';
 import type { FactStore } from './fact-store';
 import { endSitting, heldNow, type MathsEarn } from './maths-earnings';
-import { recordTableMiss } from './maths-flow';
 import type { MathsKeep } from './maths-store';
 import { MARK_MOTION, MARK_ROW, MARK_TILE_WRONG, markAttr } from './table-mark-looks';
 import { MarkIcon } from './table-marks';
-import { missRow, missedPlaces, rightRow, roundScore, settled, startRound } from './table-round';
+import { missRow, missedPlaces, recordFamilyMiss, rightRow, roundScore, settled, startRound } from './table-round';
 import { RoundEnd } from './table-round-end';
 import { useHoldPacks } from '../../features/rewards/hatch-hold';
 import { useSittingPaid } from './use-sitting-paid';
 import { TableDrill } from './times-table-drill';
+import { lowerFirst } from './times-tables-list';
 import { VisualizeIt, factFrom } from './playground';
 
 export interface TableFillProps {
+  /** The table family the table is of: its rows, its answers as the tiles, and where its progress is kept. Times when absent. */
+  family?: MathsFamily;
   table: number;
   /** The child's keep: where a run's first slip is written. */
   keep: MathsKeep;
@@ -78,13 +83,14 @@ interface Drag {
   over: string | null;
 }
 
-export function TableFill({ table, keep, random = Math.random, facts, earn: earnGiven, onDone, onDrilling }: TableFillProps) {
+export function TableFill({ family = TIMES, table, keep, random = Math.random, facts, earn: earnGiven, onDone, onDrilling }: TableFillProps) {
   // what the round pays is summed for the line at its end
-  const { earn, paid } = useSittingPaid(earnGiven);
+  // another family's practice pays nothing yet: a fact made fast and a table made solid are worded and kept once for times, and a right with no times record would pay again and again
+  const { earn, paid } = useSittingPaid(family.id === TIMES.id ? earnGiven : undefined);
   const cells = useMemo(() => {
-    const grid = timesTable(table);
+    const grid = tableOf(family, table);
     return grid.rows.map((row) => ({ place: cellName(grid, row, 0), label: row.label, form: row.cells[0].form }));
-  }, [table]);
+  }, [family, table]);
   const [fill, setFill] = useState<Fill>(() => startFill(cells, random));
   const [tile, setTile] = useState<number | null>(null);
   const [row, setRow] = useState<string | null>(null);
@@ -132,7 +138,7 @@ export function TableFill({ table, keep, random = Math.random, facts, earn: earn
     let next = placed.fill;
     if (!placed.right && !fill.slipWritten) {
       next = slipWritten(next);
-      void recordTableMiss(keep, table);
+      void recordFamilyMiss(keep, table, family);
     }
     filledAt.current = placed.right ? at : null;
     setClosedRow(null);
@@ -247,7 +253,7 @@ export function TableFill({ table, keep, random = Math.random, facts, earn: earn
     let next = showTheRest(fill);
     if (!fill.slipWritten && next.slips > fill.slips) {
       next = slipWritten(next);
-      void recordTableMiss(keep, table);
+      void recordFamilyMiss(keep, table, family);
     }
     setFill(next);
     // the rows left were shown, not placed: they are missed
@@ -260,7 +266,7 @@ export function TableFill({ table, keep, random = Math.random, facts, earn: earn
   };
 
   // "Visualize it" opens the fact of the row just missed (4 × 7 is 4 rows of 7); the picture draws the product, so the note does not
-  const look = slipped && wrong ? factFrom(`${cells.find((c) => c.place === wrong.row)?.label} = ?`) : null;
+  const look = slipped && wrong && family.picture === 'array' ? factFrom(`${cells.find((c) => c.place === wrong.row)?.label} = ?`) : null;
   // The note sits in the tray while there is one (where he is looking), else above the rows
   const note = slipped ? (
     <>
@@ -285,7 +291,7 @@ export function TableFill({ table, keep, random = Math.random, facts, earn: earn
   if (drilling !== null) {
     return (
       <div data-testid="fill-missed-drill" className="flex-1 min-h-0 overflow-y-auto overscroll-contain">
-        <TableDrill table={table} keep={keep} only={drilling} facts={facts} earn={earnGiven} onDone={onDone} />
+        <TableDrill family={family} table={table} keep={keep} only={drilling} facts={facts} earn={earnGiven} onDone={onDone} />
       </div>
     );
   }
@@ -311,7 +317,7 @@ export function TableFill({ table, keep, random = Math.random, facts, earn: earn
           </RoundEnd>
         )}
 
-        <ul ref={rowsRef} aria-label={`Fill the ${table} times table`} className="flex flex-col gap-2">
+        <ul ref={rowsRef} aria-label={`Fill ${lowerFirst(family.words.table(table))}`} className="flex flex-col gap-2">
           {cells.map(({ place: at, label, form }) => {
             const missed = round.missed.has(at);
             const state = missed ? 'missed' : fillOf(fill, at) === 'filled' ? 'filled' : 'empty';

@@ -3,7 +3,8 @@
 // times-tables-place.ts: one slot, never kept over a reload, so a Math opened by hand asks what it always asked. The numbers in the words are the flow's (the rule's `right` of `of`),
 // never written here. Pure state and pure words: no storage, no network.
 
-import { ALL_TABLES } from "../../learn/maths";
+import { ALL_TABLES, TIMES } from "../../learn/maths";
+import type { TableFamily } from "../../learn/table-family";
 import { openView, type ViewId } from "../../shell/worlds";
 
 /** The table a Math round is aimed at. */
@@ -65,18 +66,22 @@ export function openRedRound(table: number, open: (view: ViewId) => void): boole
   return false;
 }
 
+/** A table in the family's short words ('×4'), which is what every line of an aimed round names. Times when no family is given. */
+const named = (table: number, family: TableFamily): string => family.words.short(table);
+
 /** The quiet button on the list, and the heading of the round: 'Make ×4 solid'. */
-export const makeSolidLabel = (table: number): string => `Make ×${table} solid`;
+export const makeSolidLabel = (table: number, family: TableFamily = TIMES): string => `Make ${named(table, family)} solid`;
 
 /** The promise, true of every aimed round: '5 questions. 4 right makes ×4 solid.' */
-export const promiseLine = ({ table, right, of }: SolidRoundNumbers): string =>
-  `${of} questions. ${right} right makes ×${table} solid.`;
+export const promiseLine = ({ table, right, of }: SolidRoundNumbers, family: TableFamily = TIMES): string =>
+  `${of} questions. ${right} right makes ${named(table, family)} solid.`;
 
 /** What a screen reader hears of the marks under the heading: '1 of 4 steps to ×4 solid'. */
 export const stepsLabel = (
   { table, right }: SolidRoundNumbers,
   filled: number,
-): string => `${filled} of ${right} steps to ×${table} solid`;
+  family: TableFamily = TIMES,
+): string => `${filled} of ${right} steps to ${named(table, family)} solid`;
 
 /** The line after a right answer that counted and is not the last. */
 export const stepLine = "Right. One step closer.";
@@ -85,23 +90,23 @@ export const stepLine = "Right. One step closer.";
 export const lastStepLine = "Right. That is the last step.";
 
 /** The end, at solid: '×4 is solid! You earned that.' */
-export const solidLine = (table: number): string =>
-  `×${table} is solid! You earned that.`;
+export const solidLine = (table: number, family: TableFamily = TIMES): string =>
+  `${named(table, family)} is solid! You earned that.`;
 
 /** The table that opened with it: '×6 is open now.' */
-export const openedLine = (table: number): string => `×${table} is open now.`;
+export const openedLine = (table: number, family: TableFamily = TIMES): string => `${named(table, family)} is open now.`;
 
 /** The button to the table that opened. */
-export const openedLabel = (table: number): string =>
-  `Go to the ×${table} table`;
+export const openedLabel = (table: number, family: TableFamily = TIMES): string =>
+  `Go to the ${named(table, family)} table`;
 
 /** The end of a round that is short: '3 right. 2 more will do it.' */
 export const shortLine = (right: number, toGo: number): string =>
   `${right} right. ${toGo} more will do it.`;
 
 /** A round of a table that is not open: nothing is asked. */
-export const notOpenLine = (table: number): string =>
-  `×${table} is not open yet.`;
+export const notOpenLine = (table: number, family: TableFamily = TIMES): string =>
+  `${named(table, family)} is not open yet.`;
 
 /** What the last answer of a round says of the table's own state (a `MathsAnswer`'s `tableSolid`, `toGo` and `opened`). */
 export interface RoundLast {
@@ -119,12 +124,13 @@ export function endLineOf(
   last: RoundLast | null,
   got: number,
   round: { toGo: number } | null,
+  family: TableFamily = TIMES,
 ): string {
-  if (last === null) return notOpenLine(table);
+  if (last === null) return notOpenLine(table, family);
   if (last.tableSolid)
     return last.opened === undefined
-      ? solidLine(table)
-      : `${solidLine(table)} ${openedLine(last.opened)}`;
+      ? solidLine(table, family)
+      : `${solidLine(table, family)} ${openedLine(last.opened, family)}`;
   return shortLine(got, last.toGo ?? round?.toGo ?? 0);
 }
 

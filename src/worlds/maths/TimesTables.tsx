@@ -6,8 +6,7 @@
 // Drill). "Playground" at the end of the list's heading row is the second door into the playground (docs/times-tables-playground.md), with no miss to earn it.
 // The standing of a table is learn-kit/table's (standingOf over the levels levelsOf reads from the keep); nothing new is stored.
 // It is the screen of any table family (TableFamilyScreen; docs/kestrel-home.md, One screen for any family): the family's tables, rows, signs and words are its data, its
-// progress is read through the lens (family-store.ts), and TimesTables is its binding to the times family. Drill, Fill and Time me are still the times tables' own (story
-// family-practice).
+// progress is read through the lens (family-store.ts), and TimesTables is its binding to the times family. Drill, Fill and Time me take the family too (story family-practice).
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { DEFAULT_EXTENT, type Extent, type Levels } from 'learn-kit/table';
@@ -238,9 +237,10 @@ export function TableFamilyScreen({ family, profileId, keep: givenKeep, facts: g
           </p>
         )}
         {levels !== null && at?.mode === 'learn' && <Learn family={family} table={at.table} lit={at.lit} speak={speak} />}
-        {levels !== null && at?.mode === 'drill' && <TableDrill key={at.only?.join() ?? 'all'} table={at.table} keep={keep} ringed={at.ring} only={at.only} facts={facts} earn={earn} onDone={leave} />}
+        {levels !== null && at?.mode === 'drill' && <TableDrill key={at.only?.join() ?? 'all'} family={family} table={at.table} keep={keep} ringed={at.ring} only={at.only} facts={facts} earn={earn} onDone={leave} />}
         {levels !== null && at?.mode === 'time' && (
           <TableTimed
+            family={family}
             table={at.table}
             keep={keep}
             facts={facts}
@@ -251,7 +251,7 @@ export function TableFamilyScreen({ family, profileId, keep: givenKeep, facts: g
             onDone={leave}
           />
         )}
-        {levels !== null && at?.mode === 'fill' && <TableFill table={at.table} keep={keep} facts={facts} earn={earn} onDone={leave} onDrilling={setMissedDrill} />}
+        {levels !== null && at?.mode === 'fill' && <TableFill family={family} table={at.table} keep={keep} facts={facts} earn={earn} onDone={leave} onDrilling={setMissedDrill} />}
       </div>
     </div>
   );

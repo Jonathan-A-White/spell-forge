@@ -3,24 +3,28 @@
 // product; a wrong one (or "Not sure") shows the hint and marks the row Missed for the round, closed to a second try (mw-g2cslw4.25); when every row is graded the round ends with its count
 // ('9 right, 3 missed') and "Drill the ones I missed (3)" asks only the missed rows, round after round until none is missed and it says "All done!" (table-round-end.tsx).
 // The run is learn-kit/table's (startRun, gradeCell, scoreOf, drillMissed). `only` starts it on those rows alone, as Fill's own round end does. Counting (design decision 4, option A, still to be confirmed by the Governor): a run's first
-// miss writes one uncounted try for the table (recordTableMiss, maths-flow.ts) and rights here never count, so practice cannot make a table solid.
+// miss writes one uncounted try for the table (recordFamilyMiss, under the family's own part of the keep) and rights here never count, so practice cannot make a table solid.
+// It takes a family (docs/kestrel-home.md, section 5, FamilyDrill; times when none is given): a row is asked as the family writes it, graded by the family's answer, hinted by the family's hint.
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { cellName, drillMissed, gradeCell, markMissWritten, revealCell, scoreOf, startRun, type Drill } from 'learn-kit/table';
-import { checkAnswer, factKey, factOf, timesTable } from '../../learn/maths';
+import { TIMES, checkAnswer, type MathsFamily } from '../../learn/maths';
+import { factKey, tableOf } from '../../learn/table-family';
 import { DoForm } from './ask-forms';
 import { noteAnswers, type FactStore } from './fact-store';
 import { answerEarnings, endSitting, factChanged, heldNow, payEarnings, type MathsEarn } from './maths-earnings';
-import { recordTableMiss } from './maths-flow';
 import type { MathsKeep } from './maths-store';
 import { MARK_MOTION, MARK_ROW, markAttr, type Mark } from './table-mark-looks';
 import { MarkIcon } from './table-marks';
 import { RoundEnd } from './table-round-end';
+import { recordFamilyMiss } from './table-round';
 import { useHoldPacks } from '../../features/rewards/hatch-hold';
 import { useSittingPaid } from './use-sitting-paid';
-import { drillItem } from './times-tables-list';
+import { drillItem, lowerFirst } from './times-tables-list';
 import { VisualizeIt, factFrom, type Fact } from './playground';
 
 export interface TableDrillProps {
+  /** The table family the table is of: its rows as it writes them, its answers and hints, and where its progress is kept. Times when absent. */
+  family?: MathsFamily;
   table: number;
   /** The child's keep: where a run's first miss is written. */
   keep: MathsKeep;
@@ -47,10 +51,11 @@ const BUTTON = 'px-5 sf-control font-bold active:scale-[0.97] transition-transfo
 /** What the status line says: the answer just given, or why a tapped row does not open. `look` is the fact of a missed row: "Visualize it" opens on it (the picture draws the product, so the banner does not). */
 type Note = { text: string; mark?: Mark; look?: Fact };
 
-export function TableDrill({ table, keep, language = 'en', ringed, only, facts, earn: earnGiven, onDone }: TableDrillProps) {
+export function TableDrill({ family = TIMES, table, keep, language = 'en', ringed, only, facts, earn: earnGiven, onDone }: TableDrillProps) {
   // what the round pays is summed for the line at its end
-  const { earn, paid } = useSittingPaid(earnGiven);
-  const grid = useMemo(() => timesTable(table), [table]);
+  // another family's practice pays nothing yet: a fact made fast and a table made solid are worded and kept once for times, and a right with no times record would pay again and again
+  const { earn, paid } = useSittingPaid(family.id === TIMES.id ? earnGiven : undefined);
+  const grid = useMemo(() => tableOf(family, table), [family, table]);
   const places = useMemo(() => grid.rows.map((row) => cellName(grid, row, 0)), [grid]);
   const [drill, setDrill] = useState<Drill>(() =>
     only && only.length > 0 ? startRun(only, new Set(places.filter((place) => !only.includes(place)))) : startRun(places),
@@ -94,27 +99,26 @@ export function TableDrill({ table, keep, language = 'en', ringed, only, facts, 
     if (drill.open === null) return;
     const place = drill.open;
     const other = places.indexOf(place);
-    const item = drillItem(table, other);
+    const item = drillItem(table, family.rows[other], family);
     const right = given.trim() !== '' && checkAnswer(item, given);
     let next = gradeCell(drill, place, right);
     if (!right && !drill.missWritten) {
       next = markMissWritten(next);
-      void recordTableMiss(keep, table);
+      void recordFamilyMiss(keep, table, family);
     }
     held.current.answered += 1;
     if (right) held.current.right += 1;
-    const fact = factOf(item.problem);
-    if (facts && fact) {
+    if (facts) {
       // a first answer in a full round is from memory; in a round of missed rows a right is help, and only a miss is written
       const how = full.current ? 'recalled' : 'helped';
-      void noteAnswers(facts, [{ fact: factKey(fact[0], fact[1]), right, how }], Date.now()).then(([changed]) => {
+      void noteAnswers(facts, [{ fact: factKey(family, table, family.rows[other]), right, how }], Date.now(), family).then(([changed]) => {
         payEarnings(earn, answerEarnings({ right, how, ...(changed ? { fact: factChanged(changed) } : {}) }));
       });
     }
     setDrill(next);
     setValue('');
     setFresh({ place, n: (fresh?.n ?? 0) + 1 });
-    const look = right ? null : factFrom(item.problem);
+    const look = right || family.picture !== 'array' ? null : factFrom(item.problem);
     setNote({
       mark: right ? 'right' : 'wrong',
       ...(look ? { look } : {}),
@@ -155,7 +159,7 @@ export function TableDrill({ table, keep, language = 'en', ringed, only, facts, 
         <form ref={formRef} onSubmit={submit} className="sf-turn flex flex-col gap-3 p-3 rounded-xl bg-sf-surface border border-sf-border">
           <DoForm
             key={drill.open}
-            item={drillItem(table, places.indexOf(drill.open))}
+            item={drillItem(table, family.rows[places.indexOf(drill.open)], family)}
             language={language}
             value={value}
             onChange={setValue}
@@ -203,7 +207,7 @@ export function TableDrill({ table, keep, language = 'en', ringed, only, facts, 
         </RoundEnd>
       )}
 
-      <ul aria-label={`Drill the ${table} times table`} className="flex flex-col gap-2">
+      <ul aria-label={`Drill ${lowerFirst(family.words.table(table))}`} className="flex flex-col gap-2">
         {grid.rows.map((row, a) => {
           const place = places[a];
           const state = stateOf(place);

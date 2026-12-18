@@ -32,6 +32,7 @@ and the two share no code, so each can change on its own.
 - ["Make ×4 solid": the aimed round on the Math screen (mw-g2cslw4.43)](#make-4-solid-the-aimed-round-on-the-math-screen-mw-g2cslw443)
 - [The table family (mw-9m54psq.3)](#the-table-family-mw-9m54psq3)
 - [The family's screen and the lens over the keep (mw-9m54psq.25)](#the-familys-screen-and-the-lens-over-the-keep-mw-9m54psq25)
+- [Drill, Fill and Time me take a family (mw-9m54psq.26)](#drill-fill-and-time-me-take-a-family-mw-9m54psq26)
 - [What Math earns (mw-9m54psq.6)](#what-math-earns-mw-9m54psq6)
 - [What the maths loop handles today](#what-the-maths-loop-handles-today)
 - [The SAT Math domains](#the-sat-math-domains)
@@ -335,7 +336,19 @@ The design is `docs/kestrel-home.md`, section 2 (What is kept, and why nothing m
 - `TimesTables.tsx` exports `TableFamilyScreen` (`family: MathsFamily` and `TimesTables`' props); `TimesTables` is it bound to `TIMES`. The list, Learn, the strip (`TableStrip`'s `family`), the square (`FactSquare`'s `family`) and the fact sheet read the family: its tables, rows and bites, a row as `rowLabel(family, table, row)` writes it (`times-tables-list.ts`), its name, its short and long names of a table, and a row said in its words. Its levels are `levelsOf(family, part, …)` under the rule of `family.nodeId` (`familyRule`). The Playground door shows only for a family whose `picture` is `array`.
 - The square draws a row for each of the family's tables and a column for each of its rows; a cell is `factKey(family, table, row)`, so the two halves fill together only where the family commutes, and in a family that does not each cell is its own fact. Its words count `allFacts(family)`, and its label names the family's kind (the first word of its name) and its ranges.
 - A held place (`times-tables-place.ts`) names its `family`; absent is times. `peekPlace(family)` and `tidyPlace(place, family)` read a place against the family whose screen asks, and a place of another family is the list.
-- No `×`, `times` or `91` is written in `TimesTables.tsx`, `fact-square.tsx`, `fact-square-words.ts` or `times-tables-list.ts` outside a comment: `tests/unit/family-screen.test.tsx` reads their string literals and JSX text with the TypeScript parser. Drill, Fill and Time me are still the times tables' own (story family-practice).
+- No `×`, `times` or `91` is written in `TimesTables.tsx`, `fact-square.tsx`, `fact-square-words.ts` or `times-tables-list.ts` outside a comment: `tests/unit/family-screen.test.tsx` reads their string literals and JSX text with the TypeScript parser. Drill, Fill and Time me take a family: see the next section.
+
+## Drill, Fill and Time me take a family (mw-9m54psq.26)
+
+The design is `docs/kestrel-home.md`, section 2 (How today's times code maps onto it) and section 5 (`FamilyDrill`, `FamilyFill`, `FamilyTimed`). `TableDrill`, `TableFill` and `TableTimed` take an optional `family` (a `MathsFamily`, times when absent) and `TableFamilyScreen` hands them its own; nothing a times child sees changes (`tests/unit/times-table-practice.test.tsx`, `times-table-timed.test.tsx`, `table-round.test.ts` and `practice-table.test.ts` are unchanged).
+
+- A row is the family's fact as it writes it: `tableOf(family, table)` gives Drill's and Fill's rows (label, answer), `drillItem(table, row, family)` the question (`14 − 2 = ?`), the answer and the family's hint; Fill's tiles are the family's answers; Time me asks `factItem(family, fact, table, swapped)` for each fact of `startTimed(family, table, seed)` and its row is `rowOf(table, fact, family)`. The lists are named from `family.words.table` ("Drill the 4 times table", "Fill the 4 times table").
+- Marks, held pieces and facts go through the lens: Time me's marks are `markRows(keep, table, answers, family)`, every answer is `noteAnswers(facts, answers, now, family)` (so the fast time counts the digits of the family's answer, `fastTime`), and a round's result is `noteRun`, in the facts the screen is given (a family's own, `familyFactStore`). A fact's key is `factKey(family, table, row)`.
+- A run's first miss (Drill) or slip (Fill) writes one uncounted try through `recordFamilyMiss(keep, table, family)` (`table-round.ts`; `recordTableMiss` of `maths-flow.ts` is the same for the flow's own keep): under `families.<id>.tableTries` for another family, the keep's top-level `tableTries` for times, never both.
+- Never the answer: Drill's banner after a miss names the row and the family's hint ("Not quite: 8 − 2 is missed. A nudge: Count back. ...") and Time me's nudge is the hint; the away card says only how many to look at. `tests/unit/family-practice.test.tsx` holds it for a made-up family and for times.
+- "Visualize it" (the array board) is drawn only for a family whose `picture` is `array`.
+- The labels: `practiceLabel(table, family)` and `lookupLabel(table, family)` ('Practice the x4 table', `needOf`: the family's code and the table), `makeSolidLabel`, `promiseLine`, `stepsLabel`, `solidLine`, `openedLine`, `openedLabel`, `notOpenLine` and `endLineOf` (`solid-round.ts`) name a table by `family.words.short`. `practiceFor(problem, asked, family)` reads the fact with `readFact`; `openTablesOf(levels, family)`; `openPractice` and `openLookup` hold a place naming the family and open `family.view`. The aim of an aimed round (`holdAim`) is still times'; the family's own aims are the story family-flow's.
+- A family other than times pays no rewards from its practice yet: `earn` is not passed on (the earnings are worded and kept once for times); the story that gives a family its earnings gives it back.
 
 ## What Math earns (mw-9m54psq.6)
 
