@@ -1,5 +1,12 @@
 [
   {
+    "version": "0.2.86",
+    "date": "2026-12-18",
+    "story": "mw-9m54psq.54",
+    "kind": "fixed",
+    "text": "Finishing a practice game and leaving by \"Back to Games\" now counts the game and its reward, as the Done button does."
+  },
+  {
     "version": "0.2.84",
     "date": "2026-12-18",
     "story": "mw-9m54psq.49",
