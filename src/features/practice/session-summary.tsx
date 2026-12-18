@@ -83,7 +83,8 @@ export function SessionSummary({
 
       {earned && <EarnedLine earned={earned} unitName={unitNameOf(themeId)} />}
 
-      {streakCount > 0 && (
+      {/* the earned line says it when today counts for the streak: the streak is named once */}
+      {streakCount > 0 && !earned?.streakDay && (
         <p className="text-lg text-sf-text">
           {streakCount}-day streak! Keep it going!
         </p>
