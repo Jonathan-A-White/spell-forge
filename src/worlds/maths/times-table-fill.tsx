@@ -16,6 +16,8 @@
 import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { cellName, fillOf, placeTile, showTheRest, slipWritten, startFill, type Fill } from 'learn-kit/table';
 import { timesTable } from '../../learn/maths';
+import type { FactStore } from './fact-store';
+import { endSitting, heldNow, type MathsEarn } from './maths-earnings';
 import { recordTableMiss } from './maths-flow';
 import type { MathsKeep } from './maths-store';
 import { MARK_MOTION, MARK_ROW, MARK_TILE_WRONG, markAttr } from './table-mark-looks';
@@ -31,6 +33,10 @@ export interface TableFillProps {
   keep: MathsKeep;
   /** Shuffles the tiles: Math.random when absent (a test gives its own). */
   random?: () => number;
+  /** Where each fact's record is kept: Fill writes none (choosing a tile is not recall), but the Drill of its missed rows does. */
+  facts?: FactStore;
+  /** Says what happened to the rewards: Fill's answers earn nothing (a tile chosen is not recalled), a round that ends is one sitting. No earning when absent. */
+  earn?: MathsEarn;
   /** Leave Fill (the list of tables again). */
   onDone?: () => void;
   /** Told when Fill opens (true) or leaves (false) the Drill of the missed rows, so the screen's report to the tutor says Drilling, not Filling. */
@@ -70,7 +76,7 @@ interface Drag {
   over: string | null;
 }
 
-export function TableFill({ table, keep, random = Math.random, onDone, onDrilling }: TableFillProps) {
+export function TableFill({ table, keep, random = Math.random, facts, earn, onDone, onDrilling }: TableFillProps) {
   const cells = useMemo(() => {
     const grid = timesTable(table);
     return grid.rows.map((row) => ({ place: cellName(grid, row, 0), label: row.label, form: row.cells[0].form }));
@@ -103,6 +109,15 @@ export function TableFill({ table, keep, random = Math.random, onDone, onDrillin
   const filledAt = useRef<string | null>(null);
 
   const score = roundScore(round);
+  // the round is over: one sitting, of the rows he answered, which of them were placed rightly by him
+  const held = useRef(heldNow());
+  useEffect(() => {
+    if (!score.done) return;
+    held.current.answered = score.right + score.missed.length;
+    held.current.right = score.right;
+    endSitting(held.current, earn);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once for each round that is over
+  }, [score.done]);
   const tray = fill.tiles.filter((t) => !retired.has(t.id));
 
   const place = (tileId: number, at: string) => {
@@ -265,7 +280,7 @@ export function TableFill({ table, keep, random = Math.random, onDone, onDrillin
   if (drilling !== null) {
     return (
       <div data-testid="fill-missed-drill" className="flex-1 min-h-0 overflow-y-auto overscroll-contain">
-        <TableDrill table={table} keep={keep} only={drilling} onDone={onDone} />
+        <TableDrill table={table} keep={keep} only={drilling} facts={facts} earn={earn} onDone={onDone} />
       </div>
     );
   }

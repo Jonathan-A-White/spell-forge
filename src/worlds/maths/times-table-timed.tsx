@@ -10,6 +10,7 @@ import { DURATION } from '../../look/motion';
 import { answered, checkAnswer, currentAsk, factItem, resultOf, roundState, shown, startTimed, type TimedRound, type TimedRun } from '../../learn/maths';
 import { DoForm } from './ask-forms';
 import { noteAnswers, noteRun, type FactStore, type TableTimes } from './fact-store';
+import { answerEarnings, endSitting, factChanged, heldNow, payEarnings, type MathsEarn } from './maths-earnings';
 import type { MathsKeep } from './maths-store';
 import { markRows } from './table-path-store';
 import { MarkIcon } from './table-marks';
@@ -32,6 +33,8 @@ export interface TableTimedProps {
   speak?: (text: string) => Promise<void>;
   /** The rows he missed ('4 × 7', the table first) for Drill on them alone. No such button when absent. */
   onDrillMissed?: (rows: string[]) => void;
+  /** Says what happened to the rewards: each right answer in time that counted, a fact made fast, and one sitting when the round ends. No earning when absent. */
+  earn?: MathsEarn;
   /** Leave Time me. */
   onDone?: () => void;
 }
@@ -68,8 +71,10 @@ function TimedSign() {
 /** One of his last rounds as a plain number: its seconds when every answer was right, else its count. */
 const plainRun = (run: TimedRun): string => (run.right === run.of ? String(Math.round(run.ms / 1000)) : `${run.right} of ${run.of}`);
 
-export function TableTimed({ table, keep, facts, clock = () => performance.now(), seed, language = 'en', speak, onDrillMissed, onDone }: TableTimedProps) {
+export function TableTimed({ table, keep, facts, clock = () => performance.now(), seed, language = 'en', speak, onDrillMissed, earn, onDone }: TableTimedProps) {
   const [phase, setPhase] = useState<Phase>('ready');
+  // the round's answers so far, said to `earn` as one sitting when it ends
+  const held = useRef(heldNow());
   const [round, setRound] = useState<TimedRound | null>(null);
   const [value, setValue] = useState('');
   const [nudge, setNudge] = useState('');
@@ -140,6 +145,7 @@ export function TableTimed({ table, keep, facts, clock = () => performance.now()
 
   const start = (): void => {
     drawnAt.current = null;
+    held.current.startedAt = Date.now();
     setRound(startTimed(table, seed ?? Math.floor(Math.random() * 2 ** 32)));
     setEnding(null);
     setValue('');
@@ -150,6 +156,7 @@ export function TableTimed({ table, keep, facts, clock = () => performance.now()
 
   /** The round is over: a round that ran to its end writes its result; the clock put away writes none. */
   const finish = (last: TimedRound): void => {
+    endSitting(held.current, earn);
     const missed = last.missed.map((fact) => rowOf(table, fact));
     if (roundState(last) === 'away') {
       const words = { headline: clockAway(missed.length) };
@@ -193,7 +200,12 @@ export function TableTimed({ table, keep, facts, clock = () => performance.now()
     const ms = next.times[next.times.length - 1] ?? 0;
     // Each answer writes its row's mark (right is know it, a miss or Not sure is look again) and its fact's record; never a try.
     void markRows(keep, table, { [String(otherFactor(table, ask.fact))]: right ? 'known' : 'missed' });
-    void noteAnswers(facts, [{ fact: ask.fact, right, how: 'timed', ms }], Date.now());
+    void noteAnswers(facts, [{ fact: ask.fact, right, how: 'timed', ms }], Date.now()).then(([changed]) => {
+      // a right answer in time that counted (the fact was due or new) feeds the creature; a fact made fast pays once
+      payEarnings(earn, answerEarnings({ right, how: 'timed', ...(changed ? { fact: factChanged(changed) } : {}) }));
+    });
+    held.current.answered += 1;
+    if (right) held.current.right += 1;
     setRound(next);
     setValue('');
     if (right) {

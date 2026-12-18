@@ -34,7 +34,9 @@ import {
   type RowMark,
   type SetPool,
 } from '../../learn/maths';
+import type { Earning } from '../../rewards';
 import { memoryFactStore, noteAnswers, type FactStore } from './fact-store';
+import { answerEarnings, factChanged, type FactHappened, type Happened } from './maths-earnings';
 import type { MathsKept, MathsKeep } from './maths-store';
 import { withMarks } from './table-path-store';
 import { drillItem, redRoundOrder, redRowsOf } from './times-tables-list';
@@ -88,6 +90,11 @@ export interface MathsAnswer {
   tableSolid?: boolean;
   toGo?: number;
   opened?: number;
+  /**
+   * What this answer says happened, for `earn` (maths-earnings.ts): a 'right' for a right answer from memory that counted, a 'mastered' for a times fact that became fast, a 'set' for
+   * a table that became solid. The flow never says what any of it is worth. Empty for an answer that earns nothing.
+   */
+  earnings?: Earning[];
 }
 
 /** What an aimed round is, read from the rule in code so that the screen writes no number of its own. */
@@ -517,36 +524,47 @@ export function createMathsFlow(deps: MathsFlowDeps): MathsFlow {
    * answer from memory; right after a hint or on the second asking writes nothing (he was helped). Any other problem writes nothing. The write is the store's own load,
    * change and save at this answer (`noteAnswers`): the flow keeps no copy of the facts, so a save of the keep cannot undo it.
    */
-  async function noteTimesFact(question: MathsQuestion, right: boolean, hinted: boolean): Promise<void> {
+  async function noteTimesFact(question: MathsQuestion, right: boolean, hinted: boolean): Promise<Pick<Happened, 'how' | 'fact'> | undefined> {
     const fact = factOf(question.item.problem);
-    if (!fact) return;
+    if (!fact) return undefined;
     const how = right && (hinted || question.repeat) ? 'helped' : 'recalled';
-    await noteAnswers(facts, [{ fact: factKey(fact[0], fact[1]), right, how }], now());
+    const [changed] = await noteAnswers(facts, [{ fact: factKey(fact[0], fact[1]), right, how }], now());
+    return { how, ...(changed ? { fact: factChanged(changed) as FactHappened } : {}) };
   }
+
+  /** What happened at a graded answer, from how it was given: a times fact says how it was written, any other problem is from memory unless a hint or a second asking helped. */
+  const happened = (question: MathsQuestion, right: boolean, hinted: boolean, noted: Pick<Happened, 'how' | 'fact'> | undefined, solidTable?: number): Happened => ({
+    right,
+    how: noted?.how ?? (right && (hinted || question.repeat) ? 'helped' : 'recalled'),
+    ...(noted?.fact ? { fact: noted.fact } : {}),
+    ...(solidTable === undefined ? {} : { solidTable }),
+  });
 
   /**
    * An answer of the red round. The fact's record is written as in any Math answer; nothing else of Math's counting is: no seen ledger, no try, no review, no table opened. A red
    * row's mark goes in after each asking (a wrong answer sets look again, a right one is Nearly so far), and at its second asking the round sets it by the rule (`redMarkOf`);
    * the second asking is not a repeat, and a wrong answer is not put again. A solid fact between (a single red row) is marked as any answer would mark it.
    */
-  async function answerRed(question: MathsQuestion, right: boolean, hinted: boolean): Promise<void> {
+  async function answerRed(question: MathsQuestion, right: boolean, hinted: boolean): Promise<Happened> {
     const table = (redAim as { red: number }).red;
-    await noteTimesFact(question, right, hinted);
+    const noted = await noteTimesFact(question, right, hinted);
+    const said = happened(question, right, hinted, noted);
     const fact = factOf(question.item.problem);
     const row = fact ? (fact[0] === table ? fact[1] : fact[0]) : undefined;
     if (row === undefined || !redRows.includes(row)) {
       await markTableRow(question, right, hinted);
-      return;
+      return said;
     }
     const askings = [...(redGot.get(row) ?? []), (!right ? 'missed' : hinted ? 'nearly' : 'known') as RowMark];
     redGot.set(row, askings);
     if (askings.length < 2) {
       await markTableRow(question, right, true);
-      return;
+      return said;
     }
     const k = await load();
     const entry = k.tablePath?.[String(table)] ?? {};
     await save({ ...k, tablePath: { ...k.tablePath, [String(table)]: { ...entry, rows: { ...entry.rows, [String(row)]: redMarkOf(askings) } } } });
+    return said;
   }
 
   /**
@@ -556,7 +574,7 @@ export function createMathsFlow(deps: MathsFlowDeps): MathsFlow {
    * A wrong answer, or a right one after a hint, is a try that did not count and returns the node to its due reviews. A problem answered wrong is
    * put to him once more at the front of the sitting, now that he has read the nudge.
    */
-  async function answerDrill(question: MathsQuestion, right: boolean, hinted: boolean): Promise<Verdict> {
+  async function answerDrill(question: MathsQuestion, right: boolean, hinted: boolean): Promise<{ verdict: Verdict; said: Happened }> {
     const node = graph.byId.get(question.nodeId) as MathsNode;
     const key = problemKey(question.item);
     const missedBefore = missedLast(await store.get(node.id));
@@ -572,7 +590,8 @@ export function createMathsFlow(deps: MathsFlowDeps): MathsFlow {
     // grown-up's, so no try is written for the table or the node, no table opens from it and the node is put to no review; its row's mark is not written either.
     const closed = !!setAim && question.item.table !== undefined && !((await load()).tables ?? []).includes(question.item.table);
     if (!closed) await markTableRow(question, right, hinted);
-    await noteTimesFact(question, right, hinted);
+    const noted = await noteTimesFact(question, right, hinted);
+    let solidTable: number | undefined;
     if (!closed && (verdict === 'missed' || verdict === 'known')) {
       const k = await load();
       const counted = verdict === 'known';
@@ -584,7 +603,10 @@ export function createMathsFlow(deps: MathsFlowDeps): MathsFlow {
       let tableTries = k.tableTries ?? {};
       let tables = k.tables;
       if (tabled) {
+        const was = isSolid(tableTries[String(question.item.table)] ?? []);
         tableTries = recordTableTry(tableTries, question.item.table as number, counted, node.solid.of);
+        // a table made solid by this answer: it was not solid, and its own tries are solid now
+        if (!was && isSolid(tableTries[String(question.item.table)] ?? [])) solidTable = question.item.table;
         tables = openNext(k.tables as number[], tableTries, isSolid);
       }
       await save({ ...k, tries: { ...k.tries, [node.id]: tries }, ...(tabled ? { tables, tableTries } : {}) });
@@ -601,7 +623,7 @@ export function createMathsFlow(deps: MathsFlowDeps): MathsFlow {
     if (!right && !hinted && !question.repeat && question.stage !== 'placement') {
       queue.unshift({ role: question.stage, entry: { key: question.key, form: question.form, payload: question.item, nodeId: node.id }, repeat: true });
     }
-    return verdict;
+    return { verdict, said: happened(question, right, hinted, noted, solidTable) };
   }
 
   /** The table's own state after an answer of the aimed round (of a table, or of the table a set's question was asked of); a problem put once more is not a first asking. */
@@ -634,13 +656,19 @@ export function createMathsFlow(deps: MathsFlowDeps): MathsFlow {
         if (placing) await markAsked(fresh, question.nodeId, problemKey(question.item));
         const before = aim || setAim ? [...((await load()).tables ?? [])] : [];
         let verdict: Verdict | undefined;
-        if (!placing && redAim) {
-          await answerRed(question, right, !counted && right);
+        let said: Happened;
+        if (placing) said = { right, how: counted ? 'recalled' : 'helped' };
+        else if (redAim) {
+          said = await answerRed(question, right, !counted && right);
           redAsked += 1;
-        } else if (!placing) verdict = await answerDrill(question, right, !counted && right);
+        } else {
+          const graded = await answerDrill(question, right, !counted && right);
+          verdict = graded.verdict;
+          said = graded.said;
+        }
         const solid = placing ? false : (await store.get(question.nodeId))?.level === 'solid';
         const tableState = aim || setAim ? await aimedState(question, before, counted) : {};
-        return { right, counted, nodeId: question.nodeId, stage: question.stage, solid, ...(verdict ? { verdict } : {}), placementOver, ...tableState };
+        return { right, counted, nodeId: question.nodeId, stage: question.stage, solid, ...(verdict ? { verdict } : {}), placementOver, ...tableState, earnings: answerEarnings(said) };
       }),
     round: () =>
       serial(async () => {
