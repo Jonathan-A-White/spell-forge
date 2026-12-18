@@ -23,6 +23,7 @@ import { NOTHING_YET } from '../../src/worlds/grown-ups/describe-learner';
 import { spellingGraph } from '../../src/learn/spelling';
 import { storageGraphStore } from '../../src/worlds/spelling';
 import { leaveTheDoor } from '../../tests/support/leave-the-door';
+import { fromHome, homePlaceOf } from '../../tests/support/from-home';
 
 const feature = await loadFeature('features/grown-ups.feature');
 
@@ -82,7 +83,7 @@ const screenShown = async (_ctx: unknown, heading: string): Promise<void> => {
 };
 
 const tappedOnHome = async (_ctx: unknown, label: string): Promise<void> => {
-  fireEvent.click(await screen.findByRole('button', { name: label }));
+  await fromHome(homePlaceOf(label));
 };
 
 const firstLineIs = (_ctx: unknown, line: string): void => {
