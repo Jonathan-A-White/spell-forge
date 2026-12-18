@@ -5,6 +5,7 @@ import { useAlive } from 'pwa-kit/alive';
 import type { SessionLog, StreakData } from '../../contracts/types';
 import { sessionRepo } from '../../data/repositories/session-repo';
 import { DayDetailView } from './day-detail-view';
+import { countSittings } from './sitting-counts';
 
 interface PracticeCalendarProps {
   profileId: string;
@@ -68,6 +69,7 @@ export function PracticeCalendar({ profileId, streakData, onBack }: PracticeCale
     let practiceDays = 0;
     let totalSessions = 0;
     let totalWords = 0;
+    let totalAnswers = 0;
     let totalCorrect = 0;
 
     for (let d = 1; d <= dim; d++) {
@@ -76,14 +78,14 @@ export function PracticeCalendar({ profileId, streakData, onBack }: PracticeCale
       if (daySessions && daySessions.length > 0) {
         practiceDays++;
         totalSessions += daySessions.length;
-        for (const s of daySessions) {
-          totalWords += s.wordsAttempted;
-          totalCorrect += s.wordsCorrect;
-        }
+        const held = countSittings(daySessions);
+        totalWords += held.words;
+        totalAnswers += held.answers;
+        totalCorrect += held.correct;
       }
     }
 
-    return { practiceDays, totalSessions, totalWords, totalCorrect };
+    return { practiceDays, totalSessions, totalWords, totalAnswers, totalCorrect };
   }, [sessionsByDate, viewDate]);
 
   // Determine the earliest month that has any session data
@@ -267,16 +269,17 @@ export function PracticeCalendar({ profileId, streakData, onBack }: PracticeCale
         </div>
 
         {/* Month summary */}
-        {!loading && monthStats.totalWords > 0 && (
+        {!loading && monthStats.totalWords + monthStats.totalAnswers > 0 && (
           <div className="mt-3 rounded-xl bg-sf-surface border border-sf-border p-4">
             <h3 className="font-bold text-sf-heading text-sm mb-3">Month Summary</h3>
             <div className="grid grid-cols-2 gap-3">
               <StatCard label="Practice days" value={String(monthStats.practiceDays)} color="text-orange-400" />
               <StatCard label="Total sessions" value={String(monthStats.totalSessions)} color="text-cyan-400" />
-              <StatCard label="Words attempted" value={String(monthStats.totalWords)} color="text-purple-400" />
+              {monthStats.totalWords > 0 && <StatCard label="Words attempted" value={String(monthStats.totalWords)} color="text-purple-400" />}
+              {monthStats.totalAnswers > 0 && <StatCard label="Math answers" value={String(monthStats.totalAnswers)} color="text-purple-400" />}
               <StatCard
                 label="Accuracy"
-                value={monthStats.totalWords > 0 ? `${Math.round((monthStats.totalCorrect / monthStats.totalWords) * 100)}%` : '—'}
+                value={`${Math.round((monthStats.totalCorrect / (monthStats.totalWords + monthStats.totalAnswers)) * 100)}%`}
                 color="text-green-400"
               />
             </div>

@@ -5,6 +5,7 @@ import { useAlive } from 'pwa-kit/alive';
 import type { SessionLog, Word } from '../../contracts/types';
 import { db } from '../../data/db';
 import { orderAttempts, orderSessions, type WordAttempt } from './day-order';
+import { countSittings, isMathsSitting, mathsAnswersLine } from './sitting-counts';
 
 interface DayDetailViewProps {
   profileId: string;
@@ -72,9 +73,12 @@ export function DayDetailView({ profileId, dateKey, sessions, onBack }: DayDetai
   }, [profileId, dateKey, alive]);
 
   // Day-level stats
-  const totalWords = sessions.reduce((sum, s) => sum + s.wordsAttempted, 0);
-  const totalCorrect = sessions.reduce((sum, s) => sum + s.wordsCorrect, 0);
+  // Spelling's words and Math's answers are counted apart; the accuracy is of both
+  const counts = countSittings(sessions);
+  const totalWords = counts.attempted;
+  const totalCorrect = counts.correct;
   const accuracy = totalWords > 0 ? Math.round((totalCorrect / totalWords) * 100) : 0;
+  const mathsOnly = counts.hasMaths && !counts.hasSpelling;
   const avgEngagement = sessions.length > 0
     ? Math.round((sessions.reduce((sum, s) => sum + s.engagementScore, 0) / sessions.length) * 100)
     : 0;
@@ -125,7 +129,8 @@ export function DayDetailView({ profileId, dateKey, sessions, onBack }: DayDetai
         <div className="mt-3 grid grid-cols-2 gap-3">
           <StatCard label="Sessions" value={String(sessions.length)} color="text-cyan-400" />
           <StatCard label="Accuracy" value={totalWords > 0 ? `${accuracy}%` : '\u2014'} color="text-green-400" />
-          <StatCard label="Words attempted" value={String(totalWords)} color="text-purple-400" />
+          {!mathsOnly && <StatCard label="Words attempted" value={String(counts.words)} color="text-purple-400" />}
+          {counts.hasMaths && <StatCard label="Math answers" value={String(counts.answers)} color="text-purple-400" />}
           <StatCard label="Engagement" value={`${avgEngagement}%`} color="text-orange-400" />
         </div>
 
@@ -159,6 +164,7 @@ export function DayDetailView({ profileId, dateKey, sessions, onBack }: DayDetai
                         </span>
                       </div>
                       <div className="flex gap-4 text-xs text-sf-muted">
+                        {isMathsSitting(session) && <span className="text-sf-heading font-medium">{mathsAnswersLine(session)}</span>}
                         <span>
                           <span className="text-green-400 font-medium">{session.wordsCorrect}</span>
                           {' / '}
@@ -178,7 +184,7 @@ export function DayDetailView({ profileId, dateKey, sessions, onBack }: DayDetai
         </div>
 
         {loading ? (
-          <p className="text-sf-muted text-sm text-center py-8">Loading word details...</p>
+          <p className="text-sf-muted text-sm text-center py-8">{mathsOnly ? 'Loading details...' : 'Loading word details...'}</p>
         ) : (
           <>
             {/* Words that went well */}
@@ -282,7 +288,9 @@ export function DayDetailView({ profileId, dateKey, sessions, onBack }: DayDetai
 
             {wordAttempts.length === 0 && (
               <div className="mt-3 rounded-xl bg-sf-surface border border-sf-border p-4">
-                <p className="text-sf-muted text-sm text-center">No detailed word data available for this day</p>
+                <p className="text-sf-muted text-sm text-center">
+                  {mathsOnly ? 'Math keeps no detail of each answer' : 'No detailed word data available for this day'}
+                </p>
               </div>
             )}
           </>

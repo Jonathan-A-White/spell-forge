@@ -2,9 +2,10 @@
 
 import { useState, useEffect } from 'react';
 import { useAlive } from 'pwa-kit/alive';
-import type { CoinBalance, CoinTransaction, WordStats } from '../../contracts/types';
+import type { CoinBalance, CoinTransaction, Subject, WordStats } from '../../contracts/types';
 import { coinTransactionRepo } from '../../data/repositories/coin-transaction-repo';
 import { allWordsAtLeastBucket } from '../../core/spaced-rep';
+import { isMathsSubject } from './subject-of';
 
 interface CoinHistoryProps {
   profileId: string;
@@ -273,19 +274,22 @@ function TransactionRow({ transaction }: { transaction: CoinTransaction }) {
         <p className="text-sf-heading text-xs font-medium truncate">{transaction.description}</p>
         <p className="text-sf-muted text-xs">{dateStr}</p>
       </div>
-      <ReasonBadge reason={transaction.reason} />
+      <ReasonBadge reason={transaction.reason} subject={transaction.subject} />
     </div>
   );
 }
 
-function ReasonBadge({ reason }: { reason: string }) {
+function ReasonBadge({ reason, subject }: { reason: string; subject?: Subject }) {
   const labels: Record<string, { text: string; color: string }> = {
     'word-mastered': { text: 'Mastered', color: 'bg-yellow-500/20 text-yellow-400' },
     'all-learning': { text: 'Milestone', color: 'bg-blue-500/20 text-blue-400' },
     'all-familiar': { text: 'Milestone', color: 'bg-purple-500/20 text-purple-400' },
     'game-play': { text: 'Game', color: 'bg-pink-500/20 text-pink-400' },
   };
-  const badge = labels[reason] ?? { text: reason, color: 'bg-sf-surface text-sf-muted' };
+  // A Math coin says its subject; its row's own words (the table or the fact) say what it was for
+  const badge = isMathsSubject(subject)
+    ? { text: 'Math', color: 'bg-green-500/20 text-green-400' }
+    : labels[reason] ?? { text: reason, color: 'bg-sf-surface text-sf-muted' };
 
   return (
     <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${badge.color}`}>
