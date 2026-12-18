@@ -13,6 +13,7 @@ import { EncryptedMessage, PrivateKey, PublicKey, Utils } from '@bsv/sdk';
 import { clips, micInitScript } from 'voice-kit/testing/mic';
 import { speechInitScript } from 'voice-kit/testing/speech';
 import { decodeRecordScript } from '../../src/bsv/record';
+import { fromHome } from './from-home';
 import { shot } from './shot';
 import { noTapGuard } from './tap-guard';
 
@@ -298,7 +299,7 @@ test('the door has a way out: a Home button takes him to Home, and Settings is r
   await page.getByRole('button', { name: 'Home' }).click();
   await expect(page.getByRole('heading', { name: 'Hey, Rowan!' })).toBeVisible();
   await expect(page.getByText('Hello! I am your tutor.')).toHaveCount(0);
-  await page.getByRole('button', { name: 'Settings' }).click();
+  await fromHome(page, 'settings');
   await expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible();
 });
 
@@ -332,7 +333,7 @@ test('from Home the tutor is reached by its tile, and Back from there is as befo
   await firstScreenAfterSetup(page);
   await page.getByRole('button', { name: 'Home' }).click();
   await expect(page.getByRole('heading', { name: 'Hey, Rowan!' })).toBeVisible();
-  await page.getByRole('button', { name: /^Tutor/ }).click();
+  await fromHome(page, 'homework-tutor');
   await expect(page.getByRole('heading', { name: 'Tutor', exact: true })).toBeVisible();
   await page.goBack();
   await expect(page.getByRole('heading', { name: 'Hey, Rowan!' })).toBeVisible();
@@ -381,7 +382,7 @@ test('on the door, Home and then a swipe away: the next open is the door (mw-79e
 test('a swipe away inside a world resumes there, and Back from it passes through Home (mw-79en7t.84)', async ({ page }) => {
   await firstScreenAfterSetup(page);
   await page.getByRole('button', { name: 'Home' }).click();
-  await page.getByRole('button', { name: /My Words/ }).click();
+  await fromHome(page, 'my-words');
   await expect(page.getByRole('heading', { name: 'Word Lists' })).toBeVisible();
 
   const reopened = await reopenOnAFreshPage(page);

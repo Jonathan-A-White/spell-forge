@@ -17,6 +17,7 @@ import { test, expect, type Page } from '@playwright/test';
 import { speechInitScript } from 'voice-kit/testing/speech';
 import { playwrightTimeouts } from 'pwa-kit/test-preset';
 import { leaveTheDoor } from './door';
+import { fromHome } from './from-home';
 import { noTapGuard } from './tap-guard';
 import { mkdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -127,7 +128,7 @@ test.describe("the tutor's speaking bar (mw-kuy7rx.20)", () => {
     await completeOnboarding(page, 'Bar Kid');
     await seedRereadSession(page);
     await page.reload();
-    await page.getByRole('button', { name: /Tutor/ }).click();
+    await fromHome(page, 'homework-tutor');
 
     await expect(page.getByRole('button', { name: 'Say it again' })).toBeVisible();
     await expect(page.getByRole('region', { name: 'Tutor speech' })).toHaveCount(0);

@@ -17,6 +17,7 @@
 
 import { test, expect, type Page } from '@playwright/test';
 import { leaveTheDoor } from './door';
+import { fromHome } from './from-home';
 import { noTapGuard } from './tap-guard';
 import { mkdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -174,9 +175,7 @@ test.describe("the Tutor screen, from Home's tile (mw-bhvxcn.8)", () => {
 
     // --- Home has the Tutor tile, with no switch to find ---
     await page.reload();
-    const tile = page.getByRole('button', { name: /Tutor/ });
-    await expect(tile).toBeVisible();
-    await tile.click();
+    await fromHome(page, 'homework-tutor');
     await expect(page.getByRole('heading', { name: 'Tutor' })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Take a photo' })).toBeVisible();
     await expect(page.getByRole('radio')).toHaveCount(0);

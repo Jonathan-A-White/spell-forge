@@ -3,6 +3,7 @@
 // device key the photo is never sent: it is 'Read on this device'. Used by the specs that read a real photo.
 import { expect, type Page } from '@playwright/test';
 import { leaveTheDoor } from './door';
+import { fromHome } from './from-home';
 
 const APP_PATH = '/spell-forge/';
 
@@ -14,7 +15,7 @@ export async function openWordLists(page: Page): Promise<void> {
   await page.getByRole('button', { name: 'Next' }).click();
   await page.getByRole('button', { name: 'Start Forging!' }).click();
   await leaveTheDoor(page);
-  await page.getByRole('button', { name: /My Words/ }).click();
+  await fromHome(page, 'my-words');
   await expect(page.getByRole('heading', { name: 'Word Lists' })).toBeVisible();
 }
 

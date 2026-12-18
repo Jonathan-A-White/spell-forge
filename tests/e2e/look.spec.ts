@@ -15,6 +15,7 @@ import { emptyProfile, learn } from 'learn-kit/learner';
 import { DURATION, EASING } from '../../src/look';
 import { shot } from './shot';
 import { leaveTheDoor } from './door';
+import { fromHome } from './from-home';
 import { noTapGuard } from './tap-guard';
 
 test.use({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block' });
@@ -60,7 +61,7 @@ test('part 1: the Grown-ups screens at 390x844 pass axe and fit the phone', asyn
   expect(await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--sf-radius-card').trim())).not.toBe('');
 
   // --- Who is learning ---
-  await page.getByRole('button', { name: 'Profiles' }).click();
+  await fromHome(page, 'profiles');
   await expect(page.getByRole('heading', { name: 'Who is learning?' })).toBeVisible();
   await looksRight(page, 'look-who-is-learning');
   await page.getByRole('button', { name: /^Rowan/ }).click();
@@ -70,7 +71,7 @@ test('part 1: the Grown-ups screens at 390x844 pass axe and fit the phone', asyn
   // --- the Grown-ups home: the PIN is chosen the first time; How is it going? and Licence are sections of it ---
   await page.reload();
   await expect(page.getByRole('heading', { name: 'Hey, Rowan!' })).toBeVisible();
-  await page.getByRole('button', { name: /^Tutor/ }).click();
+  await fromHome(page, 'homework-tutor');
   await page.getByRole('button', { name: 'Grown-ups' }).click();
   await expect(page.getByRole('heading', { name: 'Choose a 4-digit PIN' })).toBeVisible();
   await pin(page, PIN);
@@ -231,7 +232,7 @@ for (const [age, look] of [[7, 'young'], [13, 'teen']] as const) {
 
     // --- Grown-ups: the home behind its PIN ---
     expect(await tutorSaysGo(page, 'home')).toBe(true);
-    await page.getByRole('button', { name: /^Tutor/ }).click();
+    await fromHome(page, 'homework-tutor');
     await page.getByRole('button', { name: 'Grown-ups' }).click();
     await expect(page.getByRole('heading', { name: 'Choose a 4-digit PIN' })).toBeVisible();
     await pin(page, PIN);

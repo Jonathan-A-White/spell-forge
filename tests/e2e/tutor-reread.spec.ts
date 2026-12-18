@@ -12,6 +12,7 @@
 
 import { test, expect, type Page } from '@playwright/test';
 import { leaveTheDoor } from './door';
+import { fromHome } from './from-home';
 import { noTapGuard } from './tap-guard';
 import { mkdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -114,7 +115,7 @@ test.describe('a reread shows only the missed word (mw-ke5k7i)', () => {
     await completeOnboarding(page, 'Reread Kid');
     await seedRereadSession(page);
     await page.reload();
-    await page.getByRole('button', { name: /Tutor/ }).click();
+    await fromHome(page, 'homework-tutor');
 
     const word = page.getByTestId('reread-word');
     await expect(word).toHaveText('character', { timeout: 15_000 });
@@ -162,7 +163,7 @@ test.describe("'Read it' is Postern's bar (mw-kuy7rx.19)", () => {
     await completeOnboarding(page, 'Bar Kid');
     await seedRereadSession(page, false);
     await page.reload();
-    await page.getByRole('button', { name: /Tutor/ }).click();
+    await fromHome(page, 'homework-tutor');
 
     const button = page.getByRole('button', { name: 'Read it' });
     await expect(button).toBeVisible({ timeout: 15_000 });
