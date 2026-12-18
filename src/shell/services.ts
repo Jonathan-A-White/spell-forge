@@ -1,35 +1,26 @@
-// src/shell/services.ts: the things the whole app shares, made once: the event bus (with the reward tracker wired to
-// it), the audio manager and the OCR manager.
+// src/shell/services.ts: the things the whole app shares, made once: the event bus, the rewards (src/rewards, which
+// say on the bus what they paid), the audio manager and the OCR manager.
 import type { Profile } from '../contracts/types';
 import { createEventBus } from '../contracts/events';
 import { AudioManagerImpl } from '../audio';
 import { createOcrManager } from '../ocr';
-import { rewardTracker } from '../features/rewards';
+import { createRewards } from '../rewards';
 
 export const eventBus = createEventBus();
 
-// Wire reward tracker to the event bus so it auto-tracks rewards from events
+// The open child, whose theme the rewards read without a trip to the profile table.
 let activeProfileForBus: Profile | null = null;
 
-/** The profile the reward tracker credits: the open one, or null when none is open. */
+/** The open child: the one whose theme prices what earn pays, or null when none is open. */
 export function setBusProfile(profile: Profile | null): void {
   activeProfileForBus = profile;
 }
 
-eventBus.on('session:ended', (event) => {
-  if (!activeProfileForBus || event.type !== 'session:ended') return;
-  const reward = rewardTracker.processEvent(activeProfileForBus.id, activeProfileForBus.themeId, event);
-  eventBus.emit({ type: 'reward:earned', payload: reward });
-});
-
-eventBus.on('streak:updated', (event) => {
-  if (!activeProfileForBus || event.type !== 'streak:updated') return;
-  rewardTracker.processEvent(activeProfileForBus.id, activeProfileForBus.themeId, event);
-});
-
-eventBus.on('word:attempted', (event) => {
-  if (!activeProfileForBus || event.type !== 'word:attempted') return;
-  rewardTracker.processEvent(activeProfileForBus.id, activeProfileForBus.themeId, event);
+// The rewards every subject feeds (src/rewards). earn feeds the creature, pays coins and keeps the streak, then says so
+// on the bus; nothing here feeds the tracker from word:attempted, session:ended or streak:updated, so nothing is paid twice.
+export const rewards = createRewards({
+  bus: eventBus,
+  themeOf: (profileId) => (activeProfileForBus?.id === profileId ? activeProfileForBus.themeId : undefined),
 });
 
 export const audioManager = new AudioManagerImpl();

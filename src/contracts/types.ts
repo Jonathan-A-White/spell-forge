@@ -135,6 +135,9 @@ export interface TechniqueResult {
   userInput?: string;  // what the user actually typed (captured on incorrect attempts)
 }
 
+/** A subject that earns rewards (src/rewards): a later subject adds its name here, and nothing else in rewards changes. */
+export type Subject = 'spelling' | 'maths';
+
 export interface SessionLog {
   id: string;
   profileId: string;
@@ -145,6 +148,8 @@ export interface SessionLog {
   engagementScore: number;
   endReason: 'completed' | 'adaptive-stop' | 'user-quit' | 'parent-stop';
   rewardEarned: RewardEvent | null;
+  /** The subject of the sitting (src/rewards): absent is spelling. Not indexed, so no Dexie version. */
+  subject?: Subject;
 }
 
 export interface StreakData {
@@ -380,7 +385,11 @@ export type CoinTransactionReason =
   | 'word-mastered'
   | 'all-learning'
   | 'all-familiar'
-  | 'game-play';
+  | 'game-play'
+  /** Paid by src/rewards' earn for any subject: one item proved, a step of a set, a whole set proved. */
+  | 'mastered'
+  | 'step'
+  | 'set';
 
 export interface CoinTransaction {
   id: string;
@@ -390,6 +399,10 @@ export interface CoinTransaction {
   description: string;     // human-readable description
   wordId?: string;         // associated word (for word-mastered)
   createdAt: Date;
+  /** The subject that earned it (src/rewards): absent is spelling. Not indexed, so no Dexie version. */
+  subject?: Subject;
+  /** The `once` id it paid (src/rewards' ledger): a row with it is never paid again. */
+  source?: string;
 }
 
 // ─── Memory Aids ─────────────────────────────────────────────

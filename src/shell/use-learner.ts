@@ -15,18 +15,35 @@ import type {
 import { wordRepo } from '../data/repositories/word-repo';
 import { statsRepo } from '../data/repositories/stats-repo';
 import { wordListRepo } from '../data/repositories/word-list-repo';
-import { sessionRepo } from '../data/repositories/session-repo';
 import { streakRepo } from '../data/repositories/streak-repo';
 import { learningProgressRepo } from '../data/repositories/learning-progress-repo';
 import { testResultRepo } from '../data/repositories/test-result-repo';
-import { earnCoinForMastery, spendCoinForGame, getCoinBalance, awardPendingMilestones } from '../core/spaced-rep';
+import { spendCoinForGame, getCoinBalance, allWordsAtLeastBucket } from '../core/spaced-rep';
 import { applySettings, validateSettings } from '../accessibility/settings';
 import { rewardTracker, monsterCollection } from '../features/rewards';
 import { useOnPhotoImportSettled } from '../features/word-lists/photo-import';
 import { themeEngine } from '../themes';
-import { eventBus, setBusProfile } from './services';
+import { eventBus, rewards, setBusProfile } from './services';
 import { landingView } from './landing';
 import type { ViewId } from './worlds';
+
+/**
+ * Spelling's two steps of a set, each paid once through the rewards: every active word learning, then every active word
+ * familiar. Their once ids are the reasons their coin rows have always had, so a step paid before is not paid again.
+ */
+async function earnSpellingSteps(profileId: string, activeStats: WordStats[], activeWordCount: number): Promise<void> {
+  if (activeWordCount === 0) return;
+  if (allWordsAtLeastBucket(activeStats, activeWordCount, 'learning')) {
+    await rewards.earn(profileId, {
+      kind: 'step', subject: 'spelling', label: 'All words reached Learning stage', once: 'all-learning',
+    });
+  }
+  if (allWordsAtLeastBucket(activeStats, activeWordCount, 'familiar')) {
+    await rewards.earn(profileId, {
+      kind: 'step', subject: 'spelling', label: 'All words reached Familiar stage', once: 'all-familiar',
+    });
+  }
+}
 
 export function useLearner(setView: (view: ViewId) => void, landingRef: MutableRefObject<ViewId | null>) {
   const [profiles, setProfiles] = useState<Profile[]>([]);
@@ -72,17 +89,14 @@ export function useLearner(setView: (view: ViewId) => void, landingRef: MutableR
       setLearningProgress(lp);
       setTestResults(tr);
 
-      // Award any milestone coins that were earned but never recorded
+      // Pay any step of the set that was reached but never paid (the rewards pay each once)
       const activeLists = lists.filter((l) => l.active && !l.archived);
       const activeListIds = new Set(activeLists.map((l) => l.id));
       const activeWords = words.filter((w) => activeListIds.has(w.listId));
       const activeWordIds = new Set(activeWords.map((w) => w.id));
       const activeStats = stats.filter((s) => activeWordIds.has(s.wordId));
-      const { balance: updatedCoins, awarded } = await awardPendingMilestones(profile.id, activeStats, activeWords.length);
-      setCoinBalance(updatedCoins);
-      for (const reason of awarded) {
-        eventBus.emit({ type: 'coins:earned', payload: { profileId: profile.id, amount: 1, reason } });
-      }
+      await earnSpellingSteps(profile.id, activeStats, activeWords.length);
+      setCoinBalance(await getCoinBalance(profile.id));
     } catch {
       // If loading profile data fails, proceed with empty data
     }
@@ -96,18 +110,18 @@ export function useLearner(setView: (view: ViewId) => void, landingRef: MutableR
   const handleSessionEnd = useCallback(
     async (log: SessionLog) => {
       if (!activeProfile) return;
-      await sessionRepo.create(log);
-      const streak = await streakRepo.recordSession(
-        activeProfile.id,
-        new Date(),
-        log.wordsAttempted,
-      );
-      setStreakData(streak);
+      // The rewards write the log, count the day and feed the creature; the streak shown follows streak:updated.
+      await rewards.earn(activeProfile.id, {
+        kind: 'sitting',
+        subject: 'spelling',
+        answered: log.wordsAttempted,
+        right: log.wordsCorrect,
+        startedAt: log.startedAt.getTime(),
+        endedAt: (log.endedAt ?? new Date()).getTime(),
+        endReason: log.endReason,
+        engagementScore: log.engagementScore,
+      });
       eventBus.emit({ type: 'session:ended', payload: { sessionLog: log } });
-
-      if (streak) {
-        eventBus.emit({ type: 'streak:updated', payload: streak });
-      }
     },
     [activeProfile],
   );
@@ -126,7 +140,11 @@ export function useLearner(setView: (view: ViewId) => void, landingRef: MutableR
         prev.map((s) => (s.id === updated.id ? updated : s)),
       );
 
-      // Emit word:attempted so the reward tracker can grant per-word progress
+      // A right word feeds the creature (the rewards price it by the theme)
+      const correct = updated.consecutiveCorrect > 0;
+      if (correct) {
+        await rewards.earn(activeProfile.id, { kind: 'right', subject: 'spelling' });
+      }
       const lastTechnique = updated.techniqueHistory.length > 0
         ? updated.techniqueHistory[updated.techniqueHistory.length - 1]
         : null;
@@ -134,21 +152,18 @@ export function useLearner(setView: (view: ViewId) => void, landingRef: MutableR
         type: 'word:attempted',
         payload: {
           wordId: updated.wordId,
-          correct: updated.consecutiveCorrect > 0,
+          correct,
           technique: lastTechnique?.techniqueId ?? 'letter-bank',
           responseTimeMs: lastTechnique?.responseTimeMs ?? 0,
           struggled: lastTechnique?.struggled ?? false,
         },
       });
 
-      // Award a coin for mastering a word
+      // A word mastered is one item proved: paid each time it reaches mastered, as it always has (no once)
       if (justMastered) {
         const word = allWords.find((w) => w.id === updated.wordId);
-        const newBalance = await earnCoinForMastery(activeProfile.id, updated.wordId, word?.text);
-        setCoinBalance(newBalance);
-        eventBus.emit({
-          type: 'coins:earned',
-          payload: { profileId: activeProfile.id, amount: 1, reason: 'word-mastered', wordId: updated.wordId },
+        await rewards.earn(activeProfile.id, {
+          kind: 'mastered', subject: 'spelling', label: `Mastered "${word?.text ?? 'word'}"`, wordId: updated.wordId,
         });
       }
 
@@ -160,16 +175,8 @@ export function useLearner(setView: (view: ViewId) => void, landingRef: MutableR
       const wordIds = new Set(wordsInActiveLists.map((w) => w.id));
       const statsForActive = updatedStats.filter((s) => wordIds.has(s.wordId));
 
-      // Award milestone coins with persistent dedup (checks DB, not session refs)
-      const { balance: milestoneBalance, awarded } = await awardPendingMilestones(
-        activeProfile.id, statsForActive, wordsInActiveLists.length,
-      );
-      if (awarded.length > 0) {
-        setCoinBalance(milestoneBalance);
-        for (const reason of awarded) {
-          eventBus.emit({ type: 'coins:earned', payload: { profileId: activeProfile.id, amount: 1, reason } });
-        }
-      }
+      // The steps of the set, each paid once (the rewards' ledger reads the coin rows, not session refs)
+      await earnSpellingSteps(activeProfile.id, statsForActive, wordsInActiveLists.length);
     },
     [activeProfile, allStats, allWords, wordLists],
   );
@@ -190,6 +197,28 @@ export function useLearner(setView: (view: ViewId) => void, landingRef: MutableR
     setLearningProgress(updatedLp);
     setCoinBalance(updatedCoins);
     setTestResults(updatedTr);
+  }, [activeProfile]);
+
+  // What the rewards paid shows at once: the balance when coins are earned, the streak when it is kept.
+  useEffect(() => {
+    if (!activeProfile) return;
+    const profileId = activeProfile.id;
+    let open = true;
+    const offCoins = eventBus.on('coins:earned', (event) => {
+      if (event.type !== 'coins:earned' || event.payload.profileId !== profileId) return;
+      void getCoinBalance(profileId).then((balance) => {
+        if (open) setCoinBalance(balance);
+      });
+    });
+    const offStreak = eventBus.on('streak:updated', (event) => {
+      if (event.type !== 'streak:updated' || event.payload.profileId !== profileId) return;
+      setStreakData(event.payload);
+    });
+    return () => {
+      open = false;
+      offCoins();
+      offStreak();
+    };
   }, [activeProfile]);
 
   // Refresh data when the app regains focus (e.g. switching back from another
