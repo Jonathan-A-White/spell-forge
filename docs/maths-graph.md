@@ -30,6 +30,7 @@ and the two share no code, so each can change on its own.
 - [Focus on the Math screen: the selector and the set's cards (mw-g2cslw4.69)](#focus-on-the-math-screen-the-selector-and-the-sets-cards-mw-g2cslw469)
 - [The square of his facts (mw-g2cslw4.74)](#the-square-of-his-facts-mw-g2cslw474)
 - ["Make ×4 solid": the aimed round on the Math screen (mw-g2cslw4.43)](#make-4-solid-the-aimed-round-on-the-math-screen-mw-g2cslw443)
+- [The table family (mw-9m54psq.3)](#the-table-family-mw-9m54psq3)
 - [What the maths loop handles today](#what-the-maths-loop-handles-today)
 - [The SAT Math domains](#the-sat-math-domains)
 - [The competition tier](#the-competition-tier)
@@ -68,6 +69,7 @@ and the two share no code, so each can change on its own.
 - `times-facts.ts`: a fact's record and the fast rule as pure code (see "A fact's record" below): `factKey`, `ALL_FACTS`, `factsOfTable`, `FAST_RULES`, `fastTime`, `noteFact`, `factLevel`, `tableFast` and the counts.
 - `times-sets.ts`: the set of 10 as pure code (see "The set of 10" below): `SetPool`, `SET_POOLS`, `SET_RULES`, `poolOf`, `factItem` and `pickSet`.
 - `timed-round.ts`: the round of Time me and which round is the best as pure code (see "The round of Time me" below): `TIMED_RULES`, `startTimed`, `shown`, `answered`, `paused`, `roundState`, `currentAsk`, `resultOf` and `betterRun`.
+- `families/`: the table families of Math (see "The table family" below): `TIMES`, the times tables as data over `src/learn/table-family`, with its node and its view, and `MATHS_FAMILIES`, the registry. `times-tables.ts`, `times-table-grid.ts` and `times-facts.ts` are `TIMES` bound to the generic code.
 - `index.ts`: the barrel; import from `src/learn/maths`.
 
 ## The grade bands
@@ -303,6 +305,19 @@ Two places draw it. The Times tables list has a quiet "All my facts" in its head
 The screen side of the aimed round. The Times tables list shows a quiet "Make ×4 solid" button (`TimesTables`' `onMakeSolid`; the shell screen passes it, a bare `TimesTables` draws none) on every open table that is not solid. A tap holds an aim (`solid-round.ts`: `holdAim`, `peekAim`, `clearAim`, after `times-tables-place.ts`, one slot, never kept over a reload) and opens Math through `openSolidRound`; `MathsHome` in `src/shell/screens/maths.tsx` is drawn anew each time Math opens, peeks the aim once and clears it, so a Math opened by hand is the Math it always was (and has the Times tables button, or the focus selector when a table is open; an aimed one has none in its heading).
 
 `MathsWorld`'s `aim` prop makes its own flow with that aim (a given `flow` carries its own). With an aim: the heading is "Make ×4 solid"; under it the steps to solid (`solid-round-view.tsx`: `right` marks, `right` less `toGo` filled, a tick in a green disc against an empty ring, one image with one label); and until the first answer the promise, "5 questions. 4 right makes ×4 solid.", shown and said once. Every number is read from `flow.round()`, so a rule of 3 of 4 changes them. A counted right says "Right. One step closer." (the last one "Right. That is the last step."). The round ends where `question()` is null: at solid the panel says "×4 is solid! You earned that. ×6 is open now." with "Go to the ×6 table" (Learn on that table), short it says "3 right. 2 more will do it." with "Practice the x4 table" as before (the row of the last miss, else of the last fact asked; Story 10 turns it into the missed rows). A table that is not open says so. The end is said once. The words are `solid-round.ts`'s, and both new files are in `american-math.test.tsx`'s `SHOWN` list.
+
+## The table family (mw-9m54psq.3)
+
+The design is `docs/kestrel-home.md`, section 2 (What a table family is; How today's times code maps onto it; What is kept, and why nothing moves). `src/learn/table-family/` is an operation as data and the pure functions that take any family; it imports `learn-kit` and nothing of the app, which `tests/unit/table-family.test.ts` holds by reading every file's imports.
+
+- `family.ts`: `TableFamily` (`id`, `sign`, `code`, `tables`, `rows`, `order`, `commutes`, `fact(table, row)` giving `{ left, right, answer }`, `hint(table)`, `rules.fast`, `words`, `picture`), `FamilyWords` and `FactRules`. The path's, the set's and the timed round's numbers and the bites join it when those take a family (story `family-rounds`).
+- `facts.ts`: `factKey(family, table, row)` (the fact as its table writes it, with the family's code between: `4x7`, smaller first when the family commutes; `28d4` for 28 ÷ 4), `allFacts`, `factsOfTable`, `tablesOfFact`, `tableKey` (`'4'`), `fastTime` (think, and a tap for each digit of the family's answer and for Check), `noteFact`, `factLevel`, `tableFast`, `tableFastCount`, `levelCounts`, `dueCount`, `FAST_RULES` and `FACT_KEEP`. A record's shape (`FactKnown`) is the one the times tables have always kept.
+- `open.ts`: `tidyTables`, `newestTable`, `nextTable`, `recordTableTry`, `openNext`, `allTablesSolid`, each taking a family and its `order`; the node's rule comes in as `isSolid`.
+- `grid.ts`: `tableOf` (a `learn-kit/table` `Table`, id `<family>-table-<n>`), `needOf` (`x4`), `levelsOf(family, kept, isSolid)` and `readFact` (the two numbers of a problem the family writes, or null).
+
+`src/learn/maths/families/` binds a family to Math: `MathsFamily` adds `nodeId` (`times-tables`) and `view` (`times-tables`, a plain string so that `src/learn` imports nothing of `src/shell`; the test holds that it is a view). `TIMES` is the first and only family; `MATHS_FAMILIES` lists it. Every name the app imported from `times-tables.ts`, `times-table-grid.ts` and `times-facts.ts` is kept with its signature, now a one-line binding of the generic function to `TIMES`, so no caller changed.
+
+Nothing stored moved. The times family reads and writes `sf-maths-keep:<id>`, `sf-maths-facts:<id>` and `sf-maths-graph:<id>` at the same keys and in the same shapes, with no migration. `tests/fixtures/maths/kept-0-2-71.json` is one child's three values as 0.2.71's own writers made them, and `tests/unit/table-family-kept.test.ts` reads it through the old names and through the family and finds the values 0.2.71 read, written into the test by hand: each table's level, marks and held pieces, the level of each of the 91 facts, each record's schedule field for field, its times and fast mark, the count due at fixed clocks and each table's best. Never regenerate that fixture with newer code: it is what was stored.
 
 ## What the maths loop handles today
 
