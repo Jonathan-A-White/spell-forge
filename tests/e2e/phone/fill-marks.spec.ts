@@ -7,6 +7,7 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { shot } from '../shot';
 import { leaveTheDoor } from '../door';
+import { fromHome } from '../from-home';
 import { noTapGuard } from '../tap-guard';
 
 test.use({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block' });
@@ -73,7 +74,7 @@ test('Fill marks a wrong tile with a cross and a right one with a tick, and the 
   await expect(page.getByRole('heading', { name: 'Hey, Rowan!' })).toBeVisible();
   await keepX1Open(page);
 
-  await page.getByRole('button', { name: /^Math/ }).click();
+  await fromHome(page, 'math');
   // with a table open Math's heading carries the focus selector: Times tables asks sets, and "See the tables" on the start card is the way to the list
   await page.getByRole('button', { name: 'Times tables' }).click();
   await page.getByRole('button', { name: 'See the tables' }).click();

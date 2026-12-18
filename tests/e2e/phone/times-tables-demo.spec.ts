@@ -18,6 +18,7 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { shot } from '../shot';
 import { leaveTheDoor } from '../door';
+import { fromHome } from '../from-home';
 import { noTapGuard } from '../tap-guard';
 import { TIMES_TABLES, mathsGraph } from '../../../src/learn/maths';
 import { VIEW_WIDTH, pegCenter, type Fact } from '../../../src/worlds/maths/playground/array-board';
@@ -109,7 +110,7 @@ test('the times tables demo: tick, tile, list, Learn, Drill, Fill, a wrong 2 × 
   await expect(page.getByRole('heading', { name: 'Hey, Rowan!' })).toBeVisible();
 
   // --- 1 tick: Grown-ups (the PIN gate, set the first time) > Math: where to start (so Math asks the tables) > Math: Times tables, tick x4 ---
-  await page.getByRole('button', { name: /^Tutor/ }).click();
+  await fromHome(page, 'homework-tutor');
   await expect(page.getByRole('heading', { name: 'Tutor', exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Grown-ups' }).click();
   await expect(page.getByRole('heading', { name: 'Choose a 4-digit PIN' })).toBeVisible();
@@ -147,11 +148,12 @@ test('the times tables demo: tick, tile, list, Learn, Drill, Fill, a wrong 2 × 
   await expect(page.getByRole('heading', { name: 'Hey, Rowan!' })).toBeVisible();
 
   // --- 2 tile: Home's Times tables tile ---
+  // the picture is of Home with the tile in view; the tap itself goes through the helper
   const tile = page.getByRole('button', { name: /^Times tables/ });
   await tile.scrollIntoViewIfNeeded();
   await expect(tile).toBeVisible();
   await step(page, '2-tile');
-  await tile.click();
+  await fromHome(page, 'times-tables');
   await expect(page.getByRole('heading', { name: 'Times tables' })).toBeVisible();
 
   // --- 3 list: x4 learning (the grown-up's tick), x5 locked with the reason ---
@@ -208,7 +210,7 @@ test('the times tables demo: tick, tile, list, Learn, Drill, Fill, a wrong 2 × 
   await page.getByRole('button', { name: 'Go back' }).click();
   await page.getByRole('button', { name: 'Go back' }).click();
   await expect(page.getByRole('heading', { name: 'Hey, Rowan!' })).toBeVisible();
-  await page.getByRole('button', { name: /^Math/ }).click();
+  await fromHome(page, 'math');
   await expect(page.getByRole('heading', { name: 'Math' })).toBeVisible();
 
   // --- 7 wrong: Math asks x4's facts; every one but 2 × 4 is passed with "Not sure"; 2 × 4 is answered 9 ---
