@@ -24,6 +24,7 @@ import { TimesTables } from '../../src/worlds/maths/TimesTables';
 import { memoryKeep, storageKeep, type MathsKept } from '../../src/worlds/maths/maths-store';
 import { factOf } from '../../src/learn/maths';
 import { leaveTheDoor } from '../../tests/support/leave-the-door';
+import { fromHome, homePlaceOf } from '../../tests/support/from-home';
 import { installDialog } from '../../tests/support/dialog';
 
 const feature = await loadFeature('features/times-tables.feature');
@@ -578,7 +579,7 @@ describeFeature(feature, ({ Scenario, BeforeEachScenario }) => {
       await screen.findByRole('heading', { name: /^Hey, / });
     });
     And('the Home tile {string} is tapped', async (_ctx, title: string) => {
-      await act(async () => void fireEvent.click(await screen.findByRole('button', { name: new RegExp(`^${title}`) })));
+      await fromHome(homePlaceOf(title));
     });
     Then('the screen {string} is shown', async (_ctx, heading: string) => {
       expect(await screen.findByRole('heading', { name: heading })).toBeInTheDocument();

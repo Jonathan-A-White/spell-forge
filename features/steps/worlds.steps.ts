@@ -15,6 +15,7 @@ import { db } from '../../src/data/db';
 import { profileRepo } from '../../src/data/repositories';
 import { DEFAULT_SETTINGS } from '../../src/accessibility/defaults';
 import { leaveTheDoorIfShown } from '../../tests/support/leave-the-door';
+import { fromHome, homePlaceOf } from '../../tests/support/from-home';
 
 const feature = await loadFeature('features/worlds.feature');
 
@@ -96,7 +97,7 @@ describeFeature(feature, ({ Scenario, BeforeEachScenario }) => {
     Given('a phone that holds the profile {string}', holdProfile);
     When('SpellForge opens', renderApp);
     And('{string} is tapped on Home', async (_ctx, label: string) => {
-      fireEvent.click(await screen.findByRole('button', { name: new RegExp(label) }));
+      await fromHome(homePlaceOf(label));
     });
     Then('the screen {string} is shown', async (_ctx, heading: string) => {
       expect(await screen.findByRole('heading', { name: heading })).toBeInTheDocument();
@@ -107,7 +108,7 @@ describeFeature(feature, ({ Scenario, BeforeEachScenario }) => {
     Given('a phone that holds the profile {string}', holdProfile);
     When('SpellForge opens', renderApp);
     And('{string} is tapped on Home', async (_ctx, label: string) => {
-      fireEvent.click(await screen.findByRole('button', { name: label }));
+      await fromHome(homePlaceOf(label));
     });
     Then('the screen {string} is shown', async (_ctx, heading: string) => {
       expect(await screen.findByRole('heading', { name: heading })).toBeInTheDocument();
@@ -132,7 +133,7 @@ describeFeature(feature, ({ Scenario, BeforeEachScenario }) => {
     Given('a phone that holds the profile {string}', holdProfile);
     When('SpellForge opens', renderApp);
     And('{string} is tapped on Home', async (_ctx, label: string) => {
-      fireEvent.click(await screen.findByRole('button', { name: new RegExp(label) }));
+      await fromHome(homePlaceOf(label));
     });
     Then('the screen {string} is shown', screenShown);
     And('Maths asks {string}', async (_ctx, line: string) => {
