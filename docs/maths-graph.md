@@ -31,6 +31,7 @@ and the two share no code, so each can change on its own.
 - [The square of his facts (mw-g2cslw4.74)](#the-square-of-his-facts-mw-g2cslw474)
 - ["Make ×4 solid": the aimed round on the Math screen (mw-g2cslw4.43)](#make-4-solid-the-aimed-round-on-the-math-screen-mw-g2cslw443)
 - [The table family (mw-9m54psq.3)](#the-table-family-mw-9m54psq3)
+- [What Math earns (mw-9m54psq.6)](#what-math-earns-mw-9m54psq6)
 - [What the maths loop handles today](#what-the-maths-loop-handles-today)
 - [The SAT Math domains](#the-sat-math-domains)
 - [The competition tier](#the-competition-tier)
