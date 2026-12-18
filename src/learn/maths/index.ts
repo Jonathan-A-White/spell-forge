@@ -23,6 +23,8 @@ export { DATA_NODES } from './nodes-data.ts';
 export { AMC_TOPICS, COMPETITION_THEORY_NODES } from './nodes-competition.ts';
 export { COMPETITION, MATHS_GOALS, PROBLEM_KIND_NODES, SAT_DOMAINS, SAT_MATHS_800, mathsScaffold } from './goals.ts';
 export type { Operation, ProblemKind, ProblemKindNode } from './goals.ts';
+export { MATHS_FAMILIES, TIMES } from './families/index.ts';
+export type { MathsFamily } from './families/index.ts';
 export {
   ALL_TABLES,
   FACTS_PER_TABLE,
