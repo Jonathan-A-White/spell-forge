@@ -4,11 +4,12 @@ Written 2026-10-10 at base commit 56ca5d4 (mw-vtjxh4.21), package version 0.1.16
 
 Why it exists. The Governor's rule (the vault's PWA best practices, "Modular Boundaries"): draw the boundaries so two stories can change two modules at once without touching each other, and keep refactoring toward that; common code lives once in a shared library (library best practices, "When Code Becomes a Library"). The factory runs two stories of one rig in parallel only when they touch different files, so this map names the modules, the files stories fight over, and the cuts that would end the fights.
 
-How to read it. Section 1 is the modules as they are, section 2 the files most stories collide on, section 3 the proposed refactors (ranked by how much parallel work each frees), section 4 where the code breaks a rule of the vault's 27-modular-boundaries.md, section 5 the code another app could use (or already copies). A path in backticks exists in the repo at the base commit; a path that does not exist yet is written in bold, and an import specifier of another package (the bsv-kit and voice-kit entry points) or a path in another repo is written without backticks. To check the backticked paths:
+How to read it. Section 1 is the modules as they are, section 2 the files most stories collide on, section 3 the proposed refactors (ranked by how much parallel work each frees), section 4 where the code breaks a rule of the vault's 27-modular-boundaries.md, section 5 the code another app could use (or already copies). A path in backticks exists in the repo; a path that does not exist yet is written in bold, and an import specifier of another package (the bsv-kit, voice-kit and learn-kit entry points) or a path in another repo is written without backticks. Sections 2 to 5 were written on 2026-10-10 and keep that day's figures and paths as its record; each says at its head what has gone since. The check below therefore reads section 1 only, and it looks only at paths that start at the repo root (`src/`, `tests/`, `docs/`, `scripts/`, `grinds/`): a bare file name in a row (`ledger.ts`, `parent-screen.tsx`), a route (`/rewards/<id>`) and an import specifier (`learn-kit/fresh`) are written beside the folder they belong to and are not looked up. To check the backticked paths of section 1:
 
 ```sh
-awk '/^```/{f=!f; next} !f' docs/module-map.md | grep -o '`[^` ]*`' | tr -d '`' \
-  | grep -E '/|\.(tsx?|md|json|css|ya?ml)$' | sort -u | while read -r p; do test -e "$p" || echo "missing: $p"; done
+sed -n '/^## 1\. Modules/,/^## 2\. Collisions/p' docs/module-map.md | awk '/^```/{f=!f; next} !f' \
+  | grep -o '`[^` ]*`' | tr -d '`' | grep -E '^(src|tests|docs|scripts|grinds)/' | sort -u \
+  | while read -r p; do test -e "$p" || echo "missing: $p"; done
 ```
 
 <!-- toc -->
@@ -69,7 +70,7 @@ SpellForge has no workspaces. A module is a folder under `src/` with a barrel fi
 
 ### 1b. Feature modules (screens)
 
-Every feature is a folder under `src/features/`; the screens are reached only from `src/App.tsx`, which renders them in a `switch (view)`.
+Every feature is a folder under `src/features/`; since 2026-10-22 its screens are drawn by the worlds' screen files in `src/shell/screens/`, picked by `src/shell/WorldSwitch.tsx` (see 1c), not by a `switch (view)` in `src/App.tsx`.
 
 | Feature | One responsibility | Entry and API | Imports (besides contracts, React) |
 |---|---|---|---|
@@ -79,10 +80,9 @@ Every feature is a folder under `src/features/`; the screens are reached only fr
 | `src/features/rewards/` (1385) | Reward tracking, the monster collection, pack opening, creature art | `src/features/rewards/index.ts`: `rewardTracker`, `monsterCollection`, `MonsterStable`, `PackOpening`, `CreatureArt` | `src/data/`, `src/themes/` |
 | `src/features/word-lists/` (3472, 17 files) | Word lists: edit, add by camera, photo, QR or PDF, record test results, test history, trouble words | no barrel. `src/features/word-lists/word-lists-view.tsx`, `src/features/word-lists/word-list-detail.tsx`, `src/features/word-lists/list-editor.tsx`, the photo-import queue `src/features/word-lists/photo-import.ts` (`startPhotoImportQueue`, `startPhotoImport`, `usePhotoImportStatus`), `src/features/word-lists/add-words.ts` (`addWordsToList`) | `src/audio/`, `src/core/`, `src/data/` and `db`, `src/grist/`, `src/i18n/`, `src/ocr/`; @bsv/sdk, dexie, jspdf, qrcode, html5-qrcode |
 | `src/features/tutor/` (3163, 23 files) | The Tutor (a child brings a problem, reads aloud, does the maths) and the Grown-ups screen (PIN, sessions, notes, settings, ask the tutor). Two jobs in one folder: the child's half is 1517 lines, the grown-ups' half 1625 | `src/features/tutor/index.ts` (21 lines, 45 names): `TutorScreen`, `ParentScreen`, `ParentGate`, `AskTheTutor`, `TutorSettings`, `sendProblem`, `sendReading`, `sendMath`, `deviceKey`, the PIN functions | `src/audio/`, `src/core/`, `src/data/`, `src/grist/`, `src/accessibility/`; bsv-kit/bsv, bsv-kit/grist, voice-kit/speech/react, dexie, @bsv/sdk |
-| `src/features/settings/` (1427) | The Settings screen, share panel, import filter | no barrel. `src/features/settings/settings-panel.tsx` (720 lines), `src/features/settings/share-panel.tsx`, `src/features/settings/qr-code.ts` | `src/accessibility/`, `src/debug/`, `src/version.ts`, `src/features/device-key/`, `src/features/bsv-debug/` |
+| `src/features/settings/` (1427) | The Settings screen, share panel, import filter | no barrel. `src/features/settings/settings-panel.tsx` (720 lines), `src/features/settings/share-panel.tsx`, `src/features/settings/qr-code.ts` | `src/accessibility/`, `src/debug/`, `src/version.ts`, `src/worlds/grown-ups/` (the Settings screen it wraps) |
 | `src/features/device-key/` (154) | Make and show this device's key | `src/features/device-key/index.ts`: `DeviceKeySection`, `DevicePublicKey`, `createDeviceKey` | `src/bsv/`, `src/data/`, `src/grist/`; @bsv/sdk |
-| `src/features/bsv-debug/` (1273) | The hidden BSV Debug screen: wallet, fuel, send, write a record, the token panel | `src/features/bsv-debug/index.ts`: `BsvDebugScreen`, `TokenPanel`, `useBsvDebugMode` | `src/bsv/`, `src/data/`, `src/features/settings/qr-code.ts`, `src/features/device-key/`; @bsv/sdk |
-| `src/features/about/` (338), `src/features/feedback/` (209), `src/features/onboarding/` (87), `src/features/profiles/` (empty: the picker moved to `src/worlds/grown-ups/WhoIsLearning.tsx`) | About and credits; the feedback form and its offline sync; first run | `src/features/about/index.ts` (`AboutScreen`, `CREDITS`), `src/features/feedback/feedback-form.tsx`, `src/features/onboarding/first-run.tsx` | `src/data/` (the feedback sync reads `db`), `src/themes/`, `src/accessibility/`, `src/version.ts` |
+| `src/features/about/` (338), `src/features/onboarding/` (87) | About and credits; first run. The feedback form and its offline sync (src/features/feedback/, gone 2026-10-25: a request is made by talking to the tutor, see `src/features/requests/`) and the profile picker (src/features/profiles/, gone 2026-10-25: it is `src/worlds/grown-ups/WhoIsLearning.tsx`) are no longer features | `src/features/about/index.ts` (`AboutScreen`, `CREDITS`), `src/features/onboarding/first-run.tsx` | `src/data/`, `src/themes/`, `src/accessibility/`, `src/version.ts` |
 | `src/features/front-door/` (1165, 9 files, 2026-12) | The front door: the tutor's one talk (hold the big button and say what you want), the flow that sends it and opens the screen the tutor names, and a parked share landing in it | no barrel. `src/features/front-door/FrontDoor.tsx` (`FrontDoor`), `src/features/front-door/front-door-flow.ts` (`createFrontDoorFlow`, `frontDoorRegistry`, `TALK_WORLDS`), `src/features/front-door/share-landing.ts` (`landShare`, `landParkedShare`), `src/features/front-door/tutor-talk-send.ts` | `src/shell/`, `src/worlds/`, `src/learn/`, `src/share/`, `src/grist/`, `src/features/tutor/`, `src/features/requests/`, `src/look/scene/` |
 | `src/features/home/` (163, 2 files, 2026-12) | The one line each door of Home says (Spelling, Math, a table family, the tutor) from what is kept | `src/features/home/index.ts`: `spellingDoorLine`, `mathsDoorLine`, `familyDoorLine`, `tutorDoorLine` | `src/learn/`, `src/shell/licence-gate.ts`, `src/worlds/maths/` |
 | `src/features/requests/` (340, 7 files, 2026-12) | Asking the maker for what the app cannot do: the tutor offers, one tap files a request over the maker-request grind, and Grown-ups lists the requests and the asks people are expected to make | `src/features/requests/index.ts`: `Requests`, `MakerOfferCard`, `createMakerRequests`, `createMakerSender`, `EXPECTED_ASKS`, `pendingAsk`, `pickAsk` | `src/grist/`, `src/features/tutor/`; pwa-kit/requests |
@@ -94,7 +94,7 @@ Every feature is a folder under `src/features/`; the screens are reached only fr
 
 | Module | One responsibility | Entry and API | Imports |
 |---|---|---|---|
-| `src/App.tsx` (1324 lines), `src/main.tsx`, `src/error-boundary.tsx`, `src/version.ts` | Mount the app: load the database and the profile, hold the state of every screen, pick the screen by `view`, and carry out every action a screen asks for | `src/App.tsx` exports `App`; `type AppView` names 28 screens; 18 lines use `useState` and 30 use `useCallback`; the handlers (`selectProfile`, `handleSessionEnd`, `handleSaveList`, `handleQrImport`, `handleSaveTestResults`, `handleExportProfile`, the profile archive/restore/delete set) are all defined in it | every module above; it imports into features by file in 23 places (`src/features/word-lists/list-editor.tsx`, `src/features/practice/practice-screen.tsx`) as well as by barrel |
+| `src/App.tsx` (14 lines, held under 150 by `tests/unit/app-size.test.ts`), `src/main.tsx`, `src/error-boundary.tsx`, `src/version.ts` | Mount the app: `App` is `AppProvider` (`src/shell/app-context.tsx`) around the `Shell`; nothing else. The state of the screens is `src/shell/app-state.ts` (`useAppState`, `useApp`) with its `use-*` hooks in `src/shell/` (`src/shell/use-boot.ts`, `src/shell/use-profile-actions.ts`, `src/shell/use-lists.ts`, `src/shell/use-learner.ts`), and a screen is picked by `src/shell/WorldSwitch.tsx`. Until 2026-10-22 `src/App.tsx` was 1324 lines holding all of it (the file section 2 and R5 describe) | `src/App.tsx` exports `App` | `src/shell/` only |
 | `src/shell/` (2672, 31 files + `src/shell/screens/`, 2026-12) | The shell: the root with the phone rules, the table of the five worlds and every screen's route, the screen of each world, the app's state and services, the licence gate and the place he left off | `src/shell/Shell.tsx` (`Shell`), `src/shell/WorldSwitch.tsx` (`WorldSwitch`), `src/shell/worlds.ts` (`WORLDS`, `WORLD_ENTRY`, `openView`), `src/shell/world-screens.ts` (`WORLD_SCREENS`), `src/shell/screens/` (one screen file per world: `src/shell/screens/front-door.tsx`, `src/shell/screens/spelling.tsx`, `src/shell/screens/maths.tsx`, `src/shell/screens/rewards.tsx`, `src/shell/screens/grown-ups.tsx`), `src/shell/app-state.ts` (`useAppState`, `useApp`), `src/shell/services.ts` (`eventBus`, `rewards`, `audioManager`, `ocrManager`), `src/shell/licence-gate.ts` (`gateRoute`, `licenceState`), `src/shell/last-route.ts` (`restoreLastRoute`, `saveLastRoute`), `src/shell/report-screen.ts` (`useReportScreen`), `src/shell/use-boot.ts`; `src/App.tsx` is only the providers and the Shell | `src/data/repositories/`, `src/features/` (word-lists, dashboard, practice, rewards, front-door, requests, settings, about), `src/worlds/`, `src/share/`, `src/look/`, `src/core/`, `src/audio/` |
 | `src/worlds/spelling/` (914, 6 files, 2026-12) | The Spelling world: the flow over the spelling graph, the practice games as drill forms, where its place is kept, and the screen | `src/worlds/spelling/index.ts`: `SpellingWorld`, `createSpellingFlow`, `drillForms`, `openGame`, `storageGraphStore`, `screenFacts` | `src/learn/spelling/`, `src/features/practice/`, `src/shell/` (the screen report), `src/grist/`; learn-kit |
 | `src/worlds/maths/` (5972, 39 files, 2026-12) | The Maths world: the flow over the maths graph, the times tables (path, sets of 10, drill, fill, timed round, red rows), the fact square and sheet, homework, the forms a problem is put in, and the screen; its Playground (`src/worlds/maths/playground/`) is the array board for Visualize it | `src/worlds/maths/index.ts`: `MathsWorld`, `createMathsFlow`, `mathsForms`, `askForms`, `storageGraphStore`, `memoryFactStore`, `FocusSwitch`; the screens `src/worlds/maths/TimesTables.tsx` and `src/worlds/maths/times-table-drill.tsx`; the per-fact record is `src/worlds/maths/fact-store.ts`. Design: `docs/times-tables-path.md` | `src/learn/maths/`, `src/features/tutor/`, `src/shell/`, `src/look/`, `src/audio/`; learn-kit |
@@ -106,10 +106,12 @@ Observed dependency facts (from the import statements at the base commit):
 
 - Engines (`src/core/`, `src/accessibility/`, `src/themes/`, `src/ocr/`, `src/i18n/`) import only `src/contracts/`, `src/i18n/` or each other; none imports a feature. That is a healthy layering, and it is why a core change rarely collides with a screen change.
 - `src/bsv/` imports nothing of the app, but two app modules import it back: `src/contracts/types.ts` (a type, so the event union can carry `BsvEvent`) and `src/data/db.ts` with `src/data/repositories/bsv-token-repository.ts` (the `LicenseToken` type). That seam shows in the collisions below: `src/bsv/index.ts` and `src/contracts/types.ts` changed together in 8 commits.
-- Features import each other eight times. Five go through a barrel (`src/features/settings/` and `src/features/bsv-debug/` import `src/features/device-key/`; `src/features/dashboard/` imports `src/features/rewards/` three times). Three go past it to a file: `src/features/learning/keyboard-input.tsx` imports `src/features/practice/custom-keyboard.tsx`; `src/features/bsv-debug/bsv-debug-screen.tsx` imports `src/features/settings/qr-code.ts`; `src/features/settings/settings-panel.tsx` imports `src/features/bsv-debug/bsv-debug-flag.ts`.
+- Features import each other eight times. Five go through a barrel (`src/features/settings/` and the BSV Debug screen import `src/features/device-key/`; `src/features/dashboard/` imports `src/features/rewards/` three times). Three go past it to a file: `src/features/learning/keyboard-input.tsx` imports `src/features/practice/custom-keyboard.tsx`; the BSV Debug screen imports `src/features/settings/qr-code.ts`; `src/features/settings/settings-panel.tsx` imports the debug screen's flag. (Written 2026-10-10: the BSV Debug screen, src/features/bsv-debug/, was deleted on 2026-10-22, so the last two and one of the five are gone.)
 - `src/grist/` and `src/features/tutor/` and `src/features/word-lists/photo-import.ts` each read the device key from `bsvWalletRepo`, turn it into a `PrivateKey` and call the factory: three copies of "wallet, key, send, poll, apply" (see R4).
 
 ## 2. Collisions
+
+*Since 2026-10-10: src/features/bsv-debug/ was deleted on 2026-10-22 and src/features/feedback/ on 2026-10-25, so the rows and counts below that name them are that day's record; `src/App.tsx` is 14 lines since 2026-10-22 (the 1324 below is its old size), and its state is `src/shell/app-state.ts`.*
 
 The 15 source files changed by the most commits in the 30 days to 2026-10-09 (174 commits touched `src/`, from 2026-09-21), from this command run at the base commit 56ca5d4:
 
@@ -142,6 +144,8 @@ Files changed together (commits in the window that touched both): `src/features/
 Files at or past the rule's ~500-line trigger: `src/App.tsx` (1324), `src/bsv/license-contract.ts` (1255), `src/features/practice/practice-games.tsx` (995), `src/features/practice/letter-invasion.tsx` (830), `src/features/practice/word-relay-race.tsx` (807), `src/ocr/preprocess.ts` (806), `src/features/settings/settings-panel.tsx` (720), `src/features/rewards/creature-art.tsx` (708), `src/contracts/types.ts` (707), `src/features/learning/learning-screen.tsx` (697), `src/features/bsv-debug/bsv-debug-screen.tsx` (586), `src/features/practice/spell-catcher.tsx` (565), `src/features/word-lists/word-lists-view.tsx` (563), `src/features/tutor/reading-loop.tsx` (537), `src/bsv/license-token.ts` (524), `src/features/practice/practice-screen.tsx` (507), `src/features/practice/word-volcano.tsx` (503). Of these, the BSV files, the tutor files, `src/contracts/types.ts` and `src/App.tsx` are also hot; the practice games are large, but each is its own file and few stories touch them.
 
 ## 3. Proposed refactors
+
+*Since 2026-10-10: these were proposals of that day. src/features/bsv-debug/ (deleted 2026-10-22) and src/features/feedback/ (deleted 2026-10-25) are gone, and R5 was carried out on 2026-10-22 (see its head).*
 
 Ranked by how much parallel work each frees, measured by the file-touches in section 2. All are "no behaviour change": the existing unit, feature and e2e tests are the specification and must pass unchanged. Size says whether a refactor fits one Builder story, and if not, how to cut it so each cut lands green.
 
@@ -275,6 +279,8 @@ Risk: medium. The three loops have deliberately different deadlines (180 s, 180 
 
 ### R5. Break `src/App.tsx` into a screen registry and per-domain controllers
 
+*Done 2026-10-22 another way: `src/App.tsx` is 14 lines (the providers and the Shell), the state is `src/shell/app-state.ts` and its `use-*` hooks, and the screens are drawn by `src/shell/screens/`. The 1324 lines and 28 views below are the file as it was on 2026-10-10.*
+
 Frees: the 7 touches of `src/App.tsx` today, and every future screen story: a new screen is a new line in a registry instead of an edit to four places in a 1324-line file.
 
 Responsibility to carve out: `src/App.tsx` does five jobs: mounting and the database-blocked screen; the event bus wiring (module-level mutable `activeProfileForBus`); profile state (`selectProfile`, archive, restore, delete); list and word actions (save list, QR import, test results, add and delete words); and the `switch (view)` that renders 28 screens with props pulled from all of it.
@@ -303,6 +309,8 @@ Risk: medium to high. `src/App.tsx` is the hot file: any other story that edits 
 **Size:** four stories, each landing green: R5a the event wiring (small, removes the module-level mutable); R5b `useProfiles`; R5c `useWordLists` and its handlers; R5d the registry and the `switch`, moving one feature at a time. Not one story.
 
 ### R6. Screens stop touching Dexie
+
+*Since 2026-10-10: src/features/feedback/ (the sync file named below) is gone, and `src/App.tsx` no longer calls `db`; the other files named are the record of that day.*
 
 Frees: the data layer. Today nine feature files and `src/App.tsx` read or write tables directly, so a table change (and `src/data/db.ts` changes 7 times a month) can break a screen that no story named.
 
@@ -379,6 +387,8 @@ Risk: low.
 **Size:** two stories, one for each registry. Do them when a game or a setting story is next in the queue.
 
 ## 4. Rule breaks
+
+*Since 2026-10-10: src/features/bsv-debug/ is gone (deleted 2026-10-22), `src/App.tsx` is 14 lines and no longer imports features by file or calls `db`; the lines below are the record of that day.*
 
 Each item names the rule of the vault's 27-modular-boundaries.md and the code that breaks it at the base commit.
 
