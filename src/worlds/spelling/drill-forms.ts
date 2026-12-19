@@ -175,6 +175,7 @@ const GAME_FORMS: { id: DrillFormId; render: GameForm }[] = [
         createElement(SpellingQuiz, {
           words: words(items),
           onComplete: (r: QuizResults) => ctx.onComplete({ correct: r.correctAnswers, total: r.totalQuestions }),
+          onResults: ctx.onResults && ((r: QuizResults) => ctx.onResults?.({ correct: r.correctAnswers, total: r.totalQuestions })),
           onSpeak: ctx.onSpeak,
           audioBusy: ctx.audioBusy,
           tapTargetSize: ctx.tapTargetSize,

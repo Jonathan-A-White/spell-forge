@@ -297,4 +297,56 @@ describe('SpellingWorld, a game that draws its own results (mw-9m54psq.55)', () 
       vi.restoreAllMocks();
     }
   });
+  describe('the real quiz form (mw-9m54psq.58)', () => {
+    /** The real quiz on one word, 'a': its one question is a typed one, so a, Submit and See Results play it to its results. */
+    async function quizRound() {
+      const q = await intoTheDrill();
+      const oneWord: SpellingTurn = { ...q, form: 'quiz', items: [{ ...q.items[0], word: 'a' }] };
+      const real: SpellingFlow = { ...flow, question: async () => oneWord };
+      return { real, answer: vi.spyOn(real, 'answer') };
+    }
+    const renderReal = (real: SpellingFlow, onBack?: () => void) =>
+      act(async () => void render(<SpellingWorld flow={real} picture={async () => undefined} onBack={onBack} />));
+    const playToResults = async () => {
+      await tap('a');
+      await tap('Submit');
+      await tap('See Results');
+      await screen.findByRole('heading', { name: 'Quiz Results' });
+    };
+
+    it('is recorded when its results are drawn, so leaving them by "Go back" loses nothing', async () => {
+      const { real, answer } = await quizRound();
+      const onBack = vi.fn();
+      await renderReal(real, onBack);
+      await playToResults();
+      await tap('Go back');
+      expect(onBack).toHaveBeenCalledTimes(1);
+      expect(answer).toHaveBeenCalledTimes(1);
+      expect(answer).toHaveBeenCalledWith({ correct: 1, total: 1 });
+    });
+
+    it('finished by its last button is recorded once, and shows the world\'s feedback and "Next"', async () => {
+      const { real, answer } = await quizRound();
+      await renderReal(real, () => undefined);
+      await playToResults();
+      expect(screen.queryByRole('button', { name: 'Next' })).toBeNull();
+      await tap('Done');
+      expect(await screen.findByRole('status')).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Next' })).toBeInTheDocument();
+      expect(answer).toHaveBeenCalledTimes(1);
+      expect(answer).toHaveBeenCalledWith({ correct: 1, total: 1 });
+    });
+
+    it('left before its results records nothing', async () => {
+      const { real, answer } = await quizRound();
+      const onBack = vi.fn();
+      await renderReal(real, onBack);
+      await tap('a');
+      await tap('Submit');
+      await tap('Go back');
+      cleanup();
+      expect(onBack).toHaveBeenCalledTimes(1);
+      expect(answer).not.toHaveBeenCalled();
+    });
+  });
 });
