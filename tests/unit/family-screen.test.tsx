@@ -61,7 +61,8 @@ describe('TableFamilyScreen with a family that does not commute', () => {
   it('draws its list of tables: its name, each table as the family writes it short, and its own words', async () => {
     drawTake();
     expect(await screen.findByRole('heading', { name: 'Take-away tables' })).toBeInTheDocument();
-    const list = within(screen.getByRole('list', { name: 'Take-away tables' }));
+    // the heading is drawn while the levels load ("One moment..."): wait for the list itself
+    const list = within(await screen.findByRole('list', { name: 'Take-away tables' }));
     const items = list.getAllByRole('listitem');
     expect(items.map((li) => li.getAttribute('data-testid'))).toEqual(['table-0', 'table-1', 'table-2', 'table-3']);
     expect(within(screen.getByTestId('table-2')).getByText('−2')).toBeInTheDocument();
