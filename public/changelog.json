@@ -1,5 +1,12 @@
 [
   {
+    "version": "0.2.89",
+    "date": "2026-12-19",
+    "story": "mw-9m54psq.58",
+    "kind": "fixed",
+    "text": "In Spelling, leaving the quiz's results with the back arrow no longer loses the quiz's answer."
+  },
+  {
     "version": "0.2.88",
     "date": "2026-12-18",
     "story": "mw-9m54psq.55",
