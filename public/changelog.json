@@ -1,5 +1,12 @@
 [
   {
+    "version": "0.2.92",
+    "date": "2026-12-20",
+    "story": "mw-g2cslw4.114",
+    "kind": "fixed",
+    "text": "The question that asks you to confirm archiving or deleting a learner now works properly from the keyboard: Tab stays inside it, Escape cancels it, and you land back where you were."
+  },
+  {
     "version": "0.2.90",
     "date": "2026-12-20",
     "story": "mw-g2cslw4.113",
