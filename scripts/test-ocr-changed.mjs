@@ -6,25 +6,39 @@
 //   npm run test:ocr-changed
 //
 // Reads the files changed since the merge-base with origin/main (committed, uncommitted and new). When one is under
-// src/ocr/, is a photo in tests/fixtures/, or is the spec or its helper, it runs that spec in Chromium against the
-// built app and exits with its status. Otherwise it prints 'no photo-reading file changed' and exits 0, building
-// nothing. With no origin/main to compare with it says so and runs the spec: it never skips on a doubt.
+// src/ocr/, is a photo in tests/fixtures/, or is a photo spec (any tests/e2e/*.spec.ts importing ./photo-on-device) or
+// its helper, it runs every photo spec in Chromium in one playwright call (the app is built and served once) and exits
+// with its status. Otherwise it prints 'no photo-reading file changed' and exits 0, building nothing. With no
+// origin/main to compare with it says so and runs the specs: it never skips on a doubt.
 import { execFileSync, spawnSync } from 'node:child_process';
+import { readdirSync, readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-export const SPEC = 'tests/e2e/ocr-real-photos-on-device.spec.ts';
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
+const E2E = 'tests/e2e';
 const HELPER = 'tests/e2e/photo-on-device.ts';
+const IMPORTS_HELPER = /from\s+['"]\.\/photo-on-device(\.ts)?['"]/;
 const PHOTO = /^tests\/fixtures\/[^/]+\.(jpe?g|png|webp|heic|heif|gif|bmp|tiff?)$/i;
 
-/** True for a path (from the repo root) that can change how a photo is read. */
-export function isPhotoReadingFile(path) {
-  const file = path.replace(/\\/g, '/').replace(/^\.\//, '');
-  return file.startsWith('src/ocr/') || PHOTO.test(file) || file === SPEC || file === HELPER;
+/** The specs that read a photo in the built app: every tests/e2e/*.spec.ts that imports the helper, read from the folder so a new one is not forgotten. */
+export function photoSpecs(root = ROOT) {
+  return readdirSync(join(root, E2E))
+    .filter((name) => name.endsWith('.spec.ts'))
+    .filter((name) => IMPORTS_HELPER.test(readFileSync(join(root, E2E, name), 'utf8')))
+    .sort()
+    .map((name) => `${E2E}/${name}`);
 }
 
-/** Whether to run the spec: null (no merge-base to compare with) runs it. */
-export function shouldRunPhotoSpec(changed) {
-  return changed === null || changed.some(isPhotoReadingFile);
+/** True for a path (from the repo root) that can change how a photo is read. `specs` are the photo specs (read from tests/e2e by default). */
+export function isPhotoReadingFile(path, specs = photoSpecs()) {
+  const file = path.replace(/\\/g, '/').replace(/^\.\//, '');
+  return file.startsWith('src/ocr/') || PHOTO.test(file) || file === HELPER || specs.includes(file);
+}
+
+/** Whether to run the specs: null (no merge-base to compare with) runs them. */
+export function shouldRunPhotoSpec(changed, specs = photoSpecs()) {
+  return changed === null || changed.some((file) => isPhotoReadingFile(file, specs));
 }
 
 /** The files changed since the merge-base with origin/main, or null when there is none. `git` runs git with the arguments and gives its output. */
@@ -44,15 +58,16 @@ export function changedFiles(git) {
 }
 
 function main() {
+  const specs = photoSpecs();
   const git = (args) => execFileSync('git', args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
   const changed = changedFiles(git);
-  if (changed === null) console.log('no merge-base with origin/main to compare with: running the real-photo spec');
-  else if (!shouldRunPhotoSpec(changed)) {
+  if (changed === null) console.log('no merge-base with origin/main to compare with: running the real-photo specs');
+  else if (!shouldRunPhotoSpec(changed, specs)) {
     console.log('no photo-reading file changed');
     return 0;
-  } else console.log(`a photo-reading file changed (${changed.filter(isPhotoReadingFile).join(', ')}): running the real-photo spec`);
+  } else console.log(`a photo-reading file changed (${changed.filter((file) => isPhotoReadingFile(file, specs)).join(', ')}): running the real-photo specs`);
   const bin = process.platform === 'win32' ? 'npx.cmd' : 'npx';
-  const run = spawnSync(bin, ['playwright', 'test', '--project=chromium', SPEC], { stdio: 'inherit' });
+  const run = spawnSync(bin, ['playwright', 'test', '--project=chromium', ...specs], { stdio: 'inherit' });
   return run.status ?? 1;
 }
 
