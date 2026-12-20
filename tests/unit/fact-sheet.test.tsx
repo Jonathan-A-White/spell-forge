@@ -41,6 +41,36 @@ describe('the sheet of a tapped fact', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 
+  it('keeps Tab inside the sheet: from the last button to the first, and Shift+Tab the other way', () => {
+    render(<FactSquare facts={{ '7x8': miss }} openTables={[7, 8]} onLook={() => {}} />);
+    fireEvent.click(cell(7, 8));
+    const sheet = screen.getByRole('dialog');
+    const [first, last] = [within(sheet).getByRole('button', { name: 'Look at it in Drill' }), within(sheet).getByRole('button', { name: 'Close' })];
+    last.focus();
+    expect(fireEvent.keyDown(last, { key: 'Tab' })).toBe(false);
+    expect(document.activeElement).toBe(first);
+    expect(fireEvent.keyDown(first, { key: 'Tab', shiftKey: true })).toBe(false);
+    expect(document.activeElement).toBe(last);
+    // Shift+Tab from the sheet itself (where the focus lands on open) goes to the last button
+    (sheet as HTMLElement).focus();
+    expect(fireEvent.keyDown(sheet, { key: 'Tab', shiftKey: true })).toBe(false);
+    expect(document.activeElement).toBe(last);
+    // a Tab from the first button (not the last) is left to the browser
+    first.focus();
+    expect(fireEvent.keyDown(first, { key: 'Tab' })).toBe(true);
+  });
+
+  it('keeps Tab on the one button when the sheet has only Close', () => {
+    render(<FactSquare facts={{ '7x8': fast }} />);
+    fireEvent.click(cell(8, 7));
+    const close = within(screen.getByRole('dialog')).getByRole('button', { name: 'Close' });
+    close.focus();
+    fireEvent.keyDown(close, { key: 'Tab' });
+    expect(document.activeElement).toBe(close);
+    fireEvent.keyDown(close, { key: 'Tab', shiftKey: true });
+    expect(document.activeElement).toBe(close);
+  });
+
   it('offers Drill with the row ringed for a Look again fact, and closes the sheet as it goes', () => {
     const onLook = vi.fn();
     render(<FactSquare facts={{ '7x8': miss }} openTables={[7, 8]} onLook={onLook} />);
