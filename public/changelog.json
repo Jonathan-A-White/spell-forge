@@ -1,5 +1,12 @@
 [
   {
+    "version": "0.2.90",
+    "date": "2026-12-20",
+    "story": "mw-g2cslw4.113",
+    "kind": "fixed",
+    "text": "the dot picture in the times tables can be worked with the arrow keys, and the fact sheet keeps Tab inside itself."
+  },
+  {
     "version": "0.2.89",
     "date": "2026-12-19",
     "story": "mw-9m54psq.58",
