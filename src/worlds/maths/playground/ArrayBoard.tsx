@@ -3,7 +3,7 @@
 // Any touch on the board moves the corner there; the picture is only ever a whole fact. Nothing is made or removed while he drags, no loop runs, and the
 // motion is CSS transitions on the named durations (index.css shortens them under less motion).
 
-import { useId, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from 'react';
+import { useId, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react';
 import { hapticTap } from '../../../core/haptics.ts';
 import { DURATION } from '../../../look/motion.ts';
 import { LAYOUT, MAX_SIDE, VIEW_HEIGHT, VIEW_WIDTH, gutterCounts, pointToFact, sameFact, type Fact } from './array-board.ts';
@@ -23,6 +23,14 @@ export interface ArrayBoardProps {
 const NUMBERS = Array.from({ length: MAX_SIDE + 1 }, (_, n) => n);
 const PEGS = Array.from({ length: MAX_SIDE * MAX_SIDE }, (_, i) => ({ row: Math.floor(i / MAX_SIDE) + 1, col: (i % MAX_SIDE) + 1 }));
 const ROW_NUMBERS = NUMBERS.slice(1);
+
+/** What each arrow key does to the fact: a row more or fewer, a peg more or fewer in each row. */
+const KEY_STEPS: Record<string, Fact> = {
+  ArrowDown: { rows: 1, cols: 0 },
+  ArrowUp: { rows: -1, cols: 0 },
+  ArrowRight: { rows: 0, cols: 1 },
+  ArrowLeft: { rows: 0, cols: -1 },
+};
 
 const GRIP_R = 0.3;
 const GRIP_HELD_R = 0.42;
@@ -95,10 +103,23 @@ export function ArrayBoard({ fact, start, onChange, pitch = 24 }: ArrayBoardProp
     snap(read(event));
   };
 
+  // The keyboard route: Up and Down unlight and light a row, Left and Right take away and add a peg to each row (the label then names the rows lit).
+  const keyed = (event: ReactKeyboardEvent<SVGSVGElement>) => {
+    const step = KEY_STEPS[event.key];
+    if (!step || event.altKey || event.ctrlKey || event.metaKey) return;
+    event.preventDefault();
+    const next = { rows: Math.min(MAX_SIDE, Math.max(0, fact.rows + step.rows)), cols: Math.min(MAX_SIDE, Math.max(0, fact.cols + step.cols)) };
+    shown.current = fact;
+    snap(next);
+  };
+
   return (
     <svg
       role="img"
       aria-label={imageLabel(fact)}
+      aria-keyshortcuts="ArrowUp ArrowDown ArrowLeft ArrowRight"
+      tabIndex={0}
+      onKeyDown={keyed}
       viewBox={`0 0 ${VIEW_WIDTH} ${VIEW_HEIGHT}`}
       width={VIEW_WIDTH * pitch}
       height={VIEW_HEIGHT * pitch}
