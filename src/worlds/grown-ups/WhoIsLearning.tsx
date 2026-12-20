@@ -4,6 +4,7 @@
 
 import { useState } from 'react';
 import type { Profile } from '../../contracts';
+import { useModalFocus } from '../../hooks/use-modal-focus';
 import { describeLearner } from './describe-learner';
 import { FirstLine } from './first-line';
 
@@ -138,42 +139,62 @@ export function WhoIsLearning({ learners, archived, activeId, onSwitch, onAdd, o
       )}
 
       {confirm && (
-        <div className="fixed inset-0 bg-black/60 flex items-center justify-center p-6 z-50">
-          <div role="dialog" aria-modal="true" aria-labelledby="who-confirm-title" className="bg-sf-surface border-2 border-sf-border-strong sf-card p-5 max-w-sm w-full shadow-xl">
-            <h2 id="who-confirm-title" className="text-lg font-bold text-sf-heading mb-2">
-              {confirm.type === 'archive' ? 'Archive' : 'Delete'} this learner?
-            </h2>
-            <p className="text-sf-text text-sm mb-6">
-              {confirm.type === 'archive'
-                ? `Archive "${confirm.learner.name}"? Their data will be kept and you can restore them later.`
-                : `Permanently delete "${confirm.learner.name}"? This will remove all their word lists, progress, and stats. This cannot be undone.`}
-            </p>
-            <div className="flex gap-3">
-              <button
-                onClick={() => setConfirm(null)}
-                className="flex-1 px-4 py-3 bg-sf-surface border border-sf-border-strong sf-control text-sf-text font-semibold hover:bg-sf-surface-hover transition-colors"
-                style={TAP}
-              >
-                Cancel
-              </button>
-              <button
-                onClick={() => {
-                  if (confirm.type === 'archive') onArchive(confirm.learner.id);
-                  else onDelete(confirm.learner.id);
-                  setConfirm(null);
-                  setManagingId(null);
-                }}
-                className={`flex-1 px-4 py-3 sf-control font-semibold transition-colors ${
-                  confirm.type === 'archive' ? 'bg-sf-primary text-white hover:bg-sf-primary/80' : 'bg-red-700 text-white hover:bg-red-800'
-                }`}
-                style={TAP}
-              >
-                {confirm.type === 'archive' ? 'Archive' : 'Delete'}
-              </button>
-            </div>
-          </div>
-        </div>
+        <ConfirmDialog
+          confirm={confirm}
+          onCancel={() => setConfirm(null)}
+          onConfirm={() => {
+            if (confirm.type === 'archive') onArchive(confirm.learner.id);
+            else onDelete(confirm.learner.id);
+            setConfirm(null);
+            setManagingId(null);
+          }}
+        />
       )}
+    </div>
+  );
+}
+
+/** The Archive or Delete question: focus moves in, Tab stays in, Escape cancels and the focus goes back to the button that asked (use-modal-focus.ts). */
+function ConfirmDialog({ confirm, onCancel, onConfirm }: { confirm: Confirm; onCancel: () => void; onConfirm: () => void }) {
+  const [modalRef, modalKeys] = useModalFocus<HTMLDivElement>(onCancel);
+  return (
+    <div className="fixed inset-0 bg-black/60 flex items-center justify-center p-6 z-50">
+      <div
+        ref={modalRef}
+        tabIndex={-1}
+        onKeyDown={modalKeys}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="who-confirm-title"
+        className="bg-sf-surface border-2 border-sf-border-strong sf-card p-5 max-w-sm w-full shadow-xl outline-none"
+      >
+        <h2 id="who-confirm-title" className="text-lg font-bold text-sf-heading mb-2">
+          {confirm.type === 'archive' ? 'Archive' : 'Delete'} this learner?
+        </h2>
+        <p className="text-sf-text text-sm mb-6">
+          {confirm.type === 'archive'
+            ? `Archive "${confirm.learner.name}"? Their data will be kept and you can restore them later.`
+            : `Permanently delete "${confirm.learner.name}"? This will remove all their word lists, progress, and stats. This cannot be undone.`}
+        </p>
+        <div className="flex gap-3">
+          <button
+            onClick={onCancel}
+            className="flex-1 px-4 py-3 bg-sf-surface border border-sf-border-strong sf-control text-sf-text font-semibold hover:bg-sf-surface-hover transition-colors"
+            style={TAP}
+          >
+            Cancel
+          </button>
+          <button
+            onClick={onConfirm}
+            className={`flex-1 px-4 py-3 sf-control font-semibold transition-colors ${
+              confirm.type === 'archive' ? 'bg-sf-primary text-white hover:bg-sf-primary/80' : 'bg-red-700 text-white hover:bg-red-800'
+            }`}
+            style={TAP}
+          >
+            {confirm.type === 'archive' ? 'Archive' : 'Delete'}
+          </button>
+        </div>
+      </div>
     </div>
   );
 }
