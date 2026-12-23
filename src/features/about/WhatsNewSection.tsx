@@ -1,11 +1,13 @@
 // src/features/about/WhatsNewSection.tsx: About's version row (mw-vmx5cb.3): the What's new button (pwa-kit's sheet,
 // every version in public/changelog.json) and Check for updates, which asks the service worker for a new build. A build
-// it finds is offered as Update now here and in the grown-up bar (src/features/update).
+// it finds is offered as Update now here and in the grown-up bar (src/features/update). While the update is 'stuck' both
+// say the same plain words and offer nothing to tap (mw-mr4xgrw.109).
 import { useState, type ReactNode } from 'react';
-import { applyUpdate } from 'pwa-kit/app-update';
+import { applyUpdate, useUpdateState } from 'pwa-kit/app-update';
 import { CheckForUpdates, WhatsNewSheet, useChangelog, type UpdateRegistration } from 'pwa-kit/whats-new';
 import 'pwa-kit/whats-new/styles.css';
 import { APP_VERSION } from '../../version';
+import { UPDATE_STUCK_WORDS } from '../update';
 import { WHATS_NEW_STORAGE_KEY } from './whats-new-views';
 
 export interface WhatsNewSectionProps {
@@ -23,6 +25,7 @@ const BUTTON_CLASS =
 export function WhatsNewSection({ fetchFn, registration, versionNote }: WhatsNewSectionProps) {
   const entries = useChangelog(import.meta.env.BASE_URL, fetchFn);
   const [open, setOpen] = useState(false);
+  const stuck = useUpdateState() === 'stuck';
   return (
     <section>
       <h2 className="text-sm font-bold text-sf-muted uppercase tracking-wider mb-3">Updates</h2>
@@ -37,12 +40,16 @@ export function WhatsNewSection({ fetchFn, registration, versionNote }: WhatsNew
         <CheckForUpdates
           registration={registration}
           updateReady={
-            <>
-              <span>Update ready</span>{' '}
-              <button type="button" className="text-sf-primary underline font-bold" onClick={applyUpdate}>
-                Update now
-              </button>
-            </>
+            stuck ? (
+              <span>{UPDATE_STUCK_WORDS}</span>
+            ) : (
+              <>
+                <span>Update ready</span>{' '}
+                <button type="button" className="text-sf-primary underline font-bold" onClick={applyUpdate}>
+                  Update now
+                </button>
+              </>
+            )
           }
         />
       </div>

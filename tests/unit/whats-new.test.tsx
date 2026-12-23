@@ -1,9 +1,10 @@
 // What's new (mw-vmx5cb.3): public/changelog.json read by pwa-kit's useChangelog from BASE_URL, the sheet shown once
 // after a version change on the grown-up screens only, and About's What's new and Check for updates rows.
-import { cleanup, fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { getUpdateState } from 'pwa-kit/app-update';
 import { compareVersions, parseChangelog, useChangelog, versionsSince, type StorageLike } from 'pwa-kit/whats-new';
 import { APP_VERSION } from '../../src/version';
 import { AboutScreen } from '../../src/features/about';
@@ -12,6 +13,7 @@ import {
   WhatsNewOnUpdate,
   whatsNewShownOn,
 } from '../../src/features/about';
+import { UpdateBanner, startUpdates } from '../../src/features/update';
 
 const changelogJson = readFileSync(join(__dirname, '..', '..', 'public', 'changelog.json'), 'utf8');
 const ENTRIES = parseChangelog(JSON.parse(changelogJson));
@@ -179,5 +181,72 @@ describe('About', () => {
     render(<AboutScreen onBack={() => {}} fetchFn={changelogFetch()} registration={registration} />);
     fireEvent.click(screen.getByRole('button', { name: 'Check for updates' }));
     await waitFor(() => expect(screen.getByRole('status').textContent).toContain('Update ready'));
+  });
+});
+
+// mw-mr4xgrw.109: he tapped Update now, the page reloaded, and the old version would not let go. The offer came back and
+// stayed up; pwa-kit/app-update calls that 'stuck' and there is nothing to tap.
+describe("after a tap the old version will not let go ('stuck')", () => {
+  const WORDS = 'Close the app and open it again to finish the update.';
+  const waiting = { state: 'installed' as ServiceWorkerState, postMessage: vi.fn(), addEventListener: () => {} };
+  const registration = {
+    waiting,
+    installing: null,
+    active: null,
+    update: async () => undefined,
+    addEventListener: () => {},
+    removeEventListener: () => {},
+  };
+  let takeOver: () => void;
+  let reload: ReturnType<typeof vi.fn<() => void>>;
+  let stop: () => void;
+
+  // The page as it opens after that reload: the earlier page's tap is remembered in the session (pwa-kit's own key, held
+  // by the state assertions below), and the same worker still waits behind the one in control.
+  beforeEach(() => {
+    sessionStorage.setItem('pwa-kit:app-update:tapped', APP_VERSION);
+    reload = vi.fn<() => void>();
+    const container = {
+      controller: {},
+      addEventListener: (_type: 'controllerchange', listener: () => void) => {
+        takeOver = listener;
+      },
+      removeEventListener: () => {},
+    };
+    ({ stop } = startUpdates(registration, { container, reload, read: async () => ENTRIES }));
+  });
+
+  afterEach(() => {
+    cleanup(); // unmount first: stop() puts the state back to 'none'
+    stop();
+    sessionStorage.clear();
+  });
+
+  it('the banner is the plain words alone: no button, no summary, no Later', () => {
+    render(<UpdateBanner view="home" />);
+    expect(screen.getByRole('status').textContent).toBe(WORDS);
+    expect(screen.queryByRole('button')).toBeNull();
+    expect(getUpdateState()).toBe('stuck');
+  });
+
+  it('the banner stays off a child screen', () => {
+    const { container } = render(<UpdateBanner view="practice" />);
+    expect(container).toBeEmptyDOMElement();
+  });
+
+  it('the banner goes and the page reloads once the new build takes over', () => {
+    render(<UpdateBanner view="home" />);
+    act(() => takeOver());
+    expect(screen.queryByRole('status')).toBeNull();
+    expect(reload).toHaveBeenCalledTimes(1);
+  });
+
+  it("About's Check for updates puts the words where Update now stood", async () => {
+    render(<AboutScreen onBack={() => {}} fetchFn={changelogFetch()} registration={registration} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Check for updates' }));
+    await waitFor(() => expect(screen.getByRole('status').textContent).toBe(WORDS));
+    expect(screen.queryByRole('button', { name: 'Update now' })).toBeNull();
+    expect(screen.queryByText('Update ready')).toBeNull();
+    expect(getUpdateState()).toBe('stuck');
   });
 });
