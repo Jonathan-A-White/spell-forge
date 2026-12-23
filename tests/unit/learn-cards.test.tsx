@@ -344,7 +344,8 @@ describe('AC5: the end, and nothing written', () => {
     await run();
     await tap('Try them for real');
     const rows = within(screen.getByRole('list', { name: 'Drill the 3 times table' })).getAllByRole('listitem');
-    expect(rows.filter((row) => row.dataset.state === 'blank').map((row) => row.dataset.testid)).toEqual(['row-3 × 4', 'row-3 × 5', 'row-3 × 9']);
+    expect(rows.map((row) => row.dataset.testid)).toEqual(['row-3 × 4', 'row-3 × 5', 'row-3 × 9']);
+    expect(rows.map((row) => row.dataset.state)).toEqual(['blank', 'blank', 'blank']);
   });
 
   it('"3 more" brings the next three, then the last one is "1 more"', async () => {
@@ -369,6 +370,63 @@ describe('AC5: the end, and nothing written', () => {
     await tap('Back to the cards');
     expect(factOn()).toBe('3 × 5');
     expect(screen.queryByRole('list')).toBeNull();
+  });
+});
+
+describe('mw-r3lxnc9.8: Drill from the cards’ end holds only the three', () => {
+  const drillRows = (): HTMLElement[] => within(screen.getByRole('list', { name: 'Drill the 3 times table' })).getAllByRole('listitem');
+  /** Every attribute in the page, the marks' labels among them. */
+  const attributes = (): string => [...document.body.querySelectorAll('*')].flatMap((el) => [...el.attributes].map((a) => `${a.name}=${a.value}`)).join(' ');
+  const toDrill = async () => {
+    const stores = await learn();
+    for (let i = 0; i < 6; i += 1) await getIt();
+    await tap('Try them for real');
+    return stores;
+  };
+  const answer = async (label: string, digits: string): Promise<void> => {
+    await act(async () => void fireEvent.click(within(screen.getByTestId(`row-${label}`)).getByRole('button')));
+    const form = screen.getByRole('button', { name: 'Check' }).closest('form') as HTMLFormElement;
+    for (const digit of digits) await act(async () => void fireEvent.click(within(form).getByText(digit, { selector: 'button' })));
+    await act(async () => void fireEvent.click(within(form).getByText('Check', { selector: 'button' })));
+  };
+
+  it('AC1: after "Try them for real" on ×3 with no marks there are three rows and no other answer, in text or label', async () => {
+    await toDrill();
+    expect(drillRows().map((row) => row.dataset.testid)).toEqual(['row-3 × 0', 'row-3 × 1', 'row-3 × 2']);
+    expect(screen.queryByRole('img', { name: /right/i })).toBeNull();
+    for (let row = 3; row <= 12; row += 1) {
+      const product = new RegExp(`\\b${3 * row}\\b`);
+      expect(screen.getByRole('list', { name: 'Drill the 3 times table' }).textContent).not.toMatch(product);
+      expect(document.body.textContent).not.toContain(`3 × ${row}`);
+      expect(attributes()).not.toContain(`3 × ${row}`);
+    }
+    expect(attributes()).not.toMatch(/Right/);
+  });
+
+  it('AC2: the three answered right end the round as Drill’s round ends, and write what they wrote before', async () => {
+    const { keep, facts } = await toDrill();
+    const before = JSON.stringify(await keep.load());
+    for (const [label, product] of [['3 × 0', '0'], ['3 × 1', '3'], ['3 × 2', '6']] as const) await answer(label, product);
+    expect(screen.getByTestId('score')).toHaveTextContent('3 right, 0 missed');
+    expect(screen.getByText('All done!')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Start again' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Done' })).toBeInTheDocument();
+    expect(JSON.stringify(await keep.load())).toBe(before);
+    expect((await facts.load()).facts).toEqual({});
+  });
+
+  it('"Start again" and "Drill the ones I missed" bring no other row', async () => {
+    await toDrill();
+    await act(async () => void fireEvent.click(within(screen.getByTestId('row-3 × 0')).getByRole('button')));
+    await tap('Not sure');
+    await answer('3 × 1', '3');
+    await answer('3 × 2', '6');
+    await tap('Drill the ones I missed (1)');
+    expect(drillRows().map((row) => row.dataset.testid)).toEqual(['row-3 × 0', 'row-3 × 1', 'row-3 × 2']);
+    await answer('3 × 0', '0');
+    await tap('Start again');
+    expect(drillRows().map((row) => row.dataset.testid)).toEqual(['row-3 × 0', 'row-3 × 1', 'row-3 × 2']);
+    expect(drillRows().map((row) => row.dataset.state)).toEqual(['blank', 'blank', 'blank']);
   });
 });
 

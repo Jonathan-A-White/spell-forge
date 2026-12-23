@@ -6,6 +6,8 @@ import { createElement } from 'react';
 import { DURATION } from '../../src/look/motion';
 import { PATH_RULES, TIMED_RULES, factLevel, isStruggling } from '../../src/learn/maths';
 import { TableTimed } from '../../src/worlds/maths/times-table-timed';
+import { TimesTables } from '../../src/worlds/maths/TimesTables';
+import { holdPlace } from '../../src/worlds/maths/times-tables-place';
 import { memoryFactStore, type FactStore, type FactsKept } from '../../src/worlds/maths/fact-store';
 import { memoryKeep, type MathsKeep, type MathsKept } from '../../src/worlds/maths/maths-store';
 
@@ -379,5 +381,39 @@ describe('Time me: the rules', () => {
     expect(isStruggling(TIMED_RULES.awayAt, 13)).toBe(true);
     expect(isStruggling(TIMED_RULES.awayAt - 1, 13)).toBe(false);
     expect(TIMED_RULES.awayAt).toBe(PATH_RULES.struggling.piece);
+  });
+});
+
+// mw-r3lxnc9.8: the clock put away leaves facts he was never asked, so the Drill of the missed rows holds no other row (none is shown right that he did not answer)
+describe('Time me: the missed rows’ Drill, from the screen', () => {
+  const drillRows = (): HTMLElement[] => within(screen.getByRole('list', { name: 'Drill the 4 times table' })).getAllByRole('listitem');
+  const timeMe = async (): Promise<void> => {
+    holdPlace({ mode: 'time', table: TABLE });
+    const { keep, facts } = setup();
+    render(createElement(TimesTables, { keep, facts, clock, speak: async () => undefined }));
+    await settle();
+    await go();
+  };
+
+  it('after the clock is put away it holds the missed rows alone', async () => {
+    await timeMe();
+    const missed: string[] = [];
+    for (let i = 0; i < 3; i += 1) {
+      missed.push(`row-${TABLE} × ${question().other}`);
+      await answerWrong(1000);
+      await nextTapped();
+      await settle();
+    }
+    await click(screen.getByRole('button', { name: 'Drill the ones I missed (3)' }));
+    expect(drillRows().map((row) => row.dataset.testid).sort()).toEqual(missed.sort());
+    expect(drillRows().map((row) => row.dataset.state)).toEqual(['blank', 'blank', 'blank']);
+  });
+
+  it('after a whole round it shows the others right: he answered each in that round', async () => {
+    await timeMe();
+    await round([null, ...Array.from({ length: 12 }, () => 3000)]);
+    await click(screen.getByRole('button', { name: 'Drill the ones I missed (1)' }));
+    expect(drillRows()).toHaveLength(13);
+    expect(drillRows().filter((row) => row.dataset.state === 'right')).toHaveLength(12);
   });
 });
