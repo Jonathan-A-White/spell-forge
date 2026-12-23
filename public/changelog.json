@@ -1,5 +1,12 @@
 [
   {
+    "version": "0.2.98",
+    "date": "2026-12-23",
+    "story": "mw-mr4xgrw.109",
+    "kind": "fixed",
+    "text": "after you tap Update now, Kestrel no longer keeps offering the same update; if it cannot finish, it asks you to close the app and open it again."
+  },
+  {
     "version": "0.2.97",
     "date": "2026-12-23",
     "story": "mw-r3lxnc9.8",
