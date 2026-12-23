@@ -56,7 +56,8 @@ Feature: The Times tables screen
     Then the list shows 13 tables, from x0 to x12
     And x2 is open and says "Learning"
 
-  # Learn's cards (mw-r3lxnc9.1): the fact shown and said, asked with its answer hidden, flipped, and marked by himself; then the phone asks the three.
+  # Learn's cards (mw-r3lxnc9.1): the fact shown and said, asked with its answer hidden, flipped, and marked by himself; then the phone asks the three
+  # on the number pad (mw-r3lxnc9.11).
 
   Scenario: AC1: Learn on a table opens on one card, shown and said
     Given a child whose grown-up has opened the tables "1, 2, 3 and 4"
@@ -73,6 +74,17 @@ Feature: The Times tables screen
     Then the card shows "4 × 7 = ?" and 28 is nowhere on the screen
     When "Flip" is tapped on the card
     Then the card shows "4 × 7 = 28"
+
+  Scenario: AC1 (mw-r3lxnc9.11): After the flip the phone asks on the number pad, and a miss is tapped in
+    Given a child whose grown-up has opened the tables "1, 2, 3 and 4", and who knows 4 × 0 to 4 × 6
+    When the Times tables screen opens
+    And Learn is tapped on x4
+    And he flips each of the three facts and says he got it
+    Then the pad asks "4 × 9 = ?" and 36 is nowhere but on the digit tiles
+    When he asks to be shown
+    Then the card says "Tap it in." under "4 × 9 = 36"
+    When he taps in "36"
+    Then the pad asks "4 × 7 = ?" and 28 is nowhere but on the digit tiles
 
   Scenario: AC5: Each fact got twice ends the cards, and Try them for real drills those three
     Given a child whose grown-up has opened the tables "1, 2, 3 and 4", and who knows 4 × 0 to 4 × 6

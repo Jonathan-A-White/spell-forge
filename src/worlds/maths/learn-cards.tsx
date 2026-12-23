@@ -1,6 +1,7 @@
 // src/worlds/maths/learn-cards.tsx — Learn's cards (docs/times-tables-path.md, "2. Learn"; mw-r3lxnc9.1): one big card on the screen at a time. It is shown with its answer and said by itself,
 // then asked with the answer hidden ("My turn"), then turned over ("Flip", or a tap on the card) and marked by himself ("I got it", "Not yet"). Hidden is not drawn: the answer is nowhere in the
-// page until the flip. The rules and the words are learn-cards.ts's; the run is held by whoever draws this, so a look at the whole table loses nothing. It writes nothing and pays nothing.
+// page until the flip. After the last flip the phone asks each on the number pad, and a miss or a "Not yet" is shown and tapped in (learn-do-card.tsx; mw-r3lxnc9.11). The rules and the words are
+// learn-cards.ts's; the run is held by whoever draws this, so a look at the whole table loses nothing. It writes nothing and pays nothing.
 // It takes any family: the words said are the family's, and the picture (gold coins, on the array board's own pegs) is drawn for a family whose picture is the array.
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, type CSSProperties } from 'react';
 import type { RoundsFamily } from '../../learn/table-family';
@@ -11,9 +12,10 @@ import {
   FLIP_LABEL,
   GOT_IT_LABEL,
   MY_TURN_LABEL,
-  NEXT_LABEL,
   NOT_YET_LABEL,
   NOW_YOU_LABEL,
+  SAY_IT_LABEL,
+  SAY_IT_SAID,
   TRY_LABEL,
   WHOLE_TABLE_LABEL,
   askedFact,
@@ -25,6 +27,7 @@ import {
   type CardRun,
   type CardTap,
 } from './learn-cards.ts';
+import { LearnDoCard } from './learn-do-card.tsx';
 import { LAYOUT, pegCenter, type Fact } from './playground';
 
 export interface LearnCardsProps {
@@ -111,19 +114,18 @@ export function LearnCards({ family, table, run, onRun, speak, more, onMore, onT
   const row = run.queue[0];
   const said = over ? '' : family.words.said(table, row);
 
-  // each step says its own line by itself
+  // each step says its own line by itself; the pad's card and the mend say theirs
   useEffect(() => {
     if (over) say([workedOn(run.rows.length)]);
-    else if (run.step === 'ask') say([askedFact(family, table, row)]);
+    else if (run.step === 'ask') say([SAY_IT_SAID]);
     else if (run.step === 'flipped') say([said]);
-    else say([said, NOW_YOU_LABEL]);
+    else if (run.step === 'show') say([said, NOW_YOU_LABEL]);
     return hush;
-  }, [run, over, row, said, family, table, say, hush]);
+  }, [run, over, said, say, hush]);
 
   // before the first paint, so that a card never shows its new face and then begins to turn
   useLayoutEffect(() => {
-    if (run.dealt) moveCard(card.current, face.current, 'deal');
-    else if (run.step !== 'look') moveCard(card.current, face.current, 'turn');
+    moveCard(card.current, face.current, run.dealt ? 'deal' : 'turn');
   }, [run]);
 
   const tap = (what: CardTap) => {
@@ -157,11 +159,35 @@ export function LearnCards({ family, table, run, onRun, speak, more, onMore, onT
     );
   }
 
+  const wholeTable = (
+    <button type="button" onClick={onWholeTable} style={TAP} className={`${QUIET} self-center`}>
+      {WHOLE_TABLE_LABEL}
+    </button>
+  );
+
+  if (run.step === 'pad' || run.step === 'mend') {
+    const asking = run.step === 'pad';
+    return (
+      <div className="flex flex-col gap-3">
+        <LearnDoCard
+          family={family}
+          table={table}
+          row={row}
+          mode={asking ? 'ask' : 'mend'}
+          known={false}
+          speak={speak}
+          onDone={(right) => onRun(tapCard(run, !asking ? 'mended' : right ? 'right' : 'miss'))}
+        />
+        {wholeTable}
+      </div>
+    );
+  }
+
   const asked = run.step === 'ask';
   const flipped = run.step === 'flipped';
   const whole = wholeFact(family, table, row);
   const { left, right } = family.fact(table, row);
-  const [label, next]: [string, CardTap] = asked ? [FLIP_LABEL, 'flip'] : flipped ? [GOT_IT_LABEL, 'got-it'] : run.step === 'look' ? [NEXT_LABEL, 'next'] : [MY_TURN_LABEL, 'my-turn'];
+  const [label, next]: [string, CardTap] = asked ? [FLIP_LABEL, 'flip'] : flipped ? [GOT_IT_LABEL, 'got-it'] : [MY_TURN_LABEL, 'my-turn'];
   return (
     <div className="flex flex-col gap-3">
       <button ref={card} type="button" data-testid="learn-card" data-step={run.step} onClick={() => (asked ? tap('flip') : say([said]))} style={CARD_SIZE} className={CARD}>
@@ -170,8 +196,8 @@ export function LearnCards({ family, table, run, onRun, speak, more, onMore, onT
             {asked ? askedFact(family, table, row) : whole}
           </span>
           {!asked && family.picture === 'array' && <Coins fact={{ rows: left, cols: right }} />}
-          {/* the line's place is kept on the flipped card, so that "Not yet" moves nothing */}
-          {!asked && <span className="min-h-7 text-xl text-sf-text">{flipped ? null : NOW_YOU_LABEL}</span>}
+          {/* the line's place is kept on the flipped card, so that nothing moves as it turns */}
+          <span className="min-h-7 text-xl text-sf-text">{asked ? SAY_IT_LABEL : flipped ? null : NOW_YOU_LABEL}</span>
         </span>
       </button>
       <div className={`grid gap-3 ${flipped ? 'grid-cols-2' : 'grid-cols-1'}`}>
@@ -184,9 +210,7 @@ export function LearnCards({ family, table, run, onRun, speak, more, onMore, onT
           </button>
         )}
       </div>
-      <button type="button" onClick={onWholeTable} style={TAP} className={`${QUIET} self-center`}>
-        {WHOLE_TABLE_LABEL}
-      </button>
+      {wholeTable}
     </div>
   );
 }

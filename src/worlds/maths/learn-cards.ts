@@ -1,7 +1,8 @@
 // src/worlds/maths/learn-cards.ts — The rules of Learn's cards (docs/times-tables-path.md, "2. Learn"; mw-r3lxnc9.1): which facts of a table he meets, three at most (those he does not know,
 // look-alikes apart: docs/make-it-stick.md, decision 2; meet-pick.ts picks them), and the run of one big card at a
-// time: shown, asked with the answer hidden, flipped, and marked by himself. Each fact is got once, then the three are asked again in another order and got again. Pure code: no React,
-// no storage, no clock, and nothing of any one family (it takes a RoundsFamily), so it can be lifted into learn-kit. Nothing here is written anywhere: he marks himself, so it proves nothing.
+// time: shown, asked with the answer hidden, flipped, and marked by himself. Then the three are asked again in another order, on the number pad (mw-r3lxnc9.11): the phone checks, a miss is
+// mended and asked again after the next card, and the cards end when each has been answered right. "I got it" only moves him on. Pure code: no React, no storage, no clock, and nothing of any
+// one family (it takes a RoundsFamily), so it can be lifted into learn-kit. Nothing here is written anywhere.
 
 import { factKey, pickNew, type FactRecords, type RoundsFamily, type RowMark } from '../../learn/table-family';
 import { rowLabel } from './times-tables-list.ts';
@@ -13,11 +14,13 @@ export const CARDS_AT_A_TIME = 3;
 export const CARDS_ALIKE_MOST = 2;
 
 export const NOW_YOU_LABEL = 'Now you say it.';
+/** The flip card's line, as it is drawn and as it is said. */
+export const SAY_IT_LABEL = 'Say it. Then flip.';
+export const SAY_IT_SAID = 'Say it out loud. Then flip.';
 export const MY_TURN_LABEL = 'My turn';
 export const FLIP_LABEL = 'Flip';
 export const GOT_IT_LABEL = 'I got it';
 export const NOT_YET_LABEL = 'Not yet';
-export const NEXT_LABEL = 'Next';
 export const WHOLE_TABLE_LABEL = 'See the whole table';
 export const BACK_TO_CARDS_LABEL = 'Back to the cards';
 export const TRY_LABEL = 'Try them for real';
@@ -33,13 +36,13 @@ export const askedFact = (family: RoundsFamily, table: number, row: number): str
 export const wholeFact = (family: RoundsFamily, table: number, row: number): string => `${rowLabel(family, table, row)} = ${family.fact(table, row).answer}`;
 
 /**
- * What the card shows: `show`, the fact with its answer (a new fact, or after "3 more"); `ask`, the answer hidden; `flipped`, the answer again and "I got it" or "Not yet"; `look`, the fact
- * once more after "Not yet".
+ * What the card shows: `show`, the fact with its answer (a new fact, or after "3 more"); `ask`, the answer hidden; `flipped`, the answer again and "I got it" or "Not yet"; `pad`, the number pad
+ * asks it (learn-do-card.tsx); `mend`, the fact in sight to be tapped in, after "Not yet" or a miss on the pad.
  */
-export type CardStep = 'show' | 'ask' | 'flipped' | 'look';
+export type CardStep = 'show' | 'ask' | 'flipped' | 'pad' | 'mend';
 
-/** What he taps, besides the card itself. */
-export type CardTap = 'my-turn' | 'flip' | 'got-it' | 'not-yet' | 'next';
+/** What he taps, besides the card itself; and what the pad's card says of him: `right` and `miss` when it asked, `mended` when he has tapped the answer in. */
+export type CardTap = 'my-turn' | 'flip' | 'got-it' | 'not-yet' | 'right' | 'miss' | 'mended';
 
 export interface CardRun {
   /** The rows of this run, in the order they are met. */
@@ -49,11 +52,7 @@ export interface CardRun {
   /** The rows still to be got in this asking; the first is the card on the screen, and with none the cards are over. */
   readonly queue: readonly number[];
   readonly step: CardStep;
-  /** The rows got in this asking, in the order he got them. */
-  readonly got: readonly number[];
-  /** The rows shown with their answers so far: a fact is shown before it is asked, once. */
-  readonly shown: readonly number[];
-  /** Is this the second asking? */
+  /** Is this the second asking, on the pad? */
   readonly again: boolean;
   /** Did this step bring another card (it is dealt), or change the one that was there? */
   readonly dealt: boolean;
@@ -82,7 +81,7 @@ export function rowsToLearn(family: RoundsFamily, path: Marks, seen: readonly nu
   return pickNew(family, table, { records, marks: path.rows ?? {}, solid, learning, count: CARDS_AT_A_TIME, alikeMost: CARDS_ALIKE_MOST });
 }
 
-export const startCards = (rows: readonly number[], before: readonly number[] = []): CardRun => ({ rows, before, queue: rows, step: 'show', got: [], shown: rows.slice(0, 1), again: false, dealt: true });
+export const startCards = (rows: readonly number[], before: readonly number[] = []): CardRun => ({ rows, before, queue: rows, step: 'show', again: false, dealt: true });
 
 /** The rows after this run's: what "3 more" would bring. */
 export const rowsAfter = (family: RoundsFamily, path: Marks, run: CardRun, knows?: Knows): number[] => rowsToLearn(family, path, [...run.before, ...run.rows], knows);
@@ -92,20 +91,17 @@ export const moreCards = (family: RoundsFamily, path: Marks, run: CardRun, knows
 
 export const cardsOver = (run: CardRun): boolean => run.queue.length === 0;
 
-const same = (a: readonly number[], b: readonly number[]): boolean => a.length === b.length && a.every((row, i) => row === b[i]);
-
-/** The order of the second asking: not the order he got them in; of three, not the order they were first met in either, and never the fact he has just said first. */
-function otherOrder(got: readonly number[], met: readonly number[]): readonly number[] {
-  const [first, second, ...rest] = got;
-  if (second === undefined) return got;
-  const swapped = [second, first, ...rest];
-  return rest.length > 0 && same(swapped, met) ? [second, ...rest, first] : swapped;
+/** The order of the pad's asking: not the order they were met in, and of three never the fact he has just seen first. */
+function otherOrder(met: readonly number[]): readonly number[] {
+  const [first, second, ...rest] = met;
+  return second === undefined ? met : [second, first, ...rest];
 }
 
-/** Brings the first of `queue`: a fact not yet shown in this run is shown, any other is asked. */
-function deal(run: CardRun, queue: readonly number[]): CardRun {
-  const isNew = !run.shown.includes(queue[0]);
-  return { ...run, queue, step: isNew ? 'show' : 'ask', shown: isNew ? [...run.shown, queue[0]] : run.shown, dealt: true };
+/** On from the card he has done with, in the first asking: the next fact is shown; after the last, the pad asks them all. */
+function onFromFlip(run: CardRun): CardRun {
+  const [, ...rest] = run.queue;
+  if (rest.length > 0) return { ...run, queue: rest, step: 'show', dealt: true };
+  return { ...run, queue: otherOrder(run.rows), step: 'pad', again: true, dealt: true };
 }
 
 /** The run after a tap. A tap that is not one of the step's own changes nothing. */
@@ -114,14 +110,14 @@ export function tapCard(run: CardRun, tap: CardTap): CardRun {
   if (row === undefined) return run;
   if (tap === 'my-turn' && run.step === 'show') return { ...run, step: 'ask', dealt: false };
   if (tap === 'flip' && run.step === 'ask') return { ...run, step: 'flipped', dealt: false };
-  if (tap === 'not-yet' && run.step === 'flipped') return { ...run, step: 'look', dealt: false };
-  if (tap === 'got-it' && run.step === 'flipped') {
-    const got = [...run.got, row];
-    if (rest.length > 0) return deal({ ...run, got }, rest);
-    if (run.again) return { ...run, got, queue: [], dealt: true };
-    return deal({ ...run, got: [], again: true }, otherOrder(got, run.rows));
+  if (tap === 'got-it' && run.step === 'flipped') return onFromFlip(run);
+  if (tap === 'not-yet' && run.step === 'flipped') return { ...run, step: 'mend', dealt: false };
+  if (tap === 'right' && run.step === 'pad') return { ...run, queue: rest, dealt: true };
+  if (tap === 'miss' && run.step === 'pad') return { ...run, step: 'mend', dealt: false };
+  if (tap === 'mended' && run.step === 'mend') {
+    if (!run.again) return onFromFlip(run);
+    // the fact he missed comes back after the next one; with no other card left it comes straight back
+    return { ...run, queue: [...rest.slice(0, 1), row, ...rest.slice(1)], step: 'pad', dealt: true };
   }
-  // the card he had not yet comes back after the next one; with no other card left it comes straight back
-  if (tap === 'next' && run.step === 'look') return deal(run, [...rest.slice(0, 1), row, ...rest.slice(1)]);
   return run;
 }
