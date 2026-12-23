@@ -1,0 +1,185 @@
+// tests/e2e/phone/learn-cards.spec.ts: Learn's cards (mw-r3lxnc9.1; docs/times-tables-path.md, "2. Learn") on three phones, 360x740, 390x844 and 412x915, in a real browser, on the built app (the
+// config's preview, the phone project). A child with ×3 and ×12 open walks the cards of ×3 from the first to the end, "Not yet" once; every card and the end fit with nothing to scroll and
+// nothing under the Ask button, the large buttons are at least a tap target, and the card is the same height throughout. Then the widest picture (4 × 12), the tallest (12 × 1) and the longest fact (12 × 12) fit too. Shots, for
+// each width: shots/learn-cards-<width>-show, -ask, -flipped and -end.png (and -empty, -widest, -tallest and -most).
+//
+// Run: npm run test:phone -- learn-cards (it builds the app and serves it on this worktree's own port).
+import { expect, test, type Page } from '@playwright/test';
+import { shot } from '../shot';
+import { leaveTheDoor } from '../door';
+import { fromHome } from '../from-home';
+import { noTapGuard } from '../tap-guard';
+
+test.use({ serviceWorkers: 'block' });
+
+/** ×3 with nothing marked, ×12 with rows 1, 11 and 12 left to learn and ×4 with row 12 alone, where the Maths keep puts them. */
+async function keepTheTables(page: Page): Promise<void> {
+  await page.evaluate(async () => {
+    const profileId = await new Promise<string>((resolve, reject) => {
+      const open = indexedDB.open('SpellForgeDB');
+      open.onerror = () => reject(open.error);
+      open.onsuccess = () => {
+        const all = open.result.transaction('profiles').objectStore('profiles').getAll();
+        all.onerror = () => reject(all.error);
+        all.onsuccess = () => resolve((all.result[0] as { id: string }).id);
+      };
+    });
+    const allBut = (...left: number[]) => ({ rows: Object.fromEntries(Array.from({ length: 13 }, (_, row) => row).filter((row) => !left.includes(row)).map((row) => [String(row), 'known'])) });
+    localStorage.setItem(`sf-maths-keep:${profileId}`, JSON.stringify({ placement: null, tries: {}, tables: [3, 4, 12], tablePath: { '4': allBut(12), '12': allBut(1, 11, 12) } }));
+  });
+}
+
+/** The card at rest: its turn, or its arrival, is over. */
+async function atRest(page: Page): Promise<void> {
+  await expect.poll(() => page.evaluate(() => document.getAnimations().filter((a) => a.playState === 'running').length)).toBe(0);
+}
+
+/** Nothing scrolls, in the page or in the Shell's box, and every part of the screen is inside the window and above the Ask button; the fact and the coins are inside the card. */
+async function cardFits(page: Page, what: string, heights: Set<number>): Promise<void> {
+  await atRest(page);
+  const seen = await page.evaluate(() => {
+    const box = document.querySelector('[data-scroll-box]') as HTMLElement;
+    const rect = (el: Element) => {
+      const r = el.getBoundingClientRect();
+      return { name: el.getAttribute('aria-label') ?? el.textContent ?? el.tagName, left: r.left, right: r.right, top: r.top, bottom: r.bottom, height: r.height };
+    };
+    const card = document.querySelector('[data-testid="learn-card"], [data-testid="learn-over"]') as HTMLElement;
+    return {
+      scroll: [box.scrollWidth - box.clientWidth, box.scrollHeight - box.clientHeight, document.documentElement.scrollWidth - window.innerWidth, document.documentElement.scrollHeight - window.innerHeight],
+      parts: [...box.querySelectorAll('button, h1, p')].map(rect),
+      ask: rect(document.querySelector('[aria-label="Ask the tutor"]') as HTMLElement),
+      card: rect(card),
+      inCard: [...card.querySelectorAll('[data-testid="learn-fact"], svg')].map(rect),
+      width: window.innerWidth,
+    };
+  });
+  for (const over of seen.scroll) expect(over, `${what}: nothing to scroll`).toBeLessThanOrEqual(0);
+  for (const part of seen.parts) {
+    expect(part.left, `${what}: ${part.name} inside the window`).toBeGreaterThanOrEqual(0);
+    expect(part.right, `${what}: ${part.name} inside the window`).toBeLessThanOrEqual(seen.width);
+    expect(part.top, `${what}: ${part.name} inside the window`).toBeGreaterThanOrEqual(0);
+    expect(part.bottom, `${what}: ${part.name} above the Ask button`).toBeLessThanOrEqual(seen.ask.top);
+  }
+  for (const part of seen.inCard) {
+    expect(part.left, `${what}: ${part.name} inside the card`).toBeGreaterThanOrEqual(seen.card.left);
+    expect(part.right, `${what}: ${part.name} inside the card`).toBeLessThanOrEqual(seen.card.right);
+    expect(part.top, `${what}: ${part.name} inside the card`).toBeGreaterThanOrEqual(seen.card.top);
+    expect(part.bottom, `${what}: ${part.name} inside the card`).toBeLessThanOrEqual(seen.card.bottom);
+  }
+  heights.add(Math.round(seen.card.height));
+  expect([...heights], `${what}: the card is the height of every card before it`).toHaveLength(1);
+}
+
+/** A large button is at least the tap target the app sets, both ways. */
+async function isLarge(page: Page, name: string): Promise<void> {
+  const target = await page.evaluate(() => parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--sf-tap-target-size')) || 48);
+  const box = (await page.getByRole('button', { name, exact: true }).boundingBox())!;
+  expect(box.height, `${name} is a tap target high`).toBeGreaterThanOrEqual(target);
+  expect(box.width, `${name} is a tap target wide`).toBeGreaterThanOrEqual(target);
+}
+
+for (const size of [
+  { width: 360, height: 740 },
+  { width: 390, height: 844 },
+  { width: 412, height: 915 },
+]) {
+  test(`Learn's cards fit the phone from the first to the end, at ${size.width}x${size.height}`, async ({ page }) => {
+    const pageErrors: string[] = [];
+    page.on('pageerror', (error) => pageErrors.push(error.message));
+    await page.setViewportSize(size);
+    await noTapGuard(page);
+    await page.goto('/spell-forge/');
+    await page.getByPlaceholder('Enter your name').fill('Rowan');
+    await page.getByRole('button', { name: 'Next' }).click();
+    await page.getByRole('button', { name: 'Start Forging!' }).click();
+    await leaveTheDoor(page);
+    await expect(page.getByRole('heading', { name: 'Hey, Rowan!' })).toBeVisible();
+    await keepTheTables(page);
+    await fromHome(page, 'times-tables');
+
+    const heights = new Set<number>();
+    const fits = (what: string): Promise<void> => cardFits(page, what, heights);
+    const fact = page.getByTestId('learn-fact');
+    const keepShot = async (name: string): Promise<void> => shot(page, `learn-cards-${size.width}-${name}`);
+    const button = (name: string) => page.getByRole('button', { name, exact: true });
+
+    // --- the first fact of ×3, three empty rows; "Not yet" shows it once more, and it comes back after the next one ---
+    await button('Learn the ×3 table').click();
+    await expect(fact).toHaveText('3 × 0 = 0');
+    await expect(page.getByRole('listitem')).toHaveCount(0);
+    await isLarge(page, 'My turn');
+    await fits('the first card');
+    await keepShot('empty');
+    await button('My turn').click();
+    await expect(fact).toHaveText('3 × 0 = ?');
+    await isLarge(page, 'Flip');
+    await fits('asked');
+    await page.getByTestId('learn-card').click();
+    await expect(fact).toHaveText('3 × 0 = 0');
+    await isLarge(page, 'I got it');
+    await isLarge(page, 'Not yet');
+    await fits('flipped');
+    await button('Not yet').click();
+    await isLarge(page, 'Next');
+    await fits('once more');
+    await button('Next').click();
+    await expect(fact).toHaveText('3 × 1 = 3');
+
+    // --- the rest: each got once, then all three again ---
+    for (let got = 0; got < 6; got += 1) {
+      if ((await button('My turn').count()) > 0) {
+        await fits(`show ${got}`);
+        await button('My turn').click();
+      }
+      await fits(`ask ${got}`);
+      await button('Flip').click();
+      await fits(`flipped ${got}`);
+      await button('I got it').click();
+    }
+    await expect(page.getByText('You worked on 3 facts.')).toBeVisible();
+    await isLarge(page, 'Try them for real');
+    await fits('the end');
+    await keepShot('end');
+
+    // --- "3 more": a fact with coins, the pictures of the closing comment ---
+    await button('3 more').click();
+    await expect(fact).toHaveText('3 × 3 = 9');
+    await button('My turn').click();
+    await button('Flip').click();
+    await button('I got it').click();
+    await expect(fact).toHaveText('3 × 4 = 12');
+    await expect(page.locator('[data-coin]')).toHaveCount(12);
+    await fits('3 × 4 shown');
+    await keepShot('show');
+    await button('My turn').click();
+    await fits('3 × 4 asked');
+    await keepShot('ask');
+    await button('Flip').click();
+    await fits('3 × 4 flipped');
+    await keepShot('flipped');
+
+    // --- the widest picture, the tallest, and the longest fact with the most coins ---
+    await page.getByRole('button', { name: 'Go back' }).click();
+    await button('Learn the ×4 table').click();
+    await expect(fact).toHaveText('4 × 12 = 48');
+    await fits('4 × 12');
+    await keepShot('widest');
+    await page.getByRole('button', { name: 'Go back' }).click();
+    await button('Learn the ×12 table').click();
+    for (const text of ['12 × 1 = 12', '12 × 11 = 132', '12 × 12 = 144']) {
+      await expect(fact).toHaveText(text);
+      await fits(text);
+      if (text === '12 × 1 = 12') await keepShot('tallest');
+      if (text.startsWith('12 × 12')) {
+        await expect(page.locator('[data-coin]')).toHaveCount(144);
+        await keepShot('most');
+      }
+      await button('My turn').click();
+      await fits(`${text}, asked`);
+      await button('Flip').click();
+      await fits(`${text}, flipped`);
+      await button('I got it').click();
+    }
+    expect(pageErrors).toEqual([]);
+  });
+}

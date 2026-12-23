@@ -1,7 +1,7 @@
 // tests/e2e/phone/times-tables.spec.ts: the Times tables screen at a phone's 390x844, in a real browser, on the built app (the config's preview, the phone project).
 // A new child opens Math from Home, taps Times tables (the button above Math's own screen) and sees the list x0 to x12: x1 solid, x2 and x3 learning (what a
 // grown-up's tick and a child's tries put on the phone, written to localStorage the way the Maths keep writes them), the rest locked with their reason. The
-// chips change the list, Learn on x3 shows its 13 rows with their products, and each screen sits inside the window with nothing to scroll sideways and a shot kept.
+// chips change the list, Learn on x3 opens on one card and its whole table, 13 rows with their products, is a tap away, and each screen sits inside the window with nothing to scroll sideways and a shot kept.
 //
 // Run: npx playwright test tests/e2e/phone/times-tables.spec.ts --project=phone (it builds the app and serves it on this worktree's own port).
 import { expect, test, type Page } from '@playwright/test';
@@ -151,9 +151,11 @@ test('the Times tables screen: the list, its chips, a lock with its reason and L
   await page.getByRole('button', { name: 'Solid and frontier' }).click();
   await expect(page.getByTestId('table-4')).toContainText('Locked');
 
-  // --- Learn on x3: 13 rows with their products ---
+  // --- Learn on x3: one card (learn-cards.spec.ts walks them), and the whole table a tap away: 13 rows with their products ---
   await page.getByRole('button', { name: 'Learn the ×3 table' }).click();
   await expect(page.getByRole('heading', { name: 'The 3 times table' })).toBeVisible();
+  await expect(page.getByTestId('learn-fact')).toHaveText('3 × 0 = 0');
+  await page.getByRole('button', { name: 'See the whole table' }).click();
   const rows = page.getByRole('list', { name: 'The 3 times table' }).getByRole('listitem');
   await expect(rows).toHaveCount(13);
   await expect(rows.nth(0)).toContainText('3 × 0');
