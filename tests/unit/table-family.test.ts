@@ -174,7 +174,7 @@ describe('the folder imports learn-kit and nothing of the app (AC4)', () => {
   const files = readdirSync(DIR).filter((name) => /\.tsx?$/.test(name));
 
   it('has the files of the design', () => {
-    expect(files.sort()).toEqual(['facts.ts', 'family.ts', 'grid.ts', 'index.ts', 'meet-pick.ts', 'meet.ts', 'open.ts', 'path.ts', 'sets.ts', 'timed.ts']);
+    expect(files.sort()).toEqual(['facts.ts', 'family.ts', 'grid.ts', 'index.ts', 'meet-pick.ts', 'meet-sitting.ts', 'meet.ts', 'open.ts', 'path.ts', 'sets.ts', 'timed.ts']);
   });
 
   it.each(files)('%s imports only learn-kit and the folder itself', (name) => {
