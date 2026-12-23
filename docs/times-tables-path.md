@@ -108,7 +108,7 @@ One path, four screens, and each screen gives less help than the one before it:
 
 | Step | Screen | What he does | What is on the screen | What it writes | What it does to solid |
 |---|---|---|---|---|---|
-| Look | Learn | reads the table, taps a row to hear it | every product | nothing | nothing |
+| Look | Learn | meets three facts, one big card at a time: hears it, says it, hides it, flips it (the whole table is a tap away) | one fact, its answer hidden while he is asked | nothing | nothing |
 | Match | Fill | puts each product on its row | the products, shuffled, as tiles | a mark for each row | nothing |
 | Recall | Drill | answers each row from memory | no product until he has given it | a mark for each row, and the pieces of the table he holds | nothing |
 | Prove | Math | answers the table's facts one at a time, out of order, either way round | no product at all | a mark for each row, and a try for the table | the only thing that makes a table solid |
@@ -146,12 +146,18 @@ A locked table is one line, as today. A solid table shows its strip full and the
 
 ### 2. Learn (look)
 
-The study chart, as the Governor decided on 2026-12-03 (Learn shows the products; every tutor link lands in Drill). Two additions:
+Learn opens on **cards** (mw-r3lxnc9.1, 2026-12-23): three facts, one big card on the screen at a time. All 13 rows at once is too much for an 8-year-old, and a chart asks him to remember nothing. The rules and the words are `src/worlds/maths/learn-cards.ts` (pure, any family), the screen `learn-cards.tsx`.
 
-- Each row carries its mark from the picture (know it, nearly, look again), and when Learn is opened for a piece, or for the rows he missed, those rows are lit and the rest stay in place, plain. The table is never cut up here: the pattern down the column is part of what he is learning.
-- At the foot, the way on: the primary button is the table's next step, or Fill on the same rows when the next step is this very look ("Now try Fill", "Fill rows 7 to 10"); and a quiet one, "I know these: Drill". Learn has no round and no score, so today it is a dead end; now it leads on like every other screen.
+- **Which three.** In the family's row order, the first three rows with no mark or marked look again. Fewer than three left: those. None left: the whole table.
+- **Shown.** The fact with its answer, very large, said by itself as the card comes and again on a tap; for a family whose picture is the array, the fact in gold coins (3 rows of 4 coins), one on each peg the playground's board lights, still, not to be pulled. One line, also spoken: "Now you say it." One large button: "My turn".
+- **Asked.** The same card, "3 × 4 = ?", said as a question. The answer and the coins are not hidden but gone: they are nowhere in the page. A tap on the card, or "Flip", turns it over (under less motion it changes with no turn), and it says the fact.
+- **Marked by himself.** "I got it" or "Not yet". "Not yet" is never called wrong: the fact is there once more, said again, and "Next" goes on; that card comes back, asked, after the next one.
+- **Twice.** When each of the three has been got once they are asked again, in another order, with no showing first. When each has been got a second time the cards end: "You worked on 3 facts." The primary button is "Try them for real" (Drill on just those rows); the quiet ones are "3 more" (the next three rows; "1 more" when one is left) and "Done".
+- **The whole table** is one quiet tap away on every card ("See the whole table") and comes back to the same card ("Back to the cards"). It is the study chart the Governor decided on 2026-12-03: every row with its product, a tap says the row (every tutor link still lands in Drill). Learn opened with lit rows ("Find it in the x4 table", a look at red rows) opens the chart with those rows lit and the rest in place, plain: the pattern down the column is part of what he is learning.
 
-Learn writes nothing. Looking is not knowing.
+The cards have no clock, no score and no streak, and they write nothing: no mark, no try, no fact record. He marks himself, so it is not proof; the Drill after them is checked by the phone and writes as it always does. The tutor is told Studying, and never a product.
+
+Designed, not yet built: each row of the chart carries its mark from the picture, and a foot on the chart leads on (the table's next step, or Fill on the same rows when the next step is this very look, and a quiet "I know these: Drill").
 
 ### 3. Fill (match)
 
@@ -331,7 +337,7 @@ Each choice, what he meets, and the reason in a line. The sources are named at t
 | The choice | What he meets | Why |
 |---|---|---|
 | Four screens with less help each time | Learn, Fill, Drill, Math in that order | Help that is taken away a little at a time is how a tutor hands a skill over (scaffolding: Wood, Bruner and Ross 1976). |
-| Drill is the workhorse; Learn is short and leads on | Learn's foot says "Now try Fill" | Recalling a fact strengthens it far more than reading it again (the testing effect: Roediger and Karpicke 2006). |
+| Drill is the workhorse; Learn is short, asks as well as shows, and leads on | Learn's cards end on "Try them for real" | Recalling a fact strengthens it far more than reading it again (the testing effect: Roediger and Karpicke 2006). |
 | The whole table may be tried first, and a round that goes badly sorts the table | "You know 0 to 6. Next: rows 7 to 10." | A test before study makes the study that follows work better, even when the test goes badly (pretesting: Richland, Kornell and Kao 2009); and nobody is made to practise what he knows. |
 | Bites of two to four rows | "Drill rows 0 to 3" | A child holds about four new things at once (Cowan 2001); more than that and the load crowds out the learning (Sweller 1988). |
 | Every bite is joined to all that came before | 0 to 3, 4 to 6, then 0 to 6 | New facts folded in among known ones, and practice that mixes old with new, both beat practising a block alone (incremental rehearsal, built for multiplication facts: Burns 2005; Rohrer and Taylor 2007). |
@@ -361,6 +367,8 @@ Rules for every line the path shows a child, held by one module of words (`path-
 
 | The moment | The line |
 |---|---|
+| A new fact shown, in Learn | the fact, then "Now you say it." |
+| Three facts got twice, in Learn | "You worked on 3 facts." |
 | A row right, in a round | the tick alone: praise at every answer stops meaning anything |
 | A row missed, in Drill | "Not yet. 4 × 7 comes back." and the nudge |
 | A missed row put right | "Got it this time." |
