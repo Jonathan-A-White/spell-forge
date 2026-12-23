@@ -43,7 +43,7 @@ function DoCard({ family, table, row, mode, known, speak, onDone }: LearnDoCardP
   const [right, setRight] = useState(false);
   const over = useRef(false);
   const gone = useRef(false);
-  const calls = useRef({ speak, onDone });
+  const calls = useRef({ say: speak, done: onDone });
   const answer = String(family.fact(table, row).answer);
   const asking = mode === 'ask';
   const line = asking ? askLine(family, table, row) : { shown: mendFact(family, table, row), said: mendSaid(family, table, row) };
@@ -51,13 +51,13 @@ function DoCard({ family, table, row, mode, known, speak, onDone }: LearnDoCardP
   const first = useRef(line.said);
 
   useEffect(() => {
-    calls.current = { speak, onDone };
+    calls.current = { say: speak, done: onDone };
   }, [speak, onDone]);
 
   // the card says itself once as it comes; a card taken away never moves on
   useEffect(() => {
     gone.current = false;
-    void calls.current.speak(first.current);
+    void calls.current.say(first.current);
     return () => {
       gone.current = true;
     };
@@ -68,7 +68,7 @@ function DoCard({ family, table, row, mode, known, speak, onDone }: LearnDoCardP
     over.current = true;
     // the second tap of a double tap must not reach what comes next (tap-guard.ts)
     swallowTaps();
-    calls.current.onDone(result);
+    calls.current.done(result);
   };
 
   const digit = (tile: string) => {
@@ -95,7 +95,7 @@ function DoCard({ family, table, row, mode, known, speak, onDone }: LearnDoCardP
     // the second tap of a double tap must not be the one that moves on
     swallowTaps();
     setRight(true);
-    void calls.current.speak(yes).then(
+    void calls.current.say(yes).then(
       () => finish(true),
       () => finish(true),
     );
@@ -110,7 +110,7 @@ function DoCard({ family, table, row, mode, known, speak, onDone }: LearnDoCardP
           </p>
           <SayAgainButton
             onClick={() => {
-              if (!right) void calls.current.speak(line.said);
+              if (!right) void calls.current.say(line.said);
             }}
             className={`${BUTTON} shrink-0 flex items-center justify-center`}
             style={TILE}
