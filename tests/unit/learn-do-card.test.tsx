@@ -5,6 +5,7 @@ import { act, cleanup, fireEvent, render, screen, within } from '@testing-librar
 import { stop } from 'voice-kit/speech';
 import { installSpeech, type SpeechFake } from 'voice-kit/testing/speech';
 import { sayWord } from '../../src/audio/speech';
+import { DURATION } from '../../src/look/motion';
 import { TIMES, type MathsFamily } from '../../src/learn/maths';
 import { LearnDoCard } from '../../src/worlds/maths/learn-do-card';
 import { askLine, mendFact, mendSaid, yesLine } from '../../src/worlds/maths/learn-do-words.ts';
@@ -201,6 +202,26 @@ describe('AC1: mode ask', () => {
     expect(onDone).not.toHaveBeenCalled();
     await tap('1');
     expect(onDone.mock.calls).toEqual([[true]]);
+  });
+
+  it('mw-r3lxnc9.11: with a speak that resolves at once, the tick and "Yes." stay up for a second before it moves on by itself', async () => {
+    draw('ask', { speak: async () => undefined });
+    await tap('1', '2', 'Check');
+    await move(DURATION.second - 1);
+    expect(onDone).not.toHaveBeenCalled();
+    expect(screen.getByTestId('do-tick')).toBeInTheDocument();
+    expect(screen.getByText('Yes. 3 times 4 is 12.')).toBeInTheDocument();
+    await move(1);
+    expect(onDone.mock.calls).toEqual([[true]]);
+  });
+
+  it('mw-r3lxnc9.11: within that second a tap moves on sooner, and the second’s end does not move on twice', async () => {
+    draw('ask', { speak: async () => undefined });
+    await tap('1', '2', 'Check');
+    await tap('1');
+    expect(onDone.mock.calls).toEqual([[true]]);
+    await lineOver();
+    expect(onDone).toHaveBeenCalledTimes(1);
   });
 
   it('a card taken away before its line is over does not move on', async () => {
