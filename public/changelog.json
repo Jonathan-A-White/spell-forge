@@ -1,5 +1,12 @@
 [
   {
+    "version": "0.2.94",
+    "date": "2026-12-23",
+    "story": "mw-06ggew.32",
+    "kind": "fixed",
+    "text": "the microphone no longer stays open after you let go of the talk button."
+  },
+  {
     "version": "0.2.92",
     "date": "2026-12-20",
     "story": "mw-g2cslw4.114",
