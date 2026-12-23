@@ -1,5 +1,19 @@
 [
   {
+    "version": "0.2.99",
+    "date": "2026-12-23",
+    "story": "mw-mr4xgrw.119",
+    "kind": "fixed",
+    "text": "after you tap Update now on the About screen, it now says Updating… and cannot be tapped again."
+  },
+  {
+    "version": "0.2.99",
+    "date": "2026-12-23",
+    "story": "mw-r3lxnc9.9",
+    "kind": "new",
+    "text": "Learn's cards now start with times facts not yet known and keep look-alike facts apart."
+  },
+  {
     "version": "0.2.98",
     "date": "2026-12-23",
     "story": "mw-mr4xgrw.109",
