@@ -224,8 +224,9 @@ describe('stuck and standing, with records made by noteFact (AC4)', () => {
     );
     expect(wellKnown.review.step).toBe(3);
     const missed = answered('3x4', [[false, EVENING - HOUR]], wellKnown);
-    const again = answered('3x4', [[true, MORNING]], missed);
-    expect(again.review.step).toBe(1);
+    // a day after the miss, so that it is due again and the right answer moves the record
+    const again = answered('3x4', [[true, EVENING + DAY]], missed);
+    expect(again.review).toMatchObject({ step: 1, lastWhen: EVENING + DAY });
     expect(stuck(held, again)).toBe(false);
   });
 
