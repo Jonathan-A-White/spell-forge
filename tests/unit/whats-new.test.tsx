@@ -197,13 +197,16 @@ describe("after a tap the old version will not let go ('stuck')", () => {
     addEventListener: () => {},
     removeEventListener: () => {},
   };
+  // The waiting build has news (a line after the running version), so it is offered and never taken quietly.
+  const newer = APP_VERSION.replace(/\d+$/, (patch) => String(Number(patch) + 1));
+  const news = [{ version: newer, date: '2026-12-23', story: 'mw-x', kind: 'fixed' as const, text: 'A fix.' }];
   let takeOver: () => void;
   let reload: ReturnType<typeof vi.fn<() => void>>;
   let stop: () => void;
 
   // The page as it opens after that reload: the earlier page's tap is remembered in the session (pwa-kit's own key, held
   // by the state assertions below), and the same worker still waits behind the one in control.
-  beforeEach(() => {
+  beforeEach(async () => {
     sessionStorage.setItem('pwa-kit:app-update:tapped', APP_VERSION);
     reload = vi.fn<() => void>();
     const container = {
@@ -213,7 +216,8 @@ describe("after a tap the old version will not let go ('stuck')", () => {
       },
       removeEventListener: () => {},
     };
-    ({ stop } = startUpdates(registration, { container, reload, read: async () => ENTRIES }));
+    ({ stop } = startUpdates(registration, { container, reload, read: async () => news }));
+    await act(async () => {});
   });
 
   afterEach(() => {
