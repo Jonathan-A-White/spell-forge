@@ -1,0 +1,98 @@
+// src/learn/table-family/meet-pick.ts — Which new facts of a table he meets (docs/make-it-stick.md, decision 2, "Which"): those he does not know, the rusty
+// before the new, and each the least like the facts still being learned and the ones already picked, so that look-alikes (3 × 4 = 12 and 3 × 7 = 21) are kept
+// apart. Pure: no screen, no storage and no clock. How many, and how alike is too alike, are the caller's. Written to be lifted into learn-kit; `alike` by
+// digits stays with the table family.
+
+import { factKey, factLevel, tablesOfFact, type FactRecords } from './facts.ts';
+import type { TableFamily } from './family.ts';
+import type { RowMark } from './path.ts';
+
+/** The different digits of a fact, over both its numbers and its answer: 3, 4, 1 and 2 for 3 × 4 = 12. None for a key that names no fact. */
+function digitsOf(family: TableFamily, key: string): string[] {
+  for (const table of tablesOfFact(family, key)) {
+    const row = family.rows.find((r) => factKey(family, table, r) === key);
+    if (row === undefined) continue;
+    const { left, right, answer } = family.fact(table, row);
+    return [...new Set(`${left}${right}${answer}`)];
+  }
+  return [];
+}
+
+/** How alike two facts (by their keys) are: the number of pairs of different digits they share. 3 for 3 × 4 = 12 and 3 × 7 = 21, which share 1, 2 and 3. */
+export function alike(family: TableFamily, a: string, b: string): number {
+  const other = new Set(digitsOf(family, b));
+  const shared = digitsOf(family, a).filter((digit) => other.has(digit)).length;
+  return (shared * (shared - 1)) / 2;
+}
+
+/**
+ * Is a row of a table a fact he probably knows, though nothing is kept of it? It has no record, and its other table (the row's, in a family that
+ * commutes) is solid, or is not in the order tables open in (3 × 0: a rule, not a memory). A family that does not commute has no other table.
+ */
+export function probablyKnown(
+  family: TableFamily,
+  table: number,
+  row: number,
+  { records, solid }: { records: FactRecords; solid: readonly number[] },
+): boolean {
+  if (!family.commutes || records[factKey(family, table, row)]) return false;
+  return solid.includes(row) || !family.order.includes(row);
+}
+
+export interface PickOptions {
+  /** What he has shown of each fact, by its key. */
+  records: FactRecords;
+  /** The table's marks, by the row's number as text: none for a row never answered. */
+  marks: Readonly<Record<string, RowMark | undefined>>;
+  /** The tables that are solid. */
+  solid: readonly number[];
+  /** The keys of the facts still being learned: none of them is picked, and a pick is kept unlike them. */
+  learning: readonly string[];
+  /** The most rows to pick. */
+  count: number;
+  /** A candidate that shares more than this many pairs with any one fact being learned or picked is passed over. */
+  alikeMost: number;
+}
+
+interface Scored {
+  row: number;
+  /** 0 for a fact to look at again, 1 for a new one. */
+  rank: number;
+  /** The pairs it shares with every fact being learned and picked, together. */
+  score: number;
+  /** The most it shares with any one of them. */
+  most: number;
+}
+
+/**
+ * The rows of a table to teach, in the order picked. The candidates are its facts that are new or to be looked at again, whose row has no mark or
+ * 'missed', and that are not probably known. One at a time: a fact to look at again before a new one, then the lowest score, then the earlier row. A
+ * pick may hold fewer than `count`; only when every candidate is too alike is the best of them taken, alone.
+ */
+export function pickNew(family: TableFamily, table: number, { records, marks, solid, learning, count, alikeMost }: PickOptions): number[] {
+  const candidates = family.rows.flatMap((row) => {
+    const key = factKey(family, table, row);
+    const level = factLevel(records[key]);
+    const open = (level === 'new' || level === 'look-again') && (marks[String(row)] ?? 'missed') === 'missed';
+    if (!open || learning.includes(key) || probablyKnown(family, table, row, { records, solid })) return [];
+    return [{ row, key, rank: level === 'look-again' ? 0 : 1 }];
+  });
+  const picked: number[] = [];
+  const held = [...learning];
+  while (picked.length < count) {
+    const scored: Scored[] = candidates
+      .filter(({ row }) => !picked.includes(row))
+      .map(({ row, key, rank }) => {
+        const shared = held.map((other) => alike(family, key, other));
+        return { row, rank, score: shared.reduce((sum, n) => sum + n, 0), most: Math.max(0, ...shared) };
+      })
+      .sort((a, b) => a.rank - b.rank || a.score - b.score || a.row - b.row);
+    const next = scored.find(({ most }) => most <= alikeMost) ?? (picked.length === 0 ? scored[0] : undefined);
+    if (!next) break;
+    picked.push(next.row);
+    // all too alike: the best of them, alone
+    if (next.most > alikeMost) break;
+    held.push(factKey(family, table, next.row));
+  }
+  return picked;
+}

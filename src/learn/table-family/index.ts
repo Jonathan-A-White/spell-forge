@@ -1,6 +1,6 @@
 // src/learn/table-family — A table family: an operation as data (family.ts) and the pure functions that take any family: its facts and their records
 // (facts.ts), the order its tables open in (open.ts), its tables as learn-kit tables (grid.ts), its path to solid (path.ts), its set of 10 (sets.ts), its
-// timed round (timed.ts) and the rules of a new fact's first meetings (meet.ts, docs/make-it-stick.md). Imports learn-kit and nothing of the app
+// timed round (timed.ts), the rules of a new fact's first meetings (meet.ts, docs/make-it-stick.md) and which new facts he meets (meet-pick.ts). Imports learn-kit and nothing of the app
 // (docs/kestrel-home.md, What a table family is; docs/maths-graph.md, The table family). The times tables are its first family: src/learn/maths/families/.
 
 export type { FactRules, FamilyFact, FamilyWords, RoundsFamily, TableFamily } from './family.ts';
@@ -61,3 +61,5 @@ export {
   stuck,
 } from './meet.ts';
 export type { Ask, DayOf, FactMeets, MeetRules, Meeting, Meets, Standing, Way } from './meet.ts';
+export { alike, pickNew, probablyKnown } from './meet-pick.ts';
+export type { PickOptions } from './meet-pick.ts';
