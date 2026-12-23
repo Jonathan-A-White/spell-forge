@@ -2,7 +2,7 @@
 // answer by number tiles or by voice (DoForm, ask-forms.tsx), and the phone checks it (checkAnswer, never self-graded). A right answer fills the row with its
 // product; a wrong one (or "Not sure") shows the hint and marks the row Missed for the round, closed to a second try (mw-g2cslw4.25); when every row is graded the round ends with its count
 // ('9 right, 3 missed') and "Drill the ones I missed (3)" asks only the missed rows, round after round until none is missed and it says "All done!" (table-round-end.tsx).
-// The run is learn-kit/table's (startRun, gradeCell, scoreOf, drillMissed). `only` starts it on those rows alone, as Fill's own round end does. Counting (design decision 4, option A, still to be confirmed by the Governor): a run's first
+// The run is learn-kit/table's (startRun, gradeCell, scoreOf, drillMissed). `only` starts it on those rows alone, as Fill's own round end does, the other rows shown with their products; with `alone` they are not drawn at all. Counting (design decision 4, option A, still to be confirmed by the Governor): a run's first
 // miss writes one uncounted try for the table (recordFamilyMiss, under the family's own part of the keep) and rights here never count, so practice cannot make a table solid.
 // It takes a family (docs/kestrel-home.md, section 5, FamilyDrill; times when none is given): a row is asked as the family writes it, graded by the family's answer, hinted by the family's hint.
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
@@ -35,6 +35,11 @@ export interface TableDrillProps {
   /** Start on these rows alone (their names, '4 × 3'), every other row shown with its product: the missed rows of a Fill round. Absent: all the rows. */
   only?: readonly string[];
   /**
+   * The rows of `only` are all the screen holds, through "Drill the ones I missed" and "Start again": no other row is drawn, so none is shown right that he did not answer
+   * (mw-r3lxnc9.8). For rows he has not been asked: the cards' "Try them for real", and Time me with the clock put away. What is written is as for `only` alone.
+   */
+  alone?: boolean;
+  /**
    * Where each fact's record is kept. A first answer in a full round writes its fact (a right is from memory, a miss is a miss); a round of missed rows, and the rest of a round in
    * which he has opened the playground, writes a fact only for a miss
    * (docs/times-tables-path.md, Story 24). No record is written when absent, and then no answer is a fact the rewards can tell is due.
@@ -52,13 +57,15 @@ const BUTTON = 'px-5 sf-control font-bold active:scale-[0.97] transition-transfo
 /** What the status line says: the answer just given, or why a tapped row does not open. `look` is the fact of a missed row: "Visualize it" opens on it (the picture draws the product, so the banner does not). */
 type Note = { text: string; mark?: Mark; look?: Fact };
 
-export function TableDrill({ family = TIMES, table, keep, language = 'en', ringed, only, facts, earn: earnGiven, onDone }: TableDrillProps) {
+export function TableDrill({ family = TIMES, table, keep, language = 'en', ringed, only, alone = false, facts, earn: earnGiven, onDone }: TableDrillProps) {
   // what the round pays is summed for the line at its end
   const { earn, paid } = useSittingPaid(earnGiven);
   const grid = useMemo(() => tableOf(family, table), [family, table]);
   const places = useMemo(() => grid.rows.map((row) => cellName(grid, row, 0)), [grid]);
+  // the rows on the screen: every row of the table, or the ones asked alone
+  const shown = useMemo(() => (alone && only && only.length > 0 ? places.filter((place) => only.includes(place)) : places), [alone, only, places]);
   const [drill, setDrill] = useState<Drill>(() =>
-    only && only.length > 0 ? startRun(only, new Set(places.filter((place) => !only.includes(place)))) : startRun(places),
+    only && only.length > 0 ? startRun(only, new Set(shown.filter((place) => !only.includes(place)))) : startRun(places),
   );
   const [value, setValue] = useState('');
   // Whether a right in this round is from memory: a full round (every row) in which he has not looked at the playground. A new round starts afresh.
@@ -202,7 +209,7 @@ export function TableDrill({ family = TIMES, table, keep, language = 'en', ringe
 
       {score.done && (
         <RoundEnd right={score.had} missed={score.missed.length} countTestId="score" paid={paid} onDrillMissed={() => again(drillMissed(drill))}>
-          <button type="button" onClick={() => again(startRun(places), true)} style={TAP} className={`${BUTTON} bg-sf-surface border border-sf-border text-sf-text`}>
+          <button type="button" onClick={() => again(startRun(shown), shown.length === places.length)} style={TAP} className={`${BUTTON} bg-sf-surface border border-sf-border text-sf-text`}>
             Start again
           </button>
           {onDone && (
@@ -216,6 +223,7 @@ export function TableDrill({ family = TIMES, table, keep, language = 'en', ringe
       <ul aria-label={`Drill ${lowerFirst(family.words.table(table))}`} className="flex flex-col gap-2">
         {grid.rows.map((row, a) => {
           const place = places[a];
+          if (!shown.includes(place)) return null;
           const state = stateOf(place);
           const closed = state === 'right' || state === 'missed';
           const mark: Mark | undefined = state === 'right' ? 'right' : state === 'missed' ? 'wrong' : undefined;

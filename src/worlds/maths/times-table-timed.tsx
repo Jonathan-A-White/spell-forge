@@ -40,7 +40,7 @@ export interface TableTimedProps {
   /** Says a line out loud (the ready card once, and the line a round ends on). Nothing is spoken when absent. */
   speak?: (text: string) => Promise<void>;
   /** The rows he missed ('4 × 7', the table first) for Drill on them alone. No such button when absent. */
-  onDrillMissed?: (rows: string[]) => void;
+  onDrillMissed?: (rows: string[], unasked: boolean) => void;
   /** Says what happened to the rewards: each right answer in time that counted, a fact made fast, and one sitting when the round ends. No earning when absent. */
   earn?: MathsEarn;
   /** Leave Time me. */
@@ -275,7 +275,7 @@ export function TableTimed({ family = TIMES, table, keep, facts, clock = () => p
         )}
         <div className="flex flex-wrap gap-2">
           {missed.length > 0 && onDrillMissed && (
-            <button type="button" onClick={() => onDrillMissed(missed)} style={TAP} className={PRIMARY}>
+            <button type="button" onClick={() => onDrillMissed(missed, !result)} style={TAP} className={PRIMARY}>
               {drillMissedLabel(missed.length)}
             </button>
           )}

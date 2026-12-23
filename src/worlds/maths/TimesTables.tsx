@@ -109,7 +109,7 @@ export function TableFamilyScreen({ family, profileId, keep: givenKeep, facts: g
   const [records, setRecords] = useState<FactsKept['facts']>({});
   const [extent, setExtent] = useState<Extent>(DEFAULT_EXTENT);
   // A place held for this screen (a tutor's "go" to one table) opens it on Learn, Drill or Fill; a screen opened by hand shows the list.
-  const [at, setAt] = useState<{ mode: Exclude<TimesTablesMode, 'list' | 'facts'>; table: number; ring?: string; lit?: number[]; only?: string[] } | null>(() => {
+  const [at, setAt] = useState<{ mode: Exclude<TimesTablesMode, 'list' | 'facts'>; table: number; ring?: string; lit?: number[]; only?: string[]; alone?: boolean } | null>(() => {
     const place = peekPlace(family);
     return place.mode !== 'list' && place.mode !== 'facts' && place.table !== undefined
       ? { mode: place.mode, table: place.table, ...(place.ring ? { ring: place.ring } : {}), ...(place.lit ? { lit: place.lit } : {}) }
@@ -250,11 +250,11 @@ export function TableFamilyScreen({ family, profileId, keep: givenKeep, facts: g
             lit={at.lit}
             need={need}
             speak={speak}
-            onTry={(rows) => setAt({ mode: 'drill', table: at.table, only: rows.map((row) => rowLabel(family, at.table, row)) })}
+            onTry={(rows) => setAt({ mode: 'drill', table: at.table, only: rows.map((row) => rowLabel(family, at.table, row)), alone: true })}
             onDone={leave}
           />
         )}
-        {levels !== null && at?.mode === 'drill' && <TableDrill key={at.only?.join() ?? 'all'} family={family} table={at.table} keep={keep} ringed={at.ring} only={at.only} facts={facts} earn={earn} onDone={leave} />}
+        {levels !== null && at?.mode === 'drill' && <TableDrill key={at.only?.join() ?? 'all'} family={family} table={at.table} keep={keep} ringed={at.ring} only={at.only} alone={at.alone} facts={facts} earn={earn} onDone={leave} />}
         {levels !== null && at?.mode === 'time' && (
           <TableTimed
             family={family}
@@ -264,7 +264,7 @@ export function TableFamilyScreen({ family, profileId, keep: givenKeep, facts: g
             clock={clock}
             speak={sayIt}
             earn={earn}
-            onDrillMissed={(rows) => setAt({ mode: 'drill', table: at.table, only: rows })}
+            onDrillMissed={(rows, unasked) => setAt({ mode: 'drill', table: at.table, only: rows, alone: unasked })}
             onDone={leave}
           />
         )}
@@ -449,7 +449,7 @@ interface LearnProps {
   /** The line over the chart: what is left to solid. */
   need: ReactNode;
   speak?: (text: string) => Promise<void>;
-  /** "Try them for real": Drill on those rows alone. */
+  /** "Try them for real": Drill that holds those rows and no other. */
   onTry: (rows: readonly number[]) => void;
   onDone: () => void;
 }

@@ -1,7 +1,8 @@
 // tests/e2e/phone/learn-cards.spec.ts: Learn's cards (mw-r3lxnc9.1; docs/times-tables-path.md, "2. Learn") on three phones, 360x740, 390x844 and 412x915, in a real browser, on the built app (the
 // config's preview, the phone project). A child with ×3 and ×12 open walks the cards of ×3 from the first to the end, "Not yet" once; every card and the end fit with nothing to scroll and
 // nothing under the Ask button, the large buttons are at least a tap target, and the card is the same height throughout. Then the widest picture (4 × 12), the tallest (12 × 1) and the longest fact (12 × 12) fit too. Shots, for
-// each width: shots/learn-cards-<width>-show, -ask, -flipped and -end.png (and -empty, -widest, -tallest and -most).
+// each width: shots/learn-cards-<width>-show, -ask, -flipped and -end.png (and -empty, -widest, -tallest, -most and -drill).
+// Last, "Try them for real" on ×3 (mw-r3lxnc9.8): the Drill's three rows are in the window, and with a row open its number tiles are.
 //
 // Run: npm run test:phone -- learn-cards (it builds the app and serves it on this worktree's own port).
 import { expect, test, type Page } from '@playwright/test';
@@ -68,6 +69,22 @@ async function cardFits(page: Page, what: string, heights: Set<number>): Promise
   }
   heights.add(Math.round(seen.card.height));
   expect([...heights], `${what}: the card is the height of every card before it`).toHaveLength(1);
+}
+
+/** Every one of the `count` elements is whole inside the window and above the Ask button. */
+async function inWindow(page: Page, selector: string, count: number, what: string): Promise<void> {
+  await atRest(page);
+  const ask = (await page.getByRole('button', { name: 'Ask the tutor' }).boundingBox())!;
+  const found = page.locator(selector);
+  await expect(found).toHaveCount(count);
+  const width = page.viewportSize()!.width;
+  for (const element of await found.all()) {
+    const box = (await element.boundingBox())!;
+    expect(box.x, `${what}: inside the window`).toBeGreaterThanOrEqual(0);
+    expect(box.x + box.width, `${what}: inside the window`).toBeLessThanOrEqual(width);
+    expect(box.y, `${what}: inside the window`).toBeGreaterThanOrEqual(0);
+    expect(box.y + box.height, `${what}: above the Ask button`).toBeLessThanOrEqual(ask.y);
+  }
 }
 
 /** A large button is at least the tap target the app sets, both ways. */
@@ -179,6 +196,26 @@ for (const size of [
       await button('Flip').click();
       await fits(`${text}, flipped`);
       await button('I got it').click();
+    }
+
+    // --- "Try them for real" (mw-r3lxnc9.8): Drill holds the three rows and no other, all in the window; with a row open, the number tiles are ---
+    await page.getByRole('button', { name: 'Go back' }).click();
+    await button('Learn the ×3 table').click();
+    for (let got = 0; got < 6; got += 1) {
+      if ((await button('My turn').count()) > 0) await button('My turn').click();
+      await button('Flip').click();
+      await button('I got it').click();
+    }
+    await button('Try them for real').click();
+    const rows = page.getByRole('list', { name: 'Drill the 3 times table' }).getByRole('listitem');
+    await expect(rows).toHaveText(['3 × 0= ?', '3 × 1= ?', '3 × 2= ?']);
+    await inWindow(page, '[data-testid^="row-"]', 3, 'Drill, as it opens');
+    await keepShot('drill');
+    // a row opened: its number tiles, Check and Not sure (the answer form is taller than what is left for the rows, as from every door to Drill)
+    await page.getByTestId('row-3 × 0').getByRole('button').click();
+    await expect(page.getByTestId('answer-zone')).toBeVisible();
+    for (const name of ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0', 'Check', 'Not sure']) {
+      await expect(button(name)).toBeInViewport({ ratio: 1 });
     }
     expect(pageErrors).toEqual([]);
   });
