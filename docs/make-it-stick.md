@@ -37,6 +37,7 @@ His words (Postern general, 2026-12-23 14:13Z to 14:22Z, six messages), cut to t
 - [The numbers, in one constant](#the-numbers-in-one-constant)
 - [Build stories](#build-stories)
 - [The team, and the argument against](#the-team-and-the-argument-against)
+  - [The argument against, and what it changed](#the-argument-against-and-what-it-changed)
 - [Decisions for the Governor](#decisions-for-the-governor)
 - [Not in this design](#not-in-this-design)
 - [Found on the way](#found-on-the-way)
