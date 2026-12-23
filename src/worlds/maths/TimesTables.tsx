@@ -3,7 +3,8 @@
 // solid; a table that is not open says what it waits for ("Opens when x3 is solid"). Tries are kept for a table, not a fact (maths-store.ts), so the chips
 // (Any, Solid and frontier, Solid only) work on the list of tables, and every row of a table shares its standing. Learn opens on cards, three facts and one big card at a
 // time (learn-cards.tsx, mw-r3lxnc9.1); the study chart, the 13 facts of a table with their products, a tap on a row says it out loud (the Governor's decision, 2026-12-03: Learn
-// shows the products, and every tutor link lands in Drill), is one tap away, and is what Learn opens on for lit rows and for a table with nothing left to learn. "Playground" at the end of the list's heading row is the second door into the playground (docs/times-tables-playground.md), with no miss to earn it.
+// shows the products, and every tutor link lands in Drill), is one tap away, and is what Learn opens on for lit rows and for a table with nothing left to learn.
+// "Playground" at the end of the list's heading row is the second door into the playground (docs/times-tables-playground.md), with no miss to earn it.
 // The standing of a table is learn-kit/table's (standingOf over the levels levelsOf reads from the keep); nothing new is stored.
 // It is the screen of any table family (TableFamilyScreen; docs/kestrel-home.md, One screen for any family): the family's tables, rows, signs and words are its data, its
 // progress is read through the lens (family-store.ts), and TimesTables is its binding to the times family. Drill, Fill and Time me take the family too (story family-practice).
