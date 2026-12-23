@@ -254,3 +254,43 @@ describe("after a tap the old version will not let go ('stuck')", () => {
     expect(getUpdateState()).toBe('stuck');
   });
 });
+
+// mw-mr4xgrw.119: after the tap, while the new worker takes over, About's button still read Update now and was enabled.
+// Keep this last in the file: a tap made here is remembered by pwa-kit for the rest of the module's life, and a page that
+// made the tap itself is never 'stuck'.
+describe("while the update is under way ('updating')", () => {
+  const waiting = { state: 'installed' as ServiceWorkerState, postMessage: vi.fn(), addEventListener: () => {} };
+  const registration = {
+    waiting,
+    installing: null,
+    active: null,
+    update: async () => undefined,
+    addEventListener: () => {},
+    removeEventListener: () => {},
+  };
+  const newer = APP_VERSION.replace(/\d+$/, (patch) => String(Number(patch) + 1));
+  const news = [{ version: newer, date: '2026-12-23', story: 'mw-x', kind: 'fixed' as const, text: 'A fix.' }];
+  let stop: () => void;
+
+  beforeEach(async () => {
+    sessionStorage.clear();
+    const container = { controller: {}, addEventListener: () => {}, removeEventListener: () => {} };
+    ({ stop } = startUpdates(registration, { container, reload: () => {}, read: async () => news }));
+    await act(async () => {});
+  });
+
+  afterEach(() => {
+    cleanup(); // unmount first: stop() puts the state back to 'none'
+    stop();
+    sessionStorage.clear();
+  });
+
+  it("About's button says Updating… and is disabled, as the bar's is", async () => {
+    render(<AboutScreen onBack={() => {}} fetchFn={changelogFetch()} registration={registration} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Check for updates' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Update now' }));
+    expect(getUpdateState()).toBe('updating');
+    expect(screen.getByRole('button', { name: 'Updating…' })).toBeDisabled();
+    expect(screen.queryByRole('button', { name: 'Update now' })).toBeNull();
+  });
+});

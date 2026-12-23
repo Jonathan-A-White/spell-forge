@@ -1,7 +1,8 @@
 // src/features/about/WhatsNewSection.tsx: About's version row (mw-vmx5cb.3): the What's new button (pwa-kit's sheet,
 // every version in public/changelog.json) and Check for updates, which asks the service worker for a new build. A build
-// it finds is offered as Update now here and in the grown-up bar (src/features/update). While the update is 'stuck' both
-// say the same plain words and offer nothing to tap (mw-mr4xgrw.109).
+// it finds is offered as Update now here and in the grown-up bar (src/features/update). While it is 'updating' both say
+// Updating… on a disabled button (mw-mr4xgrw.119); while it is 'stuck' both say the same plain words and offer nothing to
+// tap (mw-mr4xgrw.109).
 import { useState, type ReactNode } from 'react';
 import { applyUpdate, useUpdateState } from 'pwa-kit/app-update';
 import { CheckForUpdates, WhatsNewSheet, useChangelog, type UpdateRegistration } from 'pwa-kit/whats-new';
@@ -25,7 +26,8 @@ const BUTTON_CLASS =
 export function WhatsNewSection({ fetchFn, registration, versionNote }: WhatsNewSectionProps) {
   const entries = useChangelog(import.meta.env.BASE_URL, fetchFn);
   const [open, setOpen] = useState(false);
-  const stuck = useUpdateState() === 'stuck';
+  const state = useUpdateState();
+  const updating = state === 'updating';
   return (
     <section>
       <h2 className="text-sm font-bold text-sf-muted uppercase tracking-wider mb-3">Updates</h2>
@@ -40,13 +42,18 @@ export function WhatsNewSection({ fetchFn, registration, versionNote }: WhatsNew
         <CheckForUpdates
           registration={registration}
           updateReady={
-            stuck ? (
+            state === 'stuck' ? (
               <span>{UPDATE_STUCK_WORDS}</span>
             ) : (
               <>
                 <span>Update ready</span>{' '}
-                <button type="button" className="text-sf-primary underline font-bold" onClick={applyUpdate}>
-                  Update now
+                <button
+                  type="button"
+                  className="text-sf-primary underline font-bold disabled:opacity-70"
+                  onClick={applyUpdate}
+                  disabled={updating}
+                >
+                  {updating ? 'Updating…' : 'Update now'}
                 </button>
               </>
             )
