@@ -1,12 +1,16 @@
-// src/worlds/maths/learn-cards.ts — The rules of Learn's cards (docs/times-tables-path.md, "2. Learn"; mw-r3lxnc9.1): which three facts of a table he meets, and the run of one big card at a
+// src/worlds/maths/learn-cards.ts — The rules of Learn's cards (docs/times-tables-path.md, "2. Learn"; mw-r3lxnc9.1): which facts of a table he meets, three at most (those he does not know,
+// look-alikes apart: docs/make-it-stick.md, decision 2; meet-pick.ts picks them), and the run of one big card at a
 // time: shown, asked with the answer hidden, flipped, and marked by himself. Each fact is got once, then the three are asked again in another order and got again. Pure code: no React,
 // no storage, no clock, and nothing of any one family (it takes a RoundsFamily), so it can be lifted into learn-kit. Nothing here is written anywhere: he marks himself, so it proves nothing.
 
-import type { RoundsFamily, RowMark } from '../../learn/table-family';
+import { factKey, pickNew, type FactRecords, type RoundsFamily, type RowMark } from '../../learn/table-family';
 import { rowLabel } from './times-tables-list.ts';
 
 /** How many facts one run of the cards holds: a child holds three or four new things at once. */
 export const CARDS_AT_A_TIME = 3;
+
+/** The most digit pairs two facts may share and still be met together (meet-pick.ts, `alike`). */
+export const CARDS_ALIKE_MOST = 2;
 
 export const NOW_YOU_LABEL = 'Now you say it.';
 export const MY_TURN_LABEL = 'My turn';
@@ -21,7 +25,7 @@ export const DONE_LABEL = 'Done';
 
 /** The line the cards end on: what he did, in a count that is true. */
 export const workedOn = (facts: number): string => `You worked on ${facts} ${facts === 1 ? 'fact' : 'facts'}.`;
-/** The way on to the next ones: '3 more', or '1 more' when one row is left. */
+/** The way on to the next ones: '3 more', or fewer when fewer are left to meet together. */
 export const moreLabel = (facts: number): string => `${facts} more`;
 
 /** A fact with its answer hidden: '3 × 4 = ?', and with it: '3 × 4 = 12'. */
@@ -38,7 +42,7 @@ export type CardStep = 'show' | 'ask' | 'flipped' | 'look';
 export type CardTap = 'my-turn' | 'flip' | 'got-it' | 'not-yet' | 'next';
 
 export interface CardRun {
-  /** The rows of this run, in the family's order. */
+  /** The rows of this run, in the order they are met. */
   readonly rows: readonly number[];
   /** The rows of the runs before it in this sitting: "3 more" passes them by. */
   readonly before: readonly number[];
@@ -60,18 +64,31 @@ interface Marks {
   readonly rows?: Readonly<Record<string, RowMark | undefined>>;
 }
 
-/** The rows the next cards are of: the first three, in the family's order, that have no mark or are to be looked at again, passing by the rows already seen. */
-export function rowsToLearn(family: RoundsFamily, path: Marks, seen: readonly number[] = []): number[] {
-  return family.rows.filter((row) => !seen.includes(row) && (path.rows?.[String(row)] ?? 'missed') === 'missed').slice(0, CARDS_AT_A_TIME);
+/** What is known of him, for the pick: the table the cards are of, what he has shown of each fact and the tables that are solid. */
+export interface Knows {
+  readonly table: number;
+  readonly records: FactRecords;
+  readonly solid: readonly number[];
+}
+
+/**
+ * The rows the next cards are of, passing by the rows already seen. With `knows`, a pick of the facts he does not know, unlike each other and unlike
+ * those seen (meet-pick.ts); without it, the first three rows, in the family's order, that have no mark or are to be looked at again.
+ */
+export function rowsToLearn(family: RoundsFamily, path: Marks, seen: readonly number[] = [], knows?: Knows): number[] {
+  if (!knows) return family.rows.filter((row) => !seen.includes(row) && (path.rows?.[String(row)] ?? 'missed') === 'missed').slice(0, CARDS_AT_A_TIME);
+  const { table, records, solid } = knows;
+  const learning = seen.map((row) => factKey(family, table, row));
+  return pickNew(family, table, { records, marks: path.rows ?? {}, solid, learning, count: CARDS_AT_A_TIME, alikeMost: CARDS_ALIKE_MOST });
 }
 
 export const startCards = (rows: readonly number[], before: readonly number[] = []): CardRun => ({ rows, before, queue: rows, step: 'show', got: [], shown: rows.slice(0, 1), again: false, dealt: true });
 
 /** The rows after this run's: what "3 more" would bring. */
-export const rowsAfter = (family: RoundsFamily, path: Marks, run: CardRun): number[] => rowsToLearn(family, path, [...run.before, ...run.rows]);
+export const rowsAfter = (family: RoundsFamily, path: Marks, run: CardRun, knows?: Knows): number[] => rowsToLearn(family, path, [...run.before, ...run.rows], knows);
 
 /** The run of the rows after this one's. */
-export const moreCards = (family: RoundsFamily, path: Marks, run: CardRun): CardRun => startCards(rowsAfter(family, path, run), [...run.before, ...run.rows]);
+export const moreCards = (family: RoundsFamily, path: Marks, run: CardRun, knows?: Knows): CardRun => startCards(rowsAfter(family, path, run, knows), [...run.before, ...run.rows]);
 
 export const cardsOver = (run: CardRun): boolean => run.queue.length === 0;
 

@@ -3,7 +3,7 @@
 //   1 tick   Grown-ups > Math: where to start (Times tables), then Math: Times tables, tick x4            shots/demo-times-tables-1-tick.png
 //   2 tile   Home > the Times tables tile                                                                  shots/demo-times-tables-2-tile.png
 //   3 list   the list: x4 learning, x5 locked with its reason                                              shots/demo-times-tables-3-list.png
-//   4 Learn  Learn on x4: the first card, 4 × 0 = 0                                                        shots/demo-times-tables-4-learn.png
+//   4 Learn  Learn on x4: the first card, 4 × 1 = 4                                                        shots/demo-times-tables-4-learn.png
 //   4b whole "See the whole table": 13 rows with their products                                            shots/demo-times-tables-4b-whole.png
 //   5 Drill  Drill on x4, answered by the number tiles                                                     shots/demo-times-tables-5-drill.png
 //   6 Fill   Fill on x4: a product tile placed in its row                                                  shots/demo-times-tables-6-fill.png
@@ -170,7 +170,7 @@ test('the times tables demo: tick, tile, list, Learn, Drill, Fill, a wrong 2 × 
   // --- 4 Learn: x4's first card, then its whole table, 13 rows with their products ---
   await page.getByRole('button', { name: 'Learn the ×4 table' }).click();
   await expect(page.getByRole('heading', { name: 'The 4 times table' })).toBeVisible();
-  await expect(page.getByTestId('learn-fact')).toHaveText('4 × 0 = 0');
+  await expect(page.getByTestId('learn-fact')).toHaveText('4 × 1 = 4');
   await step(page, '4-learn');
   await page.getByRole('button', { name: 'See the whole table' }).click();
   const rows = page.getByRole('list', { name: 'The 4 times table' }).getByRole('listitem');

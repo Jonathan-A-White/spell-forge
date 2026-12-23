@@ -1,10 +1,11 @@
 // tests/unit/learn-cards.test.tsx: Learn opens on cards, three facts and one big card at a time (mw-r3lxnc9.1; docs/times-tables-path.md, "2. Learn"): which three, the card shown and said by
 // itself, asked with its answer nowhere in the page, flipped, "Not yet", the second asking in another order, the end and its ways on; that a run writes nothing; and the same cards on a family
 // that is not times. The rules alone are learn-cards.ts, tried first.
+import { nextReview } from 'learn-kit/graph';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { TIMES, type MathsFamily } from '../../src/learn/maths';
-import type { RowMark } from '../../src/learn/table-family';
+import { factsOfTable, type RowMark } from '../../src/learn/table-family';
 import { memoryFactStore } from '../../src/worlds/maths/fact-store';
 import { cardsOver, rowsToLearn, startCards, tapCard, type CardRun, type CardTap } from '../../src/worlds/maths/learn-cards.ts';
 import { memoryKeep, type MathsKept } from '../../src/worlds/maths/maths-store';
@@ -126,30 +127,31 @@ describe('the rules of the cards', () => {
 });
 
 describe('AC1: Learn opens on one card', () => {
-  it('shows 3 × 0 with its answer, no list of 13 rows, and has said it once with no tap', async () => {
+  it('shows 3 × 1 with its answer, no list of 13 rows, and has said it once with no tap', async () => {
     await learn();
     expect(screen.getAllByTestId('learn-card')).toHaveLength(1);
-    expect(screen.getByTestId('learn-fact')).toHaveTextContent('3 × 0 = 0');
+    expect(screen.getByTestId('learn-fact')).toHaveTextContent('3 × 1 = 3');
     expect(screen.queryByRole('list')).toBeNull();
     expect(screen.queryAllByRole('listitem')).toHaveLength(0);
-    expect(said).toEqual(['3 times 0 is 0', 'Now you say it.']);
+    expect(said).toEqual(['3 times 1 is 3', 'Now you say it.']);
     expect(screen.getByText('Now you say it.')).toBeInTheDocument();
     // a tap says it again
     await tapTheCard();
-    expect(said).toEqual(['3 times 0 is 0', 'Now you say it.', '3 times 0 is 0']);
+    expect(said).toEqual(['3 times 1 is 3', 'Now you say it.', '3 times 1 is 3']);
   });
 
   it('draws the fact in coins, as many as it is, and no more coins than none for 3 × 0', async () => {
-    await learn(allBut(4, 7, 12));
+    await learn(allBut(4, 6, 9));
     const coins = () => card().querySelectorAll('[data-coin]');
     expect(coins()).toHaveLength(12);
     expect(screen.getByRole('img', { name: '3 rows of 4 coins' })).toBeInTheDocument();
     await getIt();
-    expect(coins()).toHaveLength(21);
+    expect(coins()).toHaveLength(18);
     await getIt();
-    expect(coins()).toHaveLength(36);
+    expect(coins()).toHaveLength(27);
     cleanup();
-    await learn();
+    // 3 × 0 is taught only to a child who has missed it
+    await learn(undefined, undefined, memoryFactStore({ facts: { '0x3': { last: [false], review: nextReview(undefined, false, 0) } }, times: {} }));
     expect(coins()).toHaveLength(0);
     expect(screen.getByRole('img', { name: '3 empty rows, no coins' })).toBeInTheDocument();
   });
@@ -352,10 +354,10 @@ describe('AC5: the end, and nothing written', () => {
     await learn(allBut(1, 2, 4, 6, 7, 8, 11));
     await run();
     await tap('3 more');
-    expect(screen.getByTestId('learn-fact')).toHaveTextContent('3 × 6 = 18');
+    expect(screen.getByTestId('learn-fact')).toHaveTextContent('3 × 11 = 33');
     await run();
     await tap('1 more');
-    expect(screen.getByTestId('learn-fact')).toHaveTextContent('3 × 11 = 33');
+    expect(screen.getByTestId('learn-fact')).toHaveTextContent('3 × 4 = 12');
     await getIt();
     await getIt();
     expect(screen.getByText('You worked on 1 fact.')).toBeInTheDocument();
@@ -392,9 +394,9 @@ describe('mw-r3lxnc9.8: Drill from the cards’ end holds only the three', () =>
 
   it('AC1: after "Try them for real" on ×3 with no marks there are three rows and no other answer, in text or label', async () => {
     await toDrill();
-    expect(drillRows().map((row) => row.dataset.testid)).toEqual(['row-3 × 0', 'row-3 × 1', 'row-3 × 2']);
+    expect(drillRows().map((row) => row.dataset.testid)).toEqual(['row-3 × 1', 'row-3 × 2', 'row-3 × 3']);
     expect(screen.queryByRole('img', { name: /right/i })).toBeNull();
-    for (let row = 3; row <= 12; row += 1) {
+    for (const row of [0, 4, 5, 6, 7, 8, 9, 10, 11, 12]) {
       const product = new RegExp(`\\b${3 * row}\\b`);
       expect(screen.getByRole('list', { name: 'Drill the 3 times table' }).textContent).not.toMatch(product);
       expect(document.body.textContent).not.toContain(`3 × ${row}`);
@@ -406,7 +408,7 @@ describe('mw-r3lxnc9.8: Drill from the cards’ end holds only the three', () =>
   it('AC2: the three answered right end the round as Drill’s round ends, and write what they wrote before', async () => {
     const { keep, facts } = await toDrill();
     const before = JSON.stringify(await keep.load());
-    for (const [label, product] of [['3 × 0', '0'], ['3 × 1', '3'], ['3 × 2', '6']] as const) await answer(label, product);
+    for (const [label, product] of [['3 × 1', '3'], ['3 × 2', '6'], ['3 × 3', '9']] as const) await answer(label, product);
     expect(screen.getByTestId('score')).toHaveTextContent('3 right, 0 missed');
     expect(screen.getByText('All done!')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Start again' })).toBeInTheDocument();
@@ -417,16 +419,42 @@ describe('mw-r3lxnc9.8: Drill from the cards’ end holds only the three', () =>
 
   it('"Start again" and "Drill the ones I missed" bring no other row', async () => {
     await toDrill();
-    await act(async () => void fireEvent.click(within(screen.getByTestId('row-3 × 0')).getByRole('button')));
+    await act(async () => void fireEvent.click(within(screen.getByTestId('row-3 × 1')).getByRole('button')));
     await tap('Not sure');
-    await answer('3 × 1', '3');
     await answer('3 × 2', '6');
+    await answer('3 × 3', '9');
     await tap('Drill the ones I missed (1)');
-    expect(drillRows().map((row) => row.dataset.testid)).toEqual(['row-3 × 0', 'row-3 × 1', 'row-3 × 2']);
-    await answer('3 × 0', '0');
+    expect(drillRows().map((row) => row.dataset.testid)).toEqual(['row-3 × 1', 'row-3 × 2', 'row-3 × 3']);
+    await answer('3 × 1', '3');
     await tap('Start again');
-    expect(drillRows().map((row) => row.dataset.testid)).toEqual(['row-3 × 0', 'row-3 × 1', 'row-3 × 2']);
+    expect(drillRows().map((row) => row.dataset.testid)).toEqual(['row-3 × 1', 'row-3 × 2', 'row-3 × 3']);
     expect(drillRows().map((row) => row.dataset.state)).toEqual(['blank', 'blank', 'blank']);
+  });
+});
+
+describe('mw-r3lxnc9.9: the cards teach the facts he does not know, look-alikes apart', () => {
+  const YES = Array.from({ length: 5 }, () => true);
+  /** ×3 open with ×1, ×2, ×5 and ×10 solid. */
+  const solidKeep = () => memoryKeep({ placement: null, tries: {}, tables: [1, 2, 3, 5, 10], tableTries: { '1': YES, '2': YES, '5': YES, '10': YES } });
+
+  it('opens on 3 × 3, not 3 × 0, and its next cards begin with 3 × 9', async () => {
+    await learn(undefined, solidKeep());
+    expect(factOn()).toBe('3 × 3');
+    const met: string[] = [];
+    for (let i = 0; i < 6; i += 1) {
+      met.push(factOn());
+      await getIt();
+    }
+    expect(met.slice(0, 3)).toEqual(['3 × 3', '3 × 4', '3 × 6']);
+    await tap('2 more');
+    expect(factOn()).toBe('3 × 9');
+  });
+
+  it('opens the chart when every fact of the table is at know it', async () => {
+    const facts = memoryFactStore({ facts: Object.fromEntries(factsOfTable(TIMES, 3).map((key) => [key, { last: [true], review: nextReview(undefined, true, 0) }])), times: {} });
+    await learn(undefined, solidKeep(), facts);
+    expect(screen.queryByTestId('learn-card')).toBeNull();
+    expect(screen.getByRole('list', { name: 'The 3 times table' })).toBeInTheDocument();
   });
 });
 

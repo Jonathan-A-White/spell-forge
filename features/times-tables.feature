@@ -62,8 +62,8 @@ Feature: The Times tables screen
     Given a child whose grown-up has opened the tables "1, 2, 3 and 4"
     When the Times tables screen opens
     And Learn is tapped on x4
-    Then one card shows "4 × 0 = 0" and no rows are listed
-    And "4 times 0 is 0" and "Now you say it." are said out loud, with no tap
+    Then one card shows "4 × 1 = 4" and no rows are listed
+    And "4 times 1 is 4" and "Now you say it." are said out loud, with no tap
 
   Scenario: AC3: My turn hides the answer, and the flip brings it back
     Given a child whose grown-up has opened the tables "1, 2, 3 and 4", and who knows 4 × 0 to 4 × 6
@@ -81,7 +81,7 @@ Feature: The Times tables screen
     And he gets each of the three facts twice
     Then the cards end with "You worked on 3 facts."
     When "Try them for real" is tapped on the card
-    Then Drill asks only "4 × 7", "4 × 8" and "4 × 9"
+    Then Drill asks only "4 × 7", "4 × 9" and "4 × 10"
 
   Scenario: AC3: The whole table of Learn shows 13 rows with their products
     Given a child whose grown-up has opened the tables "1, 2, 3 and 4"

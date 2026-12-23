@@ -120,19 +120,20 @@ for (const size of [
     const keepShot = async (name: string): Promise<void> => shot(page, `learn-cards-${size.width}-${name}`);
     const button = (name: string) => page.getByRole('button', { name, exact: true });
 
-    // --- the first fact of ×3, three empty rows; "Not yet" shows it once more, and it comes back after the next one ---
+    // --- the first fact of ×3, 3 × 1 (3 × 0 is a rule, not taught), three rows of one coin; "Not yet" shows it once more, and it comes back after the next one ---
     await button('Learn the ×3 table').click();
-    await expect(fact).toHaveText('3 × 0 = 0');
+    await expect(fact).toHaveText('3 × 1 = 3');
     await expect(page.getByRole('listitem')).toHaveCount(0);
+    await expect(page.locator('[data-coin]')).toHaveCount(3);
     await isLarge(page, 'My turn');
     await fits('the first card');
     await keepShot('empty');
     await button('My turn').click();
-    await expect(fact).toHaveText('3 × 0 = ?');
+    await expect(fact).toHaveText('3 × 1 = ?');
     await isLarge(page, 'Flip');
     await fits('asked');
     await page.getByTestId('learn-card').click();
-    await expect(fact).toHaveText('3 × 0 = 0');
+    await expect(fact).toHaveText('3 × 1 = 3');
     await isLarge(page, 'I got it');
     await isLarge(page, 'Not yet');
     await fits('flipped');
@@ -140,7 +141,7 @@ for (const size of [
     await isLarge(page, 'Next');
     await fits('once more');
     await button('Next').click();
-    await expect(fact).toHaveText('3 × 1 = 3');
+    await expect(fact).toHaveText('3 × 2 = 6');
 
     // --- the rest: each got once, then all three again ---
     for (let got = 0; got < 6; got += 1) {
@@ -160,19 +161,19 @@ for (const size of [
 
     // --- "3 more": a fact with coins, the pictures of the closing comment ---
     await button('3 more').click();
-    await expect(fact).toHaveText('3 × 3 = 9');
+    await expect(fact).toHaveText('3 × 5 = 15');
     await button('My turn').click();
     await button('Flip').click();
     await button('I got it').click();
-    await expect(fact).toHaveText('3 × 4 = 12');
-    await expect(page.locator('[data-coin]')).toHaveCount(12);
-    await fits('3 × 4 shown');
+    await expect(fact).toHaveText('3 × 8 = 24');
+    await expect(page.locator('[data-coin]')).toHaveCount(24);
+    await fits('3 × 8 shown');
     await keepShot('show');
     await button('My turn').click();
-    await fits('3 × 4 asked');
+    await fits('3 × 8 asked');
     await keepShot('ask');
     await button('Flip').click();
-    await fits('3 × 4 flipped');
+    await fits('3 × 8 flipped');
     await keepShot('flipped');
 
     // --- the widest picture, the tallest, and the longest fact with the most coins ---
@@ -208,11 +209,11 @@ for (const size of [
     }
     await button('Try them for real').click();
     const rows = page.getByRole('list', { name: 'Drill the 3 times table' }).getByRole('listitem');
-    await expect(rows).toHaveText(['3 × 0= ?', '3 × 1= ?', '3 × 2= ?']);
+    await expect(rows).toHaveText(['3 × 1= ?', '3 × 2= ?', '3 × 3= ?']);
     await inWindow(page, '[data-testid^="row-"]', 3, 'Drill, as it opens');
     await keepShot('drill');
     // a row opened: its number tiles, Check and Not sure (the answer form is taller than what is left for the rows, as from every door to Drill)
-    await page.getByTestId('row-3 × 0').getByRole('button').click();
+    await page.getByTestId('row-3 × 1').getByRole('button').click();
     await expect(page.getByTestId('answer-zone')).toBeVisible();
     for (const name of ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0', 'Check', 'Not sure']) {
       await expect(button(name)).toBeInViewport({ ratio: 1 });

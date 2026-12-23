@@ -48,7 +48,7 @@ import { makeSolidLabel, redRowsLabel } from './solid-round';
 import { TableDrill } from './times-table-drill';
 import { TableFill } from './times-table-fill';
 import { LearnCards } from './learn-cards.tsx';
-import { BACK_TO_CARDS_LABEL, moreCards, rowsAfter, rowsToLearn, startCards, type CardRun } from './learn-cards.ts';
+import { BACK_TO_CARDS_LABEL, moreCards, rowsAfter, rowsToLearn, startCards, type CardRun, type Knows } from './learn-cards.ts';
 import { TableTimed } from './times-table-timed';
 import type { MathsEarn } from './maths-earnings';
 import { Playground, type Fact } from './playground';
@@ -247,6 +247,8 @@ export function TableFamilyScreen({ family, profileId, keep: givenKeep, facts: g
             family={family}
             table={at.table}
             path={paths[tableKey(family, at.table)] ?? {}}
+            records={records}
+            levels={levels}
             lit={at.lit}
             need={need}
             speak={speak}
@@ -445,6 +447,9 @@ interface LearnProps {
   table: number;
   /** The table's marks: the cards are of the rows with none, or to be looked at again. */
   path: NonNullable<FamilyPart['tablePath']>[string];
+  /** What he has shown of each fact, and each table's level: the cards are of facts he does not know. */
+  records: FactsKept['facts'];
+  levels: Levels;
   lit?: readonly number[];
   /** The line over the chart: what is left to solid. */
   need: ReactNode;
@@ -454,10 +459,11 @@ interface LearnProps {
   onDone: () => void;
 }
 
-/** Learn: the cards of the first three rows still to learn, and the whole table one tap away. Lit rows, or a table with none left to learn, open on the whole table. It writes nothing. */
-function Learn({ family, table, path, lit = [], need, speak, onTry, onDone }: LearnProps) {
+/** Learn: the cards of up to three facts still to learn, and the whole table one tap away. Lit rows, or a table with none left to learn, open on the whole table. It writes nothing. */
+function Learn({ family, table, path, records, levels, lit = [], need, speak, onTry, onDone }: LearnProps) {
+  const knows: Knows = { table, records, solid: family.tables.filter((t) => levels.get(needOf(family, t)) === 'solid') };
   const [run, setRun] = useState<CardRun | null>(() => {
-    const rows = lit.length > 0 ? [] : rowsToLearn(family, path);
+    const rows = lit.length > 0 ? [] : rowsToLearn(family, path, [], knows);
     return rows.length > 0 ? startCards(rows) : null;
   });
   // a look at the whole table keeps his place in the cards
@@ -483,8 +489,8 @@ function Learn({ family, table, path, lit = [], need, speak, onTry, onDone }: Le
       run={run}
       onRun={setRun}
       speak={sayIt}
-      more={rowsAfter(family, path, run).length}
-      onMore={() => setRun(moreCards(family, path, run))}
+      more={rowsAfter(family, path, run, knows).length}
+      onMore={() => setRun(moreCards(family, path, run, knows))}
       onTry={onTry}
       onWholeTable={() => setWhole(true)}
       onDone={onDone}

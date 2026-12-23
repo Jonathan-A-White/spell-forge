@@ -154,7 +154,7 @@ test('the Times tables screen: the list, its chips, a lock with its reason and L
   // --- Learn on x3: one card (learn-cards.spec.ts walks them), and the whole table a tap away: 13 rows with their products ---
   await page.getByRole('button', { name: 'Learn the ×3 table' }).click();
   await expect(page.getByRole('heading', { name: 'The 3 times table' })).toBeVisible();
-  await expect(page.getByTestId('learn-fact')).toHaveText('3 × 0 = 0');
+  await expect(page.getByTestId('learn-fact')).toHaveText('3 × 2 = 6'); // ×1 is solid here, so 3 × 1 is taken as known
   await page.getByRole('button', { name: 'See the whole table' }).click();
   const rows = page.getByRole('list', { name: 'The 3 times table' }).getByRole('listitem');
   await expect(rows).toHaveCount(13);

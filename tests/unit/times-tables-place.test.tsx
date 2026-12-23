@@ -90,7 +90,7 @@ describe('TimesTables at a held place', () => {
         keep: memoryKeep({ placement: null, tries: {}, tables: [1, 2, 3, 4] }),
       }),
     );
-    expect(await screen.findByTestId('learn-fact')).toHaveTextContent('4 × 0 = 0');
+    expect(await screen.findByTestId('learn-fact')).toHaveTextContent('4 × 1 = 4');
     expect(screen.getByRole('heading', { name: 'The 4 times table' })).toBeInTheDocument();
     expect(screen.queryByRole('list', { name: 'Times tables' })).toBeNull();
   });
@@ -451,7 +451,7 @@ describe('Learn with lit rows', () => {
     holdPlace({ mode: 'learn', table, ...(lit ? { lit } : {}) });
     render(createElement(TimesTables, { keep: memoryKeep({ placement: null, tries: {}, tables: [1, 2, 3, 4] }) }));
     await screen.findByRole('heading', { name: `The ${table} times table` });
-    await screen.findAllByRole('button', { name: /× 0/ }); // the screen is drawn: a card or a row
+    await screen.findAllByRole('button', { name: /× [01]\b/ }); // the screen is drawn: a card (4 × 1) or a row
     // with no lit row Learn opens on its cards (learn-cards.test.tsx): the whole table is a tap away
     const whole = screen.queryByRole('button', { name: 'See the whole table' });
     if (whole) await act(async () => void fireEvent.click(whole));
