@@ -1,13 +1,13 @@
 // src/worlds/maths/TimesTables.tsx — The Times tables screen (Kestrel, mw-g2cslw4): the tables ×0 to ×12 in a list, each solid, learning or locked, and Learn on
 // one table. What is open is the grown-up's: a table he has ticked (Grown-ups > Math: Times tables) is open, and the next opens by itself when the newest is
 // solid; a table that is not open says what it waits for ("Opens when x3 is solid"). Tries are kept for a table, not a fact (maths-store.ts), so the chips
-// (Any, Solid and frontier, Solid only) work on the list of tables, and every row of a table shares its standing. Learn is a study chart: the 13 facts of a
-// table with their products, and a tap on a row says it out loud (the Governor's decision, 2026-12-03: Learn shows the products, and every tutor link lands in
-// Drill). "Playground" at the end of the list's heading row is the second door into the playground (docs/times-tables-playground.md), with no miss to earn it.
+// (Any, Solid and frontier, Solid only) work on the list of tables, and every row of a table shares its standing. Learn opens on cards, three facts and one big card at a
+// time (learn-cards.tsx, mw-r3lxnc9.1); the study chart, the 13 facts of a table with their products, a tap on a row says it out loud (the Governor's decision, 2026-12-03: Learn
+// shows the products, and every tutor link lands in Drill), is one tap away, and is what Learn opens on for lit rows and for a table with nothing left to learn. "Playground" at the end of the list's heading row is the second door into the playground (docs/times-tables-playground.md), with no miss to earn it.
 // The standing of a table is learn-kit/table's (standingOf over the levels levelsOf reads from the keep); nothing new is stored.
 // It is the screen of any table family (TableFamilyScreen; docs/kestrel-home.md, One screen for any family): the family's tables, rows, signs and words are its data, its
 // progress is read through the lens (family-store.ts), and TimesTables is its binding to the times family. Drill, Fill and Time me take the family too (story family-practice).
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { DEFAULT_EXTENT, type Extent, type Levels } from 'learn-kit/table';
 import { sayWord } from '../../audio/speech';
@@ -32,6 +32,7 @@ import {
   lowerFirst,
   playgroundFact,
   needLine,
+  rowLabel,
   openTablesIn,
   redRowsOf,
   opensWhen,
@@ -45,6 +46,8 @@ import { clearPlace, peekPlace, type TimesTablesMode } from './times-tables-plac
 import { makeSolidLabel, redRowsLabel } from './solid-round';
 import { TableDrill } from './times-table-drill';
 import { TableFill } from './times-table-fill';
+import { LearnCards } from './learn-cards.tsx';
+import { BACK_TO_CARDS_LABEL, moreCards, rowsAfter, rowsToLearn, startCards, type CardRun } from './learn-cards.ts';
 import { TableTimed } from './times-table-timed';
 import type { MathsEarn } from './maths-earnings';
 import { Playground, type Fact } from './playground';
@@ -168,6 +171,12 @@ export function TableFamilyScreen({ family, profileId, keep: givenKeep, facts: g
   };
   const filling = levels !== null && at?.mode === 'fill';
   const back = () => (at === null && !square ? onBack?.() : leave());
+  // what is left to solid, over everything on one table but Learn's cards, which hold few words
+  const need = at !== null && (
+    <p className="text-sf-muted text-sm mb-3" data-testid="table-need">
+      {levels?.get(needOf(family, at.table)) === 'solid' ? 'Solid' : needLine(tries[tableKey(family, at.table)] ?? [], rule)}
+    </p>
+  );
 
   return (
     <div className={`min-h-screen bg-sf-bg p-4 ${filling ? 'h-full flex flex-col' : ''}`}>
@@ -231,12 +240,19 @@ export function TableFamilyScreen({ family, profileId, keep: givenKeep, facts: g
             onRedRows={onRedRows}
           />
         )}
-        {levels !== null && at !== null && (
-          <p className="text-sf-muted text-sm mb-3" data-testid="table-need">
-            {levels.get(needOf(family, at.table)) === 'solid' ? 'Solid' : needLine(tries[tableKey(family, at.table)] ?? [], rule)}
-          </p>
+        {levels !== null && at?.mode !== 'learn' && need}
+        {levels !== null && at?.mode === 'learn' && (
+          <Learn
+            family={family}
+            table={at.table}
+            path={paths[tableKey(family, at.table)] ?? {}}
+            lit={at.lit}
+            need={need}
+            speak={speak}
+            onTry={(rows) => setAt({ mode: 'drill', table: at.table, only: rows.map((row) => rowLabel(family, at.table, row)) })}
+            onDone={leave}
+          />
         )}
-        {levels !== null && at?.mode === 'learn' && <Learn family={family} table={at.table} lit={at.lit} speak={speak} />}
         {levels !== null && at?.mode === 'drill' && <TableDrill key={at.only?.join() ?? 'all'} family={family} table={at.table} keep={keep} ringed={at.ring} only={at.only} facts={facts} earn={earn} onDone={leave} />}
         {levels !== null && at?.mode === 'time' && (
           <TableTimed
@@ -423,13 +439,64 @@ function TableList({ family, rule, levels, tries, paths, extent, onExtent, onLea
   );
 }
 
+interface LearnProps {
+  family: MathsFamily;
+  table: number;
+  /** The table's marks: the cards are of the rows with none, or to be looked at again. */
+  path: NonNullable<FamilyPart['tablePath']>[string];
+  lit?: readonly number[];
+  /** The line over the chart: what is left to solid. */
+  need: ReactNode;
+  speak?: (text: string) => Promise<void>;
+  /** "Try them for real": Drill on those rows alone. */
+  onTry: (rows: readonly number[]) => void;
+  onDone: () => void;
+}
+
+/** Learn: the cards of the first three rows still to learn, and the whole table one tap away. Lit rows, or a table with none left to learn, open on the whole table. It writes nothing. */
+function Learn({ family, table, path, lit = [], need, speak, onTry, onDone }: LearnProps) {
+  const [run, setRun] = useState<CardRun | null>(() => {
+    const rows = lit.length > 0 ? [] : rowsToLearn(family, path);
+    return rows.length > 0 ? startCards(rows) : null;
+  });
+  // a look at the whole table keeps his place in the cards
+  const [whole, setWhole] = useState(false);
+  const sayIt = useMemo(() => speak ?? ((text: string) => sayWord(text, 'en')), [speak]);
+  if (run === null || whole) {
+    return (
+      <>
+        {need}
+        {run !== null && (
+          <button type="button" onClick={() => setWhole(false)} style={TAP} className={`${BUTTON} mb-3 border border-sf-border bg-sf-surface text-sf-text`}>
+            {BACK_TO_CARDS_LABEL}
+          </button>
+        )}
+        <WholeTable family={family} table={table} lit={lit} sayIt={sayIt} />
+      </>
+    );
+  }
+  return (
+    <LearnCards
+      family={family}
+      table={table}
+      run={run}
+      onRun={setRun}
+      speak={sayIt}
+      more={rowsAfter(family, path, run).length}
+      onMore={() => setRun(moreCards(family, path, run))}
+      onTry={onTry}
+      onWholeTable={() => setWhole(true)}
+      onDone={onDone}
+    />
+  );
+}
+
 /**
- * Learn: the rows of a table as the family writes them, with their answers. The `lit` rows (a row is its number in the family's rows: for times the number a table is multiplied
+ * The whole table: its rows as the family writes them, with their answers. The `lit` rows (a row is its number in the family's rows: for times the number a table is multiplied
  * by) are marked and the first is brought into view; the rest stay in place, plain. A tap says the row in the family's words.
  */
-function Learn({ family, table, lit = [], speak }: { family: MathsFamily; table: number; lit?: readonly number[]; speak?: (text: string) => Promise<void> }) {
+function WholeTable({ family, table, lit, sayIt }: { family: MathsFamily; table: number; lit: readonly number[]; sayIt: (text: string) => Promise<void> }) {
   const rows = useMemo(() => tableOf(family, table).rows, [family, table]);
-  const sayIt = speak ?? ((text: string) => sayWord(text, 'en'));
   const first = useRef<HTMLLIElement>(null);
   const firstLit = rows.findIndex((_, a) => lit.includes(family.rows[a]));
   useEffect(() => {

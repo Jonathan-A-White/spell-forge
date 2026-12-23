@@ -90,7 +90,8 @@ describe('TimesTables at a held place', () => {
         keep: memoryKeep({ placement: null, tries: {}, tables: [1, 2, 3, 4] }),
       }),
     );
-    expect(await screen.findByRole('list', { name: 'The 4 times table' })).toBeInTheDocument();
+    expect(await screen.findByTestId('learn-fact')).toHaveTextContent('4 × 0 = 0');
+    expect(screen.getByRole('heading', { name: 'The 4 times table' })).toBeInTheDocument();
     expect(screen.queryByRole('list', { name: 'Times tables' })).toBeNull();
   });
 
@@ -200,6 +201,7 @@ describe('the list says what each Learning table needs', () => {
       tableTries: { '2': [true, true] },
     });
     render(createElement(TimesTables, { keep }));
+    fireEvent.click(await screen.findByRole('button', { name: 'See the whole table' }));
     expect(await screen.findByText(`Solid at ${rule.right} of ${rule.of} right in Math: 2 so far`)).toBeInTheDocument();
   });
 });
@@ -448,6 +450,11 @@ describe('Learn with lit rows', () => {
   const learnOn = async (lit: number[] | undefined, table = 4) => {
     holdPlace({ mode: 'learn', table, ...(lit ? { lit } : {}) });
     render(createElement(TimesTables, { keep: memoryKeep({ placement: null, tries: {}, tables: [1, 2, 3, 4] }) }));
+    await screen.findByRole('heading', { name: `The ${table} times table` });
+    await screen.findAllByRole('button', { name: /× 0/ }); // the screen is drawn: a card or a row
+    // with no lit row Learn opens on its cards (learn-cards.test.tsx): the whole table is a tap away
+    const whole = screen.queryByRole('button', { name: 'See the whole table' });
+    if (whole) await act(async () => void fireEvent.click(whole));
     return within(await screen.findByRole('list', { name: `The ${table} times table` }));
   };
   const litRows = (list: ReturnType<typeof within>) => list.getAllByRole('listitem').filter((li: HTMLElement) => li.getAttribute('data-lit') === 'true');

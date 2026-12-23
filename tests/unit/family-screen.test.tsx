@@ -78,11 +78,12 @@ describe('TableFamilyScreen with a family that does not commute', () => {
     expect(screen.queryByRole('button', { name: 'Playground' })).toBeNull();
   });
 
-  it('Learn draws the rows as the family writes them, and a tap says the row in its words', async () => {
+  it('Learn’s whole table draws the rows as the family writes them, and a tap says the row in its words', async () => {
     const speak = vi.fn(async () => undefined);
     drawTake(speak);
     fireEvent.click(await screen.findByRole('button', { name: 'Learn the −2 table' }));
     expect(screen.getByRole('heading', { name: 'The take 2 table' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'See the whole table' }));
     const rows = within(screen.getByRole('list', { name: 'The take 2 table' })).getAllByRole('button');
     expect(rows.map((b) => b.textContent)).toEqual(['2 − 2= 0', '3 − 2= 1', '4 − 2= 2']);
     fireEvent.click(rows[1]);
@@ -176,7 +177,7 @@ describe('the strip reads its family', () => {
 
 // AC5: '×', 'times' and '91' are the times family's (its data and its words), never written in the screens.
 describe('no word of the times family is written in the screens', () => {
-  const FILES = ['src/worlds/maths/TimesTables.tsx', 'src/worlds/maths/fact-square.tsx', 'src/worlds/maths/fact-square-words.ts', 'src/worlds/maths/times-tables-list.ts'];
+  const FILES = ['src/worlds/maths/TimesTables.tsx', 'src/worlds/maths/fact-square.tsx', 'src/worlds/maths/fact-square-words.ts', 'src/worlds/maths/times-tables-list.ts', 'src/worlds/maths/learn-cards.tsx', 'src/worlds/maths/learn-cards.ts'];
   const WORDS: readonly [string, RegExp][] = [
     ['×', /×/],
     ['times', /times/i],
