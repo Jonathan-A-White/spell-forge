@@ -1,10 +1,13 @@
 // src/learn/table-family/meet-pick.ts — Which new facts of a table he meets (docs/make-it-stick.md, decision 2, "Which"): those he does not know, the rusty
 // before the new, and each the least like the facts still being learned and the ones already picked, so that look-alikes (3 × 4 = 12 and 3 × 7 = 21) are kept
-// apart. Pure: no screen, no storage and no clock. How many, and how alike is too alike, are the caller's. Written to be lifted into learn-kit; `alike` by
+// apart. And which facts he knows are asked between them. Pure: no screen, no storage and no clock (`now` is a parameter). How many, and how alike is too
+// alike, are the caller's. Written to be lifted into learn-kit; `alike` by
 // digits stays with the table family.
 
-import { factKey, factLevel, tablesOfFact, type FactRecords } from './facts.ts';
+import { isDue } from 'learn-kit/graph';
+import { factKey, factLevel, factsOfTable, tablesOfFact, type FactRecords } from './facts.ts';
 import type { TableFamily } from './family.ts';
+import type { KnownAsk } from './meet-sitting.ts';
 import type { RowMark } from './path.ts';
 
 /** The different digits of a fact, over both its numbers and its answer: 3, 4, 1 and 2 for 3 × 4 = 12. None for a key that names no fact. */
@@ -95,4 +98,31 @@ export function pickNew(family: TableFamily, table: number, { records, marks, so
     held.push(factKey(family, table, next.row));
   }
   return picked;
+}
+
+export interface BetweenOptions {
+  /** What he has shown of each fact, by its key. */
+  records: FactRecords;
+  /** The tables that are solid. */
+  solid: readonly number[];
+  /** The tables he has. */
+  open: readonly number[];
+  now: number;
+}
+
+/**
+ * The known facts to ask between the new ones of `table`, in order (decision 2, "Known facts mixed in"), each once: first this table's probably-known
+ * facts, so that none is left as a hole, not sure since nothing is kept of them; then the facts at know it or fast of every open table, those due for
+ * review first and after them the ones answered longest ago, sure.
+ */
+export function knownBetween(family: TableFamily, table: number, { records, solid, open, now }: BetweenOptions): KnownAsk[] {
+  const unmet = family.rows.filter((row) => probablyKnown(family, table, row, { records, solid })).map((row) => factKey(family, table, row));
+  const had = [...new Set(open.flatMap((t) => factsOfTable(family, t)))]
+    .flatMap((fact) => {
+      const known = records[fact];
+      const level = factLevel(known);
+      return known && (level === 'know-it' || level === 'fast') ? [{ fact, review: known.review }] : [];
+    })
+    .sort((a, b) => Number(isDue(b.review, now)) - Number(isDue(a.review, now)) || a.review.lastWhen - b.review.lastWhen);
+  return [...[...new Set(unmet)].map((fact) => ({ fact, sure: false })), ...had.map(({ fact }) => ({ fact, sure: true }))];
 }

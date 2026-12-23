@@ -3,7 +3,7 @@
 import { nextReview } from 'learn-kit/graph';
 import { describe, expect, it } from 'vitest';
 import { TIMES } from '../../src/learn/maths/families';
-import { FAST_RULES, alike, pickNew, probablyKnown, type FactKnown, type FactRecords, type RowMarks, type TableFamily } from '../../src/learn/table-family';
+import { FAST_RULES, alike, knownBetween, pickNew, probablyKnown, type FactKnown, type FactRecords, type RowMarks, type TableFamily } from '../../src/learn/table-family';
 
 /** The division family of table-family.test.ts, as far as a pick reads it: it does not commute. */
 const DIVIDE: TableFamily = {
@@ -115,5 +115,47 @@ describe('AC4: the rusty first, the known never', () => {
     const picked = pickNew(DIVIDE, 4, { records: {}, marks: {}, solid: [1], learning: [], count: 3, alikeMost: 2 });
     expect(picked.length).toBeGreaterThan(0);
     for (const row of picked) expect(DIVIDE.rows).toContain(row);
+  });
+});
+
+describe('mw-r3lxnc9.13 AC6: the known facts in the order to ask them', () => {
+  const DAY = 86_400_000;
+  const NOW = 100 * DAY;
+  /** A fact at know it, due at `due` days and last answered at `last` days. */
+  const had = (due: number, last: number, fast?: boolean): FactKnown => ({
+    last: [true],
+    review: { step: 1, due: due * DAY, lastWhen: last * DAY, lapses: 0, rights: 1 },
+    ...(fast ? { fast: true } : {}),
+  });
+  const between = (records: FactRecords, open: readonly number[] = [1, 2, 3, 5, 10]) =>
+    knownBetween(TIMES, 3, { records, solid: SOLID, open, now: NOW });
+
+  it('gives this table\'s probably-known facts, then the due, then the longest unasked, no fact twice', () => {
+    const records = {
+      '2x2': had(200, 90),
+      '2x5': had(200, 70),
+      // due, and answered later than the two above: due comes first
+      '5x5': had(99, 95),
+      '1x1': had(98, 92, true),
+      // in two open tables, once
+      '2x10': had(200, 80),
+      '2x3': had(200, 85),
+      // a miss and a fact of no open table are not known
+      '5x7': record(false),
+      '7x7': had(1, 1),
+    };
+    expect(between(records)).toEqual([
+      ...['0x3', '1x3', '3x5', '3x10'].map((fact) => ({ fact, sure: false })),
+      ...['1x1', '5x5', '2x5', '2x10', '2x3', '2x2'].map((fact) => ({ fact, sure: true })),
+    ]);
+  });
+
+  it('gives 3 x 0, 3 x 1, 3 x 2, 3 x 5 and 3 x 10 when they have no record', () => {
+    expect(between({})).toEqual(keys(0, 1, 2, 5, 10).map((fact) => ({ fact, sure: false })));
+  });
+
+  it('gives nothing of a family that does not commute but what its records hold', () => {
+    const records = { '6d3': had(1, 1) };
+    expect(knownBetween(DIVIDE, 3, { records, solid: [1, 2], open: [1, 2, 3], now: NOW })).toEqual([{ fact: '6d3', sure: true }]);
   });
 });
