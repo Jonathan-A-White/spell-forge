@@ -136,8 +136,8 @@ describe('the panel is a thin wrapper, on the kit at its pinned commit', () => {
     expect(lines).toBeLessThan(100);
   });
 
-  it('pwa-kit is pinned at a commit that holds pwa-kit/settings and pwa-kit/requests (0.14.0)', () => {
+  it('pwa-kit is pinned at a commit that holds pwa-kit/settings and pwa-kit/requests (0.16.1)', () => {
     const pkg = JSON.parse(readFileSync('package.json', 'utf8')) as { dependencies: Record<string, string> };
-    expect(pkg.dependencies['pwa-kit']).toBe('github:Jonathan-A-White/pwa-kit#ac66874a0bdfc4bc4052390b38499594e250f567');
+    expect(pkg.dependencies['pwa-kit']).toBe('github:Jonathan-A-White/pwa-kit#4e52f65332ab57161fb1acc06fb186a55d1fa5e3');
   });
 });
