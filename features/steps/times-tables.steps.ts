@@ -97,7 +97,25 @@ const tap = async (name: string | RegExp): Promise<void> => {
 
 const learnTapped = async (table: number): Promise<void> => {
   await act(async () => void fireEvent.click(within(row(table)).getByRole('button', { name: /^Learn/ })));
-  await screen.findByRole('list', { name: `The ${table} times table` });
+  await screen.findByTestId('learn-card');
+};
+
+const wholeTableOpened = async (): Promise<void> => {
+  await tap('See the whole table');
+  await screen.findByRole('list', { name: /times table$/ });
+};
+
+const cardTapped = async (_ctx: unknown, name: string): Promise<void> => tap(name);
+
+const cardShows = (fact: string): void => {
+  expect(screen.getAllByTestId('learn-card')).toHaveLength(1);
+  expect(screen.getByTestId('learn-fact').textContent).toBe(fact);
+};
+
+/** The tables opened, and the first seven rows of x4 marked as known: Learn starts at 4 × 7. */
+const openedKnowing = (_ctx: unknown, tables: string): void => {
+  opened(_ctx, tables);
+  kept = { ...kept, tablePath: { '4': { rows: Object.fromEntries([0, 1, 2, 3, 4, 5, 6].map((n) => [String(n), 'known' as const])) } } };
 };
 
 const learnRows = (): HTMLElement[] => {
@@ -326,10 +344,60 @@ describeFeature(feature, ({ Scenario, BeforeEachScenario }) => {
     });
   });
 
-  Scenario('AC3: Learn on a table shows 13 rows with their products', ({ Given, When, And, Then }) => {
+  Scenario('AC1: Learn on a table opens on one card, shown and said', ({ Given, When, And, Then }) => {
     Given('a child whose grown-up has opened the tables {string}', opened);
     When('the Times tables screen opens', screenOpens);
     And('Learn is tapped on x4', async () => learnTapped(4));
+    Then('one card shows {string} and no rows are listed', (_ctx, fact: string) => {
+      cardShows(fact);
+      expect(screen.queryAllByRole('listitem')).toHaveLength(0);
+    });
+    And('{string} and {string} are said out loud, with no tap', async (_ctx, fact: string, line: string) => {
+      await waitFor(() => expect(spoken).toEqual([fact, line]));
+    });
+  });
+
+  Scenario('AC3: My turn hides the answer, and the flip brings it back', ({ Given, When, And, Then }) => {
+    Given('a child whose grown-up has opened the tables {string}, and who knows 4 × 0 to 4 × 6', openedKnowing);
+    When('the Times tables screen opens', screenOpens);
+    And('Learn is tapped on x4', async () => learnTapped(4));
+    And('"My turn" is tapped on the card', async () => tap('My turn'));
+    Then('the card shows "4 × 7 = ?" and 28 is nowhere on the screen', () => {
+      cardShows('4 × 7 = ?');
+      expect(document.body.innerHTML).not.toMatch(/\b28\b/);
+    });
+    When('"Flip" is tapped on the card', async () => tap('Flip'));
+    Then('the card shows "4 × 7 = 28"', () => cardShows('4 × 7 = 28'));
+  });
+
+  Scenario('AC5: Each fact got twice ends the cards, and Try them for real drills those three', ({ Given, When, And, Then }) => {
+    Given('a child whose grown-up has opened the tables {string}, and who knows 4 × 0 to 4 × 6', openedKnowing);
+    When('the Times tables screen opens', screenOpens);
+    And('Learn is tapped on x4', async () => learnTapped(4));
+    And('he gets each of the three facts twice', async () => {
+      for (let got = 0; got < 6; got += 1) {
+        if (screen.queryByRole('button', { name: 'My turn' })) await tap('My turn');
+        await tap('Flip');
+        await tap('I got it');
+      }
+    });
+    Then('the cards end with {string}', (_ctx, line: string) => {
+      expect(screen.getByTestId('learn-over')).toHaveTextContent(line);
+      expect(spoken.at(-1)).toBe(line);
+    });
+    When('{string} is tapped on the card', cardTapped);
+    Then('Drill asks only {string}, {string} and {string}', (_ctx, ...facts: string[]) => {
+      const rows = within(screen.getByRole('list', { name: 'Drill the 4 times table' })).getAllByRole('listitem');
+      const asked = rows.filter((item) => item.getAttribute('data-state') === 'blank').map((item) => item.getAttribute('data-testid'));
+      expect(asked).toEqual(facts.slice(0, 3).map((label) => `row-${label}`));
+    });
+  });
+
+  Scenario('AC3: The whole table of Learn shows 13 rows with their products', ({ Given, When, And, Then }) => {
+    Given('a child whose grown-up has opened the tables {string}', opened);
+    When('the Times tables screen opens', screenOpens);
+    And('Learn is tapped on x4', async () => learnTapped(4));
+    And('the whole table is opened', wholeTableOpened);
     Then('Learn shows 13 rows, from {string} to {string}', (_ctx, first: string, last: string) => {
       const rows = learnRows();
       expect(rows).toHaveLength(13);
@@ -348,6 +416,10 @@ describeFeature(feature, ({ Scenario, BeforeEachScenario }) => {
     Given('a child whose grown-up has opened the tables {string}', opened);
     When('the Times tables screen opens', screenOpens);
     And('Learn is tapped on x4', async () => learnTapped(4));
+    And('the whole table is opened', async () => {
+      await wholeTableOpened();
+      spoken = [];
+    });
     And('the row {string} is tapped', async (_ctx, label: string) => {
       const found = learnRows().find((item) => item.textContent?.includes(label))!;
       await act(async () => void fireEvent.click(within(found).getByRole('button')));

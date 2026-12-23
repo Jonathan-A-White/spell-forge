@@ -1,7 +1,8 @@
 Feature: The Times tables screen
   Math has a Times tables screen: the tables from x0 to x12 in a list, each one solid, learning or locked. A grown-up's tick in Grown-ups
   opens a table; a table that is not open says what it waits for. Three chips (Any, Solid and frontier, Solid only) change the list.
-  Learn on an open table shows its 13 rows with their products, and a tap on a row says it out loud. Tries are kept for a table, not a
+  Learn on an open table opens on cards, three facts and one card at a time, and the whole table, its 13 rows with their products, is one
+  tap away; a tap on a row says it out loud. Tries are kept for a table, not a
   fact, so the filter works on the list of tables.
 
   Scenario: AC1: The list shows 13 tables, x0 to x12
@@ -55,10 +56,38 @@ Feature: The Times tables screen
     Then the list shows 13 tables, from x0 to x12
     And x2 is open and says "Learning"
 
-  Scenario: AC3: Learn on a table shows 13 rows with their products
+  # Learn's cards (mw-r3lxnc9.1): the fact shown and said, asked with its answer hidden, flipped, and marked by himself; then the phone asks the three.
+
+  Scenario: AC1: Learn on a table opens on one card, shown and said
     Given a child whose grown-up has opened the tables "1, 2, 3 and 4"
     When the Times tables screen opens
     And Learn is tapped on x4
+    Then one card shows "4 × 0 = 0" and no rows are listed
+    And "4 times 0 is 0" and "Now you say it." are said out loud, with no tap
+
+  Scenario: AC3: My turn hides the answer, and the flip brings it back
+    Given a child whose grown-up has opened the tables "1, 2, 3 and 4", and who knows 4 × 0 to 4 × 6
+    When the Times tables screen opens
+    And Learn is tapped on x4
+    And "My turn" is tapped on the card
+    Then the card shows "4 × 7 = ?" and 28 is nowhere on the screen
+    When "Flip" is tapped on the card
+    Then the card shows "4 × 7 = 28"
+
+  Scenario: AC5: Each fact got twice ends the cards, and Try them for real drills those three
+    Given a child whose grown-up has opened the tables "1, 2, 3 and 4", and who knows 4 × 0 to 4 × 6
+    When the Times tables screen opens
+    And Learn is tapped on x4
+    And he gets each of the three facts twice
+    Then the cards end with "You worked on 3 facts."
+    When "Try them for real" is tapped on the card
+    Then Drill asks only "4 × 7", "4 × 8" and "4 × 9"
+
+  Scenario: AC3: The whole table of Learn shows 13 rows with their products
+    Given a child whose grown-up has opened the tables "1, 2, 3 and 4"
+    When the Times tables screen opens
+    And Learn is tapped on x4
+    And the whole table is opened
     Then Learn shows 13 rows, from "4 × 0" to "4 × 12"
     And the row "4 × 7" shows the product 28
 
@@ -66,6 +95,7 @@ Feature: The Times tables screen
     Given a child whose grown-up has opened the tables "1, 2, 3 and 4"
     When the Times tables screen opens
     And Learn is tapped on x4
+    And the whole table is opened
     And the row "4 × 7" is tapped
     Then "4 times 7 is 28" is said out loud
 
