@@ -1,5 +1,12 @@
 [
   {
+    "version": "0.2.97",
+    "date": "2026-12-23",
+    "story": "mw-r3lxnc9.8",
+    "kind": "fixed",
+    "text": "\"Try them for real\" now asks only the facts just learned, without showing the rest of the table as already right."
+  },
+  {
     "version": "0.2.95",
     "date": "2026-12-23",
     "story": "mw-r3lxnc9.1",
