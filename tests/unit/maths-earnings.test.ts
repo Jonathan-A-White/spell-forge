@@ -7,7 +7,7 @@ import { ALL_FACTS, factKey, noteFact, type FactAnswer, type FactKnown } from '.
 import { noteAnswers, memoryFactStore } from '../../src/worlds/maths/fact-store';
 import type { MathsFamily } from '../../src/learn/maths';
 import { TIMES } from '../../src/learn/maths';
-import { answerEarnings, endSitting, factChanged, heldNow, madeFastLabel, noteAnswered, madeSolidLabel, sittingEarning, type Happened } from '../../src/worlds/maths/maths-earnings';
+import { answerEarnings, endSitting, factChanged, heldEarning, heldNow, madeFastLabel, noteAnswered, madeSolidLabel, sittingEarning, type Happened } from '../../src/worlds/maths/maths-earnings';
 
 const DAY = 24 * 60 * 60 * 1000;
 const NOW = new Date('2026-12-18T09:00:00Z').getTime();
@@ -229,5 +229,15 @@ describe('another family is paid under ids and words of its own (mw-9m54psq.47)'
     expect(answerEarnings({ right: true, how: 'timed', fact: times, solidTable: 4, family: TIMES })).toEqual(expected);
     expect(madeFastLabel('7x8', TIMES)).toBe('7 × 8 made fast');
     expect(madeSolidLabel(12, TIMES)).toBe('×12 made solid');
+  });
+});
+
+describe('a fact there the next day pays once (mw-r3lxnc9.17)', () => {
+  it('is a step with its once id and a label that names the fact, never the product', () => {
+    expect(heldEarning('3x4')).toEqual({ kind: 'step', subject: 'maths', label: '3 × 4 still there', once: 'maths:times:3x4:held' });
+  });
+
+  it('is kept under another family’s own id, sign and code', () => {
+    expect(heldEarning('4p3', { id: 'plus', sign: '+', code: 'p' })).toEqual({ kind: 'step', subject: 'maths', label: '4 + 3 still there', once: 'maths:plus:4p3:held' });
   });
 });
