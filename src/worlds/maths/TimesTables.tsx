@@ -87,7 +87,7 @@ const TAP = { minHeight: 'var(--sf-tap-target-size)' } as const;
 // the heading's arrow is a narrow glyph, so it is held to the tap target both ways
 const TAP_BOTH = { ...TAP, minWidth: 'var(--sf-tap-target-size)' } as const;
 const BUTTON = 'px-4 sf-control font-bold active:scale-[0.97] transition-transform';
-// the two doors in the list's heading row are in smaller text; they go under the name together where the row is too narrow for all of it (mw-r3lxnc9.49)
+// the two doors in the list's heading row are in smaller text; on a phone they go under the name together (mw-r3lxnc9.49)
 const QUIET_BUTTON = 'px-3 sf-control text-sm font-bold active:scale-[0.97] transition-transform';
 
 /** The times tables' screen: the screen of any family, bound to the times family. */
@@ -206,7 +206,7 @@ export function TableFamilyScreen({ family, profileId, keep: givenKeep, facts: g
     <div className={`min-h-screen bg-sf-bg p-4 ${filling ? 'h-full flex flex-col' : ''}`}>
       {/* Fill takes the screen's height: its rows scroll in a box of their own above the tray (mw-g2cslw4.62) */}
       <div className={`max-w-lg mx-auto ${filling ? 'w-full flex-1 min-h-0 flex flex-col' : ''}`}>
-        <div className={`flex items-center gap-2 mb-4 ${listed ? 'flex-wrap' : ''}`}>
+        <div className={`flex items-center gap-x-2 mb-4 ${listed ? 'flex-wrap' : ''}`}>
           <button onClick={back} style={TAP_BOTH} className="px-3 -ml-3 rounded-lg text-sf-muted hover:text-sf-secondary" aria-label="Go back">
             &larr;
           </button>
@@ -214,7 +214,9 @@ export function TableFamilyScreen({ family, profileId, keep: givenKeep, facts: g
           {at?.mode === 'learn' && <div ref={setAside} className="ml-auto" />}
           {/* the second door and the square's: always on the list, in the heading's row (a strip above the screen would make the Shell's box scroll), and nowhere else */}
           {listed && levels !== null && (
-            <div className="ml-auto flex gap-2">
+            <>
+              {/* on a phone the row is too narrow for the name and both doors: they start a line of their own */}
+              <span aria-hidden="true" className="basis-full sm:hidden" />
               {/* the playground is the picture of a family that has one: none, no door */}
               {family.picture === 'array' && (
                 <PlaygroundDoor
@@ -226,10 +228,10 @@ export function TableFamilyScreen({ family, profileId, keep: givenKeep, facts: g
                   }}
                 />
               )}
-              <button type="button" onClick={() => setSquare(true)} style={TAP} className={`${QUIET_BUTTON} border border-sf-border bg-sf-surface text-sf-text`}>
+              <button type="button" onClick={() => setSquare(true)} style={TAP} className={`${QUIET_BUTTON} ${family.picture === 'array' ? '' : 'ml-auto '}border border-sf-border bg-sf-surface text-sf-text`}>
                 {ALL_MY_FACTS_LABEL}
               </button>
-            </div>
+            </>
           )}
         </div>
 
@@ -319,7 +321,7 @@ function PlaygroundDoor({ fact, openTables, onLookUp }: { fact: Fact; openTables
   }, [open]);
   return (
     <>
-      <button ref={button} type="button" onClick={() => setOpen(true)} style={TAP} className={`${QUIET_BUTTON} border border-sf-border bg-sf-surface text-sf-text`}>
+      <button ref={button} type="button" onClick={() => setOpen(true)} style={TAP} className={`${QUIET_BUTTON} ml-auto border border-sf-border bg-sf-surface text-sf-text`}>
         {PLAYGROUND_LABEL}
       </button>
       {open &&
