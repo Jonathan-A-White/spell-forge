@@ -22,6 +22,8 @@ export interface LearnDoCardProps {
   speak: (text: string) => Promise<void>;
   /** Called once: true for the right answer, false (only in `ask`) for a miss or "Show me". */
   onDone: (right: boolean) => void;
+  /** Called as a right answer in `ask` is checked, before the card moves on: whoever takes the card away before `onDone` reports the answer itself. */
+  onRight?: () => void;
 }
 
 const DIGITS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0'] as const;
@@ -42,7 +44,7 @@ export function LearnDoCard(props: LearnDoCardProps) {
   return <DoCard key={`${props.family.id}/${props.table}/${props.row}/${props.mode}`} {...props} />;
 }
 
-function DoCard({ family, table, row, mode, known, yes: ownYes, speak, onDone }: LearnDoCardProps) {
+function DoCard({ family, table, row, mode, known, yes: ownYes, speak, onDone, onRight }: LearnDoCardProps) {
   const [value, setValue] = useState('');
   const [right, setRight] = useState(false);
   const over = useRef(false);
@@ -99,6 +101,7 @@ function DoCard({ family, table, row, mode, known, yes: ownYes, speak, onDone }:
     // the second tap of a double tap must not be the one that moves on
     swallowTaps();
     setRight(true);
+    onRight?.();
     // a phone with no speech, or with sound off, ends the line at once: the tick is still seen
     const seen = new Promise<void>((resolve) => setTimeout(resolve, DURATION.second));
     const heard = calls.current.say(yes).catch(() => undefined);

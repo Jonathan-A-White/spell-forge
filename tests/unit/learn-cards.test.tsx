@@ -619,6 +619,26 @@ describe('AC5: the end, and what is written', () => {
   });
 });
 
+describe('mw-r3lxnc9.31: the whole table opened before a right card has moved on', () => {
+  /** "Yes." is still being said, so the right card stays up until it is taken away. */
+  const stillSaying = (line: string): Promise<void> => (line.startsWith('Yes') ? new Promise<void>(() => undefined) : speak(line));
+
+  it('AC1: he comes back to the next fact, and the right answer is written once', async () => {
+    const facts = memoryFactStore();
+    render(<TimesTables keep={solidKeep()} facts={facts} speak={stillSaying} />);
+    await openLearn('Learn the ×3 table');
+    await getIt();
+    expect(cardOn()).toBe('ask 3 × 0');
+    await typeIn('0');
+    await tap('Check');
+    expect(screen.getByTestId('do-tick')).toBeInTheDocument();
+    await tap('See the whole table');
+    await tap('Back to the cards');
+    expect(cardOn()).toBe('ask 3 × 3');
+    await waitFor(async () => expect((await facts.load()).facts['0x3']?.last).toEqual([true]));
+  });
+});
+
 const DAY_MS = 86_400_000;
 /** Meetings of facts, one each, as a sitting `ago` ms back left them. */
 const meetsOf = (all: Record<string, Partial<Meeting>>, ago = 2 * DAY_MS): Meets => ({
