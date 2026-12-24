@@ -1,5 +1,19 @@
 [
   {
+    "version": "0.2.103",
+    "date": "2026-12-24",
+    "story": "mw-r3lxnc9.34",
+    "kind": "fixed",
+    "text": "Learn no longer asks a new child the same times-nothing question over and over."
+  },
+  {
+    "version": "0.2.103",
+    "date": "2026-12-24",
+    "story": "mw-r3lxnc9.32",
+    "kind": "fixed",
+    "text": "A saved backup now also keeps your child's collected creatures, theme progress and coin history, so restoring it brings them back."
+  },
+  {
     "version": "0.2.102",
     "date": "2026-12-24",
     "story": "mw-r3lxnc9.15",
