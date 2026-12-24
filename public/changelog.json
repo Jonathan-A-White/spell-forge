@@ -1,5 +1,12 @@
 [
   {
+    "version": "0.2.109",
+    "date": "2026-12-24",
+    "story": "mw-r3lxnc9.38",
+    "kind": "fixed",
+    "text": "a Learn sitting in which every answer is missed now ends early on tables where it used to count one miss against a fact already known."
+  },
+  {
     "version": "0.2.108",
     "date": "2026-12-24",
     "story": "mw-r3lxnc9.18",
