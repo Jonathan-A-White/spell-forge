@@ -1,5 +1,12 @@
 [
   {
+    "version": "0.2.100",
+    "date": "2026-12-24",
+    "story": "mw-r3lxnc9.11",
+    "kind": "new",
+    "text": "In Learn, after you flip the cards the phone now asks each fact on a number pad, and one you miss or are not sure of is shown for you to tap in."
+  },
+  {
     "version": "0.2.99",
     "date": "2026-12-23",
     "story": "mw-mr4xgrw.119",
