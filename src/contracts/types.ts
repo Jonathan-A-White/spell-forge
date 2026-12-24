@@ -490,6 +490,8 @@ export interface ExportPayload {
   learningProgress: WordLearningProgress[];
   coinBalance: CoinBalance | null;
   testResults: TestResult[];
+  /** What the app keeps for the child in localStorage (maths, spelling path), key to raw string; absent in an older backup. */
+  localValues?: Record<string, string>;
 }
 
 export type ImportStrategy = 'merge' | 'replace';
