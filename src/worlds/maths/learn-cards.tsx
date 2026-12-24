@@ -158,8 +158,8 @@ export function LearnCards({ family, table, open, run, onRun, speak, more, onMor
               return (
                 <span key={fact} data-testid="learn-met" data-in={inToday} className="min-w-24 flex flex-col items-center gap-1 px-2 py-2 rounded-lg bg-sf-bg border-2 border-sf-border">
                   <span className="text-xl font-bold whitespace-nowrap">{rowLabel(family, at.table, at.row)}</span>
-                  {/* the tick's place is kept: a fact put down has its card, and no other sign */}
-                  <span className="h-8">{inToday && <Tick />}</span>
+                  {/* beside a ticked one a fact put down keeps the tick's place, and has no other sign; with none ticked no place is left empty */}
+                  {met.some((one) => one.in) && <span className="h-8">{inToday && <Tick />}</span>}
                 </span>
               );
             })}
@@ -268,7 +268,7 @@ export function LearnDots({ run }: { run: CardRun }) {
           key={fact}
           data-testid="learn-dot"
           data-in={inToday}
-          className={`w-4 h-4 rounded-full border-2 ${inToday ? 'border-sf-primary bg-sf-primary animate-sf-arrive' : 'border-sf-border-strong'}`}
+          className={`w-4 h-4 rounded-full border-2 ${inToday ? 'border-sf-primary bg-sf-primary animate-sf-arrive' : 'border-sf-text'}`}
         />
       ))}
     </div>
