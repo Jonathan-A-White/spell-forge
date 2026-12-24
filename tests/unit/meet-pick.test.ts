@@ -104,6 +104,26 @@ describe('AC2: the least alike are picked', () => {
   });
 });
 
+describe('mw-r3lxnc9.28: a row marked missed, red on the table, is not known, though its other table is solid', () => {
+  // 3 x 2 missed in Fill, ×2 solid, nothing kept of the fact, and every other row of ×3 known
+  const marks: RowMarks = { ...allBut(2), '2': 'missed' };
+
+  it('is picked to be taught', () => {
+    expect(pick({ marks })).toEqual([2]);
+  });
+
+  it('is not picked with no mark', () => {
+    expect(pick({ marks: allBut(2) })).toEqual([]);
+  });
+
+  it('is not asked between as a fact he knows, whether or not it is being taught', () => {
+    const between = knownBetween(TIMES, 3, { records: {}, marks, solid: SOLID, open: [1, 2, 3, 5, 10], now: 0 });
+    const facts = between.map(({ fact }) => fact);
+    expect(facts).not.toContain('2x3');
+    expect(facts).toContain('1x3');
+  });
+});
+
 describe('AC3: all too alike', () => {
   it('takes the lowest score alone when every candidate is passed over', () => {
     expect(pick({ marks: allBut(7, 8), learning: keys(4), count: 2 })).toEqual([7]);
