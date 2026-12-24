@@ -9,6 +9,7 @@ export default defineConfig({
   plugins: [react()],
   define: {
     __APP_VERSION__: JSON.stringify(pkg.version),
+    __OCR_ENGINE_ID__: JSON.stringify('test'),
   },
   test: {
     globals: true,
