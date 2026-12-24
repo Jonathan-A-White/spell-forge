@@ -50,12 +50,12 @@ const typeIn = async (digits: string): Promise<void> => {
 };
 
 /** Plays a whole sitting on the screen. `misses` says which askings are met with "Show me"; returns what was taught and which known facts were asked. */
-async function sit(misses: (fact: string, taught: boolean) => boolean): Promise<{ taught: Set<string>; known: Set<string> }> {
+async function sit(misses: (fact: string, taught: boolean) => boolean, table = 2): Promise<{ taught: Set<string>; known: Set<string> }> {
   const taught = new Set<string>();
   const known = new Set<string>();
   render(<TimesTables profileId={ID} speak={async () => undefined} />);
-  await screen.findByRole('button', { name: 'Learn the ×2 table' });
-  await tap('Learn the ×2 table');
+  await screen.findByRole('button', { name: `Learn the ×${table} table` });
+  await tap(`Learn the ×${table} table`);
   for (let cards = 0; screen.queryByTestId('learn-over') === null; cards += 1) {
     if (cards > 60) throw new Error('no end');
     if (screen.queryByText('Tap it in.')) {
@@ -115,9 +115,9 @@ describe('AC3: a whole sitting over the progress he has stored', () => {
     expect(factsAfter.times).toEqual(factsBefore.times);
   });
 
-  it('with every answer a miss, the known facts too, ends early and leaves the keep and the facts byte for byte', async () => {
+  it.each([2, 5, 0])('with every answer a miss on the ×%i table, the known facts too, ends early and leaves the keep and the facts byte for byte', async (table) => {
     const before = [raw(KEEP_KEY), raw(FACTS_KEY)];
-    await sit(() => true);
+    await sit(() => true, table);
     expect(screen.getByText('Good work. More tomorrow.')).toBeInTheDocument();
     await waitFor(() => expect(localStorage.getItem(MEETS_KEY)).not.toBeNull());
     await tap('Done');
