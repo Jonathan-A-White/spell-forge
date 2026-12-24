@@ -176,18 +176,33 @@ describe('the checks of the next day (AC3)', () => {
       ['waits', meeting()],
     );
     expect(owed(meets, MORNING, dayOf)).toEqual(['waits']);
-    expect(begun(meets, MORNING)).toEqual(['down', 'left', 'tired', 'lost']);
+    expect(begun(meets, MORNING, dayOf)).toEqual(['down', 'left', 'tired', 'lost']);
     // the last meeting is what counts: one taught again and in for today waits for its check
     meets = noteMeeting(meets, 'down', meeting());
     expect(owed(meets, MORNING, dayOf)).toEqual(['down', 'waits']);
-    expect(begun(meets, MORNING)).toEqual(['left', 'tired', 'lost']);
+    expect(begun(meets, MORNING, dayOf)).toEqual(['left', 'tired', 'lost']);
+  });
+
+  it('on the day of the sitting, begun leaves out a fact put down and keeps one left, lost or in a sitting that ended early', () => {
+    const meets = meetsOf(
+      ['down', meeting({ in: false, down: true })],
+      ['downTired', meeting({ in: false, down: true, tired: true })],
+      ['left', meeting({ in: false })],
+      ['lost', meeting({ next: 'lost' })],
+      ['tired', meeting({ tired: true })],
+    );
+    const sameDay = EVENING + HOUR;
+    expect(dayOf(sameDay)).toBe(dayOf(EVENING));
+    expect(begun(meets, sameDay, dayOf)).toEqual(['left', 'lost', 'tired']);
+    // the next calendar day, few hours as that is, it is one of them again
+    expect(begun(meets, EVENING + 6 * HOUR, dayOf)).toEqual(['down', 'downTired', 'left', 'lost', 'tired']);
   });
 
   it('begun leaves out a fact whose rest is ahead', () => {
     const noted = meetsOf(['3x4', meeting({ in: false, down: true })]);
     const resting: Meets = { ...noted, facts: { '3x4': { ...noted.facts['3x4']!, rest: MORNING + DAY } } };
-    expect(begun(resting, MORNING)).toEqual([]);
-    expect(begun(resting, MORNING + DAY)).toEqual(['3x4']);
+    expect(begun(resting, MORNING, dayOf)).toEqual([]);
+    expect(begun(resting, MORNING + DAY, dayOf)).toEqual(['3x4']);
   });
 });
 

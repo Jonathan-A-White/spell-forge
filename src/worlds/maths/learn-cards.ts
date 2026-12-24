@@ -171,8 +171,8 @@ function stillLearning({ facts }: Meets, now: number): string[] {
 }
 
 /**
- * The facts (by key) the next sitting teaches, `atOnceNext` of them: first those already begun (lost, put down or left), then those of the table he does not know, unlike each other and
- * unlike those still being learned and `before`, which it passes by.
+ * The facts (by key) the next sitting teaches, `atOnceNext` of them: first those already begun (lost, put down or left; one put down only from the next day), then those of the table he
+ * does not know, unlike each other and unlike those still being learned and `before`, which it passes by.
  */
 export function factsToLearn(
   family: RoundsFamily,
@@ -183,7 +183,7 @@ export function factsToLearn(
 ): string[] {
   const { alikeMost } = MEET_RULES;
   const count = atOnceNext(meets, now);
-  const waiting = begun(meets, now);
+  const waiting = begun(meets, now, dayOf);
   // one that slipped in this sitting's check comes before an older one begun
   const again = [...waiting.filter((fact) => slipped.includes(fact)), ...waiting.filter((fact) => !slipped.includes(fact))].slice(0, count);
   const learning = [...new Set([...before, ...stillLearning(meets, now), ...again])];

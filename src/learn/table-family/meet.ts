@@ -266,10 +266,15 @@ export function standing(known: FactKnown | undefined): Standing {
   return known.last.some(Boolean) || known.review.step > 0 ? 'rusty' : 'new';
 }
 
-/** The facts already begun, to teach before any new one, the oldest first: lost, put down, left or in a sitting that ended early, and not resting. */
-export function begun(meets: Meets, now: number): string[] {
+/**
+ * The facts already begun, to teach before any new one, the oldest first: lost, put down, left or in a sitting that ended early, and not resting. One put
+ * down is none of them on the day it was put down: he is told it comes back another day.
+ */
+export function begun(meets: Meets, now: number, dayOf: DayOf): string[] {
+  const today = dayOf(now);
   return lastMeetings(meets)
     .filter(({ meeting, rest }) => (meeting.next === 'lost' || !meeting.in || meeting.tired) && !(rest !== undefined && rest > now))
+    .filter(({ meeting }) => !(meeting.down && dayOf(meeting.at) === today))
     .map(({ fact }) => fact);
 }
 

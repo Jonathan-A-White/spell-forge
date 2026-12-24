@@ -257,10 +257,8 @@ for (const size of [
     await fits('the end');
     await keepShot('end');
 
-    // --- "More facts": the one put down first, then one with coins enough to look at, the pictures of the closing comment ---
+    // --- "More facts": new facts, not the one put down, which comes back another day; the first has coins enough to look at, the pictures of the closing comment ---
     await button('More facts').click();
-    await expect(fact).toHaveText('3 × 1 = 3');
-    await toTheEnd(page, { stop: async () => (await fact.count()) > 0 && (await fact.innerText()) !== '3 × 1 = 3' });
     await expect(fact).toHaveText('3 × 3 = 9');
     await expect(page.locator('[data-coin]')).toHaveCount(9);
     await fits('3 × 3 shown');
@@ -272,7 +270,8 @@ for (const size of [
     await fits('3 × 3 flipped');
     await keepShot('flipped');
     await button('I got it').click();
-    await toTheEnd(page, { stop: async () => (await doCard.innerText()).includes('3 × 3 = ?') });
+    // the second new fact's look card stands before 3 × 3 is asked
+    await toTheEnd(page, { stop: async () => (await doCard.count()) > 0 && (await doCard.innerText()).includes('3 × 3 = ?') });
     await padFits(page, '3 × 3 on the pad');
     await keepShot('pad');
     await button('Show me').click();

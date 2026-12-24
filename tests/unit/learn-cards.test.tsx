@@ -713,12 +713,45 @@ describe('mw-r3lxnc9.16 AC4: how many, and two sittings a day', () => {
     await learnWith(memoryMeetStore(meetsOf({ '3x4': { in: false, down: true, misses: 3 } })));
     expect(looks(await play())).toEqual(['look 3 × 4', 'look 3 × 3']);
   });
+});
 
-  it('and so after a sitting played: "More facts" brings it back first', async () => {
+describe('mw-r3lxnc9.40: a fact put down comes back another day, as its card says', () => {
+  beforeEach(() => {
+    // the clock alone is faked, at a noon, so that no run of this test crosses a midnight
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date(2026, 11, 24, 12) });
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('neither "More facts" nor Learn opened again the same day teaches it, and the next day it is taught first', async () => {
     await learnWith();
+    said = [];
     await play((now) => now === 'ask 3 × 4');
+    expect(said).toContain(TRICKY);
     await tap('More facts');
-    expect(cardOn()).toBe('look 3 × 4');
+    expect(cardOn()).toMatch(/^look /);
+    expect(cardOn()).not.toBe('look 3 × 4');
+    // left before anything is asked: nothing is kept of it
+    await reopen();
+    expect(looks(await play())).not.toContain('look 3 × 4');
+    await tap('Done');
+    vi.setSystemTime(new Date(2026, 11, 25, 12));
+    await openLearn('Learn the ×3 table');
+    expect(looks(await play())[0]).toBe('look 3 × 4');
+  });
+
+  it('when it was the only one left to learn, the end has no "More facts" and Learn then opens on the whole table', async () => {
+    await learn(allBut(4));
+    await play((now) => now === 'ask 3 × 4');
+    expect(isOver()).toBe(true);
+    expect(screen.queryByRole('button', { name: 'More facts' })).toBeNull();
+    await tap('Done');
+    await openLearn('Learn the ×3 table');
+    expect(await screen.findByRole('list', { name: 'The 3 times table' })).toBeInTheDocument();
+    expect(screen.queryByTestId('learn-card')).toBeNull();
+    expect(screen.queryByTestId('do-card')).toBeNull();
+    expect(screen.queryByTestId('learn-over')).toBeNull();
   });
 });
 
