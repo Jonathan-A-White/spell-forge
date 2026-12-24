@@ -32,6 +32,13 @@ async function keepTheTables(page: Page): Promise<void> {
   });
 }
 
+/** As on another day with nothing left over: the meetings Learn has kept are dropped, and read again when he leaves the cards (two sittings a day at most, and facts begun come first). */
+async function forgetMeetings(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    for (const key of Object.keys(localStorage)) if (key.startsWith('sf-maths-meets')) localStorage.removeItem(key);
+  });
+}
+
 /** The card at rest: its turn, or its arrival, is over. */
 async function atRest(page: Page): Promise<void> {
   await expect.poll(() => page.evaluate(() => document.getAnimations().filter((a) => a.playState === 'running').length)).toBe(0);
@@ -250,32 +257,36 @@ for (const size of [
     await fits('the end');
     await keepShot('end');
 
-    // --- "More facts": two with coins enough to look at, the pictures of the closing comment ---
+    // --- "More facts": the one put down first, then one with coins enough to look at, the pictures of the closing comment ---
     await button('More facts').click();
+    await expect(fact).toHaveText('3 × 1 = 3');
+    await toTheEnd(page, { stop: async () => (await fact.count()) > 0 && (await fact.innerText()) !== '3 × 1 = 3' });
     await expect(fact).toHaveText('3 × 3 = 9');
-    await toTheEnd(page, { stop: async () => (await fact.count()) > 0 && (await fact.innerText()) !== '3 × 3 = 9' });
-    await expect(fact).toHaveText('3 × 5 = 15');
-    await expect(page.locator('[data-coin]')).toHaveCount(15);
-    await fits('3 × 5 shown');
+    await expect(page.locator('[data-coin]')).toHaveCount(9);
+    await fits('3 × 3 shown');
     await keepShot('show');
     await button('My turn').click();
-    await fits('3 × 5 asked');
+    await fits('3 × 3 asked');
     await keepShot('ask');
     await button('Flip').click();
-    await fits('3 × 5 flipped');
+    await fits('3 × 3 flipped');
     await keepShot('flipped');
     await button('I got it').click();
-    await toTheEnd(page, { stop: async () => (await doCard.innerText()).includes('3 × 5 = ?') });
-    await padFits(page, '3 × 5 on the pad');
+    await toTheEnd(page, { stop: async () => (await doCard.innerText()).includes('3 × 3 = ?') });
+    await padFits(page, '3 × 3 on the pad');
     await keepShot('pad');
     await button('Show me').click();
-    await expect(doCard).toContainText('3 × 5 = 15');
-    await padFits(page, '3 × 5 in the mend');
+    await expect(doCard).toContainText('3 × 3 = 9');
+    await padFits(page, '3 × 3 in the mend');
     await keepShot('mend');
     await toTheEnd(page);
     await expect(page.getByTestId('learn-met').getByRole('img', { name: 'in for today' })).toHaveCount(2);
+    // the second sitting of the day: its end says so and offers no more
+    await expect(page.getByText('That is all the new facts for today.')).toBeVisible();
+    await expect(button('More facts')).toHaveCount(0);
     await fits('the end with both in');
     await keepShot('end-ticks');
+    await forgetMeetings(page);
 
     // --- two facts he knows missed running: the sitting ends early and kindly, with no "More facts" ---
     await button('Done').click();
@@ -286,6 +297,7 @@ for (const size of [
     await expect(button('More facts')).toHaveCount(0);
     await fits('the early end');
     await keepShot('tired');
+    await forgetMeetings(page);
 
     // --- the widest picture, the tallest, and the longest fact with the most coins ---
     await button('Done').click();

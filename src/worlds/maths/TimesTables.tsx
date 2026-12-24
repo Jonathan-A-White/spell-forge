@@ -3,18 +3,19 @@
 // solid; a table that is not open says what it waits for ("Opens when x3 is solid"). Tries are kept for a table, not a fact (maths-store.ts), so the chips
 // (Any, Solid and frontier, Solid only) work on the list of tables, and every row of a table shares its standing. Learn opens on cards, a sitting of two new facts and one big card at a
 // time (learn-cards.tsx, mw-r3lxnc9.15); the study chart, the 13 facts of a table with their products, a tap on a row says it out loud (the Governor's decision, 2026-12-03: Learn
-// shows the products, and every tutor link lands in Drill), is one tap away, and is what Learn opens on for lit rows and for a table with nothing left to learn.
+// shows the products, and every tutor link lands in Drill), is one tap away, and is what Learn opens on for lit rows, for a table with nothing left to learn and after the day's sittings.
+// What a sitting of cards keeps and pays is learn-keep.ts's (mw-r3lxnc9.16).
 // "Playground" at the end of the list's heading row is the second door into the playground (docs/times-tables-playground.md), with no miss to earn it.
 // The standing of a table is learn-kit/table's (standingOf over the levels levelsOf reads from the keep); nothing new is stored.
 // It is the screen of any table family (TableFamilyScreen; docs/kestrel-home.md, One screen for any family): the family's tables, rows, signs and words are its data, its
 // progress is read through the lens (family-store.ts), and TimesTables is its binding to the times family. Drill, Fill and Time me take the family too (story family-practice).
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { DEFAULT_EXTENT, type Extent, type Levels } from 'learn-kit/table';
 import { sayWord } from '../../audio/speech';
 import { useReportScreen } from '../../shell/report-screen';
 import { TIMES, type MathsFamily } from '../../learn/maths';
-import { levelsOf, needOf, tableKey, tableOf } from '../../learn/table-family';
+import { emptyMeets, levelsOf, needOf, sittingResult, tableKey, tableOf, type Meets } from '../../learn/table-family';
 import { triesSolid } from '../../learn/solid-rule';
 import { storageKeep, timingOn, type FamilyPart, type MathsKeep } from './maths-store';
 import type { FactStore, FactsKept, TableTimes } from './fact-store';
@@ -47,7 +48,11 @@ import { makeSolidLabel, redRowsLabel } from './solid-round';
 import { TableDrill } from './times-table-drill';
 import { TableFill } from './times-table-fill';
 import { LearnCards, LearnDots } from './learn-cards.tsx';
-import { BACK_TO_CARDS_LABEL, factsAfter, moreCards, startCards, type CardRun, type Knows } from './learn-cards.ts';
+import { ALL_TODAY_LINE, BACK_TO_CARDS_LABEL, answerBetween, cardsOver, enoughToday, factsAfter, moreCards, startCards, type CardRun, type Knows } from './learn-cards.ts';
+import { meetsAfter, sittingKeeper, type KeptSitting } from './learn-keep.ts';
+import { storageMeetStore, type MeetStore } from './meet-store';
+import { useSittingPaid } from './use-sitting-paid';
+import { useHoldPacks } from '../../features/rewards/hatch-hold';
 import { TableTimed } from './times-table-timed';
 import type { MathsEarn } from './maths-earnings';
 import { Playground, type Fact } from './playground';
@@ -60,6 +65,8 @@ export interface TimesTablesProps {
   keep?: MathsKeep;
   /** The child's facts and the times of Time me; the phone's own (localStorage) when absent. */
   facts?: FactStore;
+  /** The meetings with each fact Learn has taught; the phone's own (localStorage) when absent. */
+  meets?: MeetStore;
   /** The clock Time me reads, in ms; performance.now when absent. A test turns its own. */
   clock?: () => number;
   /** Says a line out loud; the one speech engine's English voice when absent. */
@@ -68,7 +75,7 @@ export interface TimesTablesProps {
   onMakeSolid?: (table: number) => void;
   /** "Math on my red rows (N)": opens Math on a round of the table's look-again and nearly rows (solid-round.ts). No such button when absent. */
   onRedRows?: (table: number) => void;
-  /** Says what happened to the rewards (Drill's first answers, Time me, and a round of Drill, Fill or Time me that ends); the shell's `earn` for the open child. No earning when absent. */
+  /** Says what happened to the rewards (Learn's and Drill's answers, Time me, and a sitting of Learn or a round of Drill, Fill or Time me that ends); the shell's `earn` for the open child. No earning when absent. */
   earn?: MathsEarn;
   onBack?: () => void;
 }
@@ -92,10 +99,13 @@ export interface TableFamilyScreenProps extends TimesTablesProps {
 type TimesByTable = Record<string, TableTimes>;
 
 /** A family's screen: the list of its tables, and Learn, Drill, Fill, Time me and the square on one (docs/kestrel-home.md, One screen for any family). */
-export function TableFamilyScreen({ family, profileId, keep: givenKeep, facts: givenFacts, clock, speak, onMakeSolid, onRedRows, earn, onBack }: TableFamilyScreenProps) {
+export function TableFamilyScreen({ family, profileId, keep: givenKeep, facts: givenFacts, meets: givenMeets, clock, speak, onMakeSolid, onRedRows, earn, onBack }: TableFamilyScreenProps) {
   const keep = useMemo(() => givenKeep ?? storageKeep(profileId ?? 'learner'), [givenKeep, profileId]);
   const facts = useMemo(() => givenFacts ?? familyFactStore(family, profileId ?? 'learner'), [givenFacts, profileId, family]);
+  const meetStore = useMemo(() => givenMeets ?? storageMeetStore(profileId ?? 'learner', family), [givenMeets, profileId, family]);
   const rule = familyRule(family);
+  // what is kept of Learn's sittings, read with the rest
+  const [meets, setMeets] = useState<Meets>(emptyMeets);
   const [levels, setLevels] = useState<Levels | null>(null);
   // the tries of each table, which the need line counts (the levels alone do not hold them)
   const [tries, setTries] = useState<NonNullable<FamilyPart['tableTries']>>({});
@@ -129,8 +139,9 @@ export function TableFamilyScreen({ family, profileId, keep: givenKeep, facts: g
 
   useEffect(() => {
     let alive = true;
-    void Promise.all([keep.load(), facts.load()]).then(([kept, all]) => {
+    void Promise.all([keep.load(), facts.load(), meetStore.load()]).then(([kept, all, met]) => {
       if (!alive) return;
+      setMeets(met);
       const part = familyPartOf(kept, family);
       const read = levelsOf(family, part, (tableTries) => triesSolid(tableTries, rule));
       setLevels(read);
@@ -147,7 +158,7 @@ export function TableFamilyScreen({ family, profileId, keep: givenKeep, facts: g
     return () => {
       alive = false;
     };
-  }, [keep, facts, reads, family, rule]);
+  }, [keep, facts, meetStore, reads, family, rule]);
 
   // The place is taken once: it is let go as the screen is drawn (peeked above, so a render drawn twice reads it twice).
   useEffect(() => {
@@ -171,6 +182,8 @@ export function TableFamilyScreen({ family, profileId, keep: givenKeep, facts: g
     setAt(null);
     setReads((n) => n + 1);
   };
+  // Learn writes after it is left as well as at its end: what it wrote is read again
+  const readAgain = useCallback(() => setReads((n) => n + 1), []);
   const filling = levels !== null && at?.mode === 'fill';
   const back = () => (at === null && !square ? onBack?.() : leave());
   // what is left to solid, over everything on one table but Learn's cards, which hold few words
@@ -256,6 +269,12 @@ export function TableFamilyScreen({ family, profileId, keep: givenKeep, facts: g
             speak={speak}
             aside={aside}
             onDone={leave}
+            keep={keep}
+            facts={facts}
+            meetStore={meetStore}
+            meets={meets}
+            earn={earn}
+            onKept={readAgain}
           />
         )}
         {levels !== null && at?.mode === 'drill' && <TableDrill key={at.only?.join() ?? 'all'} family={family} table={at.table} keep={keep} ringed={at.ring} only={at.only} alone={at.alone} facts={facts} earn={earn} onDone={leave} />}
@@ -459,16 +478,68 @@ interface LearnProps {
   /** The end of the heading's row, where the sitting's dots are drawn; null until it is there. */
   aside: HTMLElement | null;
   onDone: () => void;
+  /** Where the sitting is kept: the keep its marks are in, the facts, and the meetings, as they were read and where they are written. */
+  keep: MathsKeep;
+  facts: FactStore;
+  meetStore: MeetStore;
+  meets: Meets;
+  earn?: MathsEarn;
+  /** A sitting has been written. */
+  onKept: () => void;
 }
 
-/** Learn: a sitting of facts still to learn, and the whole table one tap away. Lit rows, or a table with none left to learn, open on the whole table. It writes nothing. */
-function Learn({ family, table, path, records, levels, lit = [], need, speak, aside, onDone }: LearnProps) {
+/**
+ * Learn: a sitting of facts still to learn, and the whole table one tap away. Lit rows, a table with none left to learn, or the day's sittings already had, open on the whole table.
+ * A sitting is kept and paid when it ends and when he leaves it in the middle (learn-keep.ts).
+ */
+function Learn({ family, table, path, records, levels, lit = [], need, speak, aside, onDone, keep, facts, meetStore, meets: keptMeets, earn: givenEarn, onKept }: LearnProps) {
   const open = openTablesIn(levels, family);
-  const knows: Knows = { table, marks: path.rows ?? {}, records, solid: family.tables.filter((t) => levels.get(needOf(family, t)) === 'solid'), open };
-  const [run, setRun] = useState<CardRun | null>(() => (lit.length > 0 ? null : startCards(family, knows, Date.now())));
+  const { earn, paid } = useSittingPaid(givenEarn);
+  // the meetings as this screen will have written them, so that the end and "More facts" know them at once
+  const [meets, setMeets] = useState(keptMeets);
+  // the time of the last sitting's end, or of the opening
+  const [now, setNow] = useState(() => Date.now());
+  const knows: Knows = { table, marks: path.rows ?? {}, records, solid: family.tables.filter((t) => levels.get(needOf(family, t)) === 'solid'), open, meets };
+  const [run, setRun] = useState<CardRun | null>(() => (lit.length > 0 ? null : startCards(family, knows, now)));
+  const [keeper] = useState(() => sittingKeeper({ family, table, open, keep, facts, meets: meetStore, earn }));
   // a look at the whole table keeps his place in the cards
   const [whole, setWhole] = useState(false);
   const sayIt = useMemo(() => speak ?? ((text: string) => sayWord(text, 'en')), [speak]);
+  const enough = enoughToday(meets, now);
+  useHoldPacks(run !== null && !cardsOver(run));
+
+  const over = useCallback(
+    (result: KeptSitting, at: number) => {
+      const answered = result.facts.length > 0 || result.known.length > 0;
+      void keeper.over(result, at).then(answered ? onKept : undefined);
+    },
+    [keeper, onKept],
+  );
+  const move = (next: CardRun) => {
+    if (run === null) return;
+    const at = Date.now();
+    const answer = answerBetween(run.sitting, next.sitting);
+    if (answer) keeper.answered(answer, at);
+    setRun(next);
+    if (cardsOver(run) || !cardsOver(next)) return;
+    const result = sittingResult(next.sitting);
+    setMeets(meetsAfter(meets, family, result, at));
+    setNow(at);
+    over(result, at);
+  };
+  // left in the middle: what he did is kept as it stands
+  const standing = useRef(run);
+  useEffect(() => {
+    standing.current = run;
+  });
+  useEffect(
+    () => () => {
+      const last = standing.current;
+      if (last && !cardsOver(last)) over({ ...sittingResult(last.sitting), left: true }, Date.now());
+    },
+    [over],
+  );
+
   if (run === null || whole) {
     return (
       <>
@@ -478,6 +549,7 @@ function Learn({ family, table, path, records, levels, lit = [], need, speak, as
             {BACK_TO_CARDS_LABEL}
           </button>
         )}
+        {run === null && lit.length === 0 && enough && <p className="text-sf-text mb-3">{ALL_TODAY_LINE}</p>}
         <WholeTable family={family} table={table} lit={lit} sayIt={sayIt} />
       </>
     );
@@ -490,10 +562,12 @@ function Learn({ family, table, path, records, levels, lit = [], need, speak, as
         table={table}
         open={open}
         run={run}
-        onRun={setRun}
+        onRun={move}
         speak={sayIt}
-        more={factsAfter(family, knows, run).length > 0}
+        more={factsAfter(family, knows, run, now).length > 0}
         onMore={() => setRun(moreCards(family, knows, run, Date.now()))}
+        enough={enough}
+        paid={paid}
         onWholeTable={() => setWhole(true)}
         onDone={onDone}
       />

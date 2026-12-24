@@ -39,6 +39,8 @@ let restoreDialog: (() => void) | undefined;
 // Each step is a test of its own, so the phone is reset once per scenario (BeforeEachScenario), not before every step.
 const freshPhone = async (): Promise<void> => {
   cleanup();
+  // a sitting of Learn left by the unmount is written a moment later: let it land before the phone is wiped
+  await new Promise((done) => setTimeout(done, 0));
   restoreDialog?.();
   restoreDialog = installDialog(); // jsdom has no modal <dialog>: "Visualize it" opens one
   setLicenceStatus(undefined);

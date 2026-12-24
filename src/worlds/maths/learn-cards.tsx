@@ -1,13 +1,16 @@
 // src/worlds/maths/learn-cards.tsx — Learn's cards (docs/make-it-stick.md, screens 1 to 4 and 6; mw-r3lxnc9.15): a sitting of new facts, one big card on the screen at a time. A new fact is shown
 // with its answer and said by itself, then asked with the answer hidden ("My turn"), then turned over ("Flip", or a tap on the card) and marked by himself ("I got it", "Not yet"). Hidden is not
 // drawn: the answer is nowhere in the page until the flip. A card or two later the phone asks it on the number pad, among facts he knows, and a miss or a "Not yet" is shown and tapped in
-// (learn-do-card.tsx). The rules and the words are learn-cards.ts's; the run is held by whoever draws this, so a look at the whole table loses nothing. It writes nothing and pays nothing.
+// (learn-do-card.tsx). The rules and the words are learn-cards.ts's; the run is held by whoever draws this, so a look at the whole table loses nothing. It writes nothing and pays nothing:
+// what a sitting keeps is learn-keep.ts's, and the line of what it paid is given to the end card.
 // It takes any family: the words said are the family's, and the picture (gold coins, on the array board's own pegs) is drawn for a family whose picture is the array.
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, type CSSProperties } from 'react';
 import { nextCard, type RoundsFamily } from '../../learn/table-family';
 import { DURATION, EASING, reducedMotion } from '../../look/motion';
+import { EarnedLine } from '../../features/rewards/EarnedLine';
 import { swallowTaps } from '../../shell/tap-guard';
 import {
+  ALL_TODAY_LINE,
   DONE_LABEL,
   FLIP_LABEL,
   GOT_IT_LABEL,
@@ -35,6 +38,7 @@ import {
 import { LearnDoCard } from './learn-do-card.tsx';
 import { LAYOUT, pegCenter, type Fact } from './playground';
 import { rowLabel } from './times-tables-list.ts';
+import type { SittingPaid } from './use-sitting-paid';
 
 export interface LearnCardsProps {
   family: RoundsFamily;
@@ -49,6 +53,10 @@ export interface LearnCardsProps {
   /** Whether there are facts for "More facts" to bring; with none there is no such button. */
   more: boolean;
   onMore: () => void;
+  /** He has had the day's sittings of new facts: the end says so. */
+  enough?: boolean;
+  /** What the sitting paid, for the line at its end; none is drawn when absent or nothing was paid. */
+  paid?: SittingPaid | null;
   onWholeTable: () => void;
   onDone: () => void;
 }
@@ -60,7 +68,10 @@ const BIG = 'w-full px-4 sf-control text-2xl font-bold active:scale-[0.97] trans
 const PRIMARY = `${BIG} bg-sf-primary text-sf-primary-text`;
 const PLAIN = `${BIG} bg-sf-surface border-2 border-sf-border text-sf-text`;
 const QUIET = 'px-4 sf-control text-base font-bold bg-sf-surface border border-sf-border text-sf-text active:scale-[0.97] transition-transform';
-const CARD = 'w-full flex flex-col items-center justify-center gap-4 p-3 sf-card bg-sf-surface border-2 border-sf-border text-sf-heading';
+const CARD_BOX = 'w-full flex flex-col items-center justify-center sf-card bg-sf-surface border-2 border-sf-border text-sf-heading';
+const CARD = `${CARD_BOX} gap-4 p-3`;
+/** A line under the end's facts: small and close, so that all of them fit a short phone's window. */
+const END_LINE = 'text-lg leading-snug text-sf-text';
 /** One height for every card, shown, asked or over, so that the buttons under it never move: what the window leaves once the heading, the buttons and the Shell's Ask button and bars have theirs. */
 const CARD_SIZE: CSSProperties = { height: 'clamp(15rem, calc(100dvh - 24rem - env(safe-area-inset-top, 0px)), 28rem)' };
 
@@ -112,7 +123,7 @@ function moveCard(card: HTMLElement | null, face: HTMLElement | null, move: 'tur
   face.animate([{ opacity: 0 }, { opacity: 0, offset: 0.5 }, { opacity: 1, offset: 0.5 }, { opacity: 1 }], timing);
 }
 
-export function LearnCards({ family, table, open, run, onRun, speak, more, onMore, onWholeTable, onDone }: LearnCardsProps) {
+export function LearnCards({ family, table, open, run, onRun, speak, more, onMore, enough = false, paid, onWholeTable, onDone }: LearnCardsProps) {
   const { say, hush } = useLines(speak);
   /** What is dealt: the card he flips, the pad's or the end's. */
   const moved = useRef<HTMLElement | null>(null);
@@ -131,10 +142,10 @@ export function LearnCards({ family, table, open, run, onRun, speak, more, onMor
 
   // each step says its own line by itself; the pad's card and the mend say theirs
   useEffect(() => {
-    if (kind === 'end') say(tired ? [TIRED_LINE] : tomorrow ? [workedOn(met.length), TOMORROW_LINE] : [workedOn(met.length)]);
+    if (kind === 'end') say(tired ? [TIRED_LINE] : [workedOn(met.length), ...(tomorrow ? [TOMORROW_LINE] : []), ...(enough ? [ALL_TODAY_LINE] : [])]);
     else if (kind === 'look') say(run.step === 'ask' ? [SAY_IT_SAID] : run.step === 'flipped' ? [said] : [said, NOW_YOU_LABEL]);
     return hush;
-  }, [run, kind, tired, tomorrow, met.length, said, say, hush]);
+  }, [run, kind, tired, tomorrow, enough, met.length, said, say, hush]);
 
   // before the first paint, so that a card never shows its new face and then begins to turn
   useLayoutEffect(() => {
@@ -150,13 +161,14 @@ export function LearnCards({ family, table, open, run, onRun, speak, more, onMor
   if (now.kind === 'end' || place === null) {
     return (
       <div ref={(el) => void (moved.current = el)} className="flex flex-col gap-3">
-        <div role="status" data-testid="learn-over" style={CARD_SIZE} className={`${CARD} text-center text-balance`}>
-          <p className="text-3xl font-bold">{tired ? TIRED_LINE : workedOn(met.length)}</p>
+        {/* the end has more lines than a card, and grows rather than spilling on a short screen */}
+        <div role="status" data-testid="learn-over" style={{ minHeight: CARD_SIZE.height }} className={`${CARD_BOX} gap-1 p-2 text-center text-balance`}>
+          <p className="text-3xl leading-none font-bold">{tired ? TIRED_LINE : workedOn(met.length)}</p>
           <div className="flex flex-wrap justify-center gap-2">
             {met.map(({ fact, in: inToday }) => {
               const at = placeOf(family, table, open, fact);
               return (
-                <span key={fact} data-testid="learn-met" data-in={inToday} className="min-w-24 flex flex-col items-center gap-1 px-2 py-2 rounded-lg bg-sf-bg border-2 border-sf-border">
+                <span key={fact} data-testid="learn-met" data-in={inToday} className="min-w-24 flex flex-col items-center gap-1 px-2 py-1 rounded-lg bg-sf-bg border-2 border-sf-border">
                   <span className="text-xl font-bold whitespace-nowrap">{rowLabel(family, at.table, at.row)}</span>
                   {/* beside a ticked one a fact put down keeps the tick's place, and has no other sign; with none ticked no place is left empty */}
                   {met.some((one) => one.in) && <span className="h-8">{inToday && <Tick />}</span>}
@@ -164,13 +176,19 @@ export function LearnCards({ family, table, open, run, onRun, speak, more, onMor
               );
             })}
           </div>
-          {tomorrow && <p className="text-xl text-sf-text">{TOMORROW_LINE}</p>}
+          {paid && (
+            <div className={END_LINE}>
+              <EarnedLine earned={paid} unitName={paid.unitName} />
+            </div>
+          )}
+          {tomorrow && <p className={END_LINE}>{TOMORROW_LINE}</p>}
+          {enough && !tired && <p className={END_LINE}>{ALL_TODAY_LINE}</p>}
         </div>
         <button type="button" onClick={onDone} style={BIG_TAP} className={PRIMARY}>
           {DONE_LABEL}
         </button>
         <div className="flex justify-center gap-2">
-          {more && !tired && (
+          {more && !tired && !enough && (
             <button type="button" onClick={onMore} style={TAP} className={QUIET}>
               {MORE_FACTS_LABEL}
             </button>
