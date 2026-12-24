@@ -108,7 +108,7 @@ One path, four screens, and each screen gives less help than the one before it:
 
 | Step | Screen | What he does | What is on the screen | What it writes | What it does to solid |
 |---|---|---|---|---|---|
-| Look | Learn | meets two facts, one big card at a time: hears it, says it, hides it, flips it, and is asked it on the number pad among facts he knows (the whole table is a tap away) | one fact, its answer hidden while he is asked | nothing | nothing |
+| Meet | Learn | meets two or three facts he does not know, one big card at a time: hears it, says it, flips it, is asked it on the number pad after growing gaps among facts he knows, and is asked again cold the next day (`docs/make-it-stick.md`; the whole table is a tap away) | one fact, its answer hidden while he is asked | the meeting; a row's mark raised (nearly in for today, known when still there the next day), never lowered; the record of a fact asked cold; the sitting's pay | nothing |
 | Match | Fill | puts each product on its row | the products, shuffled, as tiles | a mark for each row | nothing |
 | Recall | Drill | answers each row from memory | no product until he has given it | a mark for each row, and the pieces of the table he holds | nothing |
 | Prove | Math | answers the table's facts one at a time, out of order, either way round | no product at all | a mark for each row, and a try for the table | the only thing that makes a table solid |
