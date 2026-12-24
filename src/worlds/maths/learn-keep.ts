@@ -2,11 +2,13 @@
 // taught fact that was asked (meet-store.ts), the mark of a fact in for today raised to nearly (table-path-store.ts), a known fact asked cold written and paid as any answer is
 // (fact-store.ts, maths-earnings.ts) and the sitting itself. Teaching lowers nothing: no mark missed, no try for the table, and no record for a fact being taught. No React: the screen
 // says what was answered and when the sitting ended or was left.
-import { noteMeeting, standing, type Meeting, type Meets, type RoundsFamily, type RowMark, type SittingResult } from '../../learn/table-family';
+// The check of a fact owed one (screen 5; mw-r3lxnc9.17) is kept as it is answered: its meeting held or lost, and one still there is also written, paid and marked known. A
+// lost one's miss waits for the sitting's end with the known facts'.
+import { noteMeeting, settled, standing, type Meeting, type Meets, type RoundsFamily, type RowMark, type SittingResult } from '../../learn/table-family';
 import type { MathsFamily } from '../../learn/maths';
 import { noteAnswers, type FactStore } from './fact-store';
 import { placeOf } from './learn-cards.ts';
-import { answerEarnings, endSitting, factChanged, heldNow, noteAnswered, payEarnings, type MathsEarn } from './maths-earnings';
+import { answerEarnings, endSitting, factChanged, heldEarning, heldNow, noteAnswered, payEarnings, type MathsEarn } from './maths-earnings';
 import type { MathsKeep } from './maths-store';
 import { changeMeets, type MeetStore } from './meet-store';
 import { markRows } from './table-path-store';
@@ -47,10 +49,23 @@ export async function keepRight({ family, facts, earn }: LearnStores, fact: stri
 }
 
 /**
- * What a sitting leaves when it ends or he leaves it: its meetings, the mark of each fact in for today raised to nearly, and, unless he was worn out, a recalled miss for each known
- * fact he missed whose record holds a right for it.
+ * An owed fact's check: its meeting is held or lost at once. One still there is written and paid as a known fact's right is, pays its one coin, and its row is raised to known.
  */
-export async function keepSitting(stores: LearnStores, result: KeptSitting, now: number): Promise<void> {
+export async function keepCheck(stores: LearnStores, fact: string, right: boolean, now: number): Promise<void> {
+  const { family, table, open, keep, meets, earn } = stores;
+  await changeMeets(meets, (kept) => settled(kept, fact, right));
+  if (!right) return;
+  await keepRight(stores, fact, now);
+  payEarnings(earn, [heldEarning(fact, family)]);
+  const place = placeOf(family, table, open, fact);
+  await markRows(keep, place.table, { [String(place.row)]: 'known' }, family);
+}
+
+/**
+ * What a sitting leaves when it ends or he leaves it: its meetings, the mark of each fact in for today raised to nearly, and, unless he was worn out, a recalled miss for each known
+ * fact he missed, and each that slipped in its check, whose record holds a right for it.
+ */
+export async function keepSitting(stores: LearnStores, result: KeptSitting, now: number, slipped: readonly string[] = []): Promise<void> {
   const { family, table, open, keep, facts, meets } = stores;
   if (result.facts.length > 0) await changeMeets(meets, (kept) => meetsAfter(kept, family, result, now));
 
@@ -62,7 +77,7 @@ export async function keepSitting(stores: LearnStores, result: KeptSitting, now:
   }
   for (const [at, rows] of marks) await markRows(keep, at, rows, family);
 
-  const missed = result.tired ? [] : result.known.filter(({ right }) => !right);
+  const missed = result.tired ? [] : [...result.known.filter(({ right }) => !right), ...slipped.map((fact) => ({ fact }))];
   if (missed.length === 0) return;
   const records = (await facts.load()).facts;
   const had = missed.filter(({ fact }) => standing(records[fact]) !== 'new');
@@ -70,14 +85,16 @@ export async function keepSitting(stores: LearnStores, result: KeptSitting, now:
 }
 
 /**
- * The keeper of a screen's sittings, one after another: each answer the phone checked, then the sitting's end (or his leaving it). Its writes wait their turn, and the sitting is
+ * The keeper of a screen's sittings, one after another: each answer the phone checked (`checked` for a fact owed a check), then the sitting's end (or his leaving it). Its writes wait their turn, and the sitting is
  * paid after them, so that nothing of a sitting is paid after its own earning. A write that fails loses that write, never the screen.
  */
 export function sittingKeeper(stores: LearnStores): {
   answered: (answer: { fact: string; cold: boolean; right: boolean }, now: number) => void;
+  checked: (answer: { fact: string; right: boolean }, now: number) => void;
   over: (result: KeptSitting, now: number) => Promise<void>;
 } {
   let held = heldNow();
+  let slipped: string[] = [];
   let turn: Promise<void> = Promise.resolve();
   const inTurn = (run: () => Promise<void> | void): Promise<void> => (turn = turn.then(run).catch(() => undefined));
   return {
@@ -85,10 +102,17 @@ export function sittingKeeper(stores: LearnStores): {
       noteAnswered(held, right, now);
       if (cold && right) void inTurn(() => keepRight(stores, fact, now));
     },
+    checked: ({ fact, right }, now) => {
+      noteAnswered(held, right, now);
+      if (!right) slipped.push(fact);
+      void inTurn(() => keepCheck(stores, fact, right, now));
+    },
     over: (result, now) => {
       const sitting = held;
       held = heldNow();
-      void inTurn(() => keepSitting(stores, result, now));
+      const lost = slipped;
+      slipped = [];
+      void inTurn(() => keepSitting(stores, result, now, lost));
       return inTurn(() => endSitting(sitting, stores.earn, now));
     },
   };

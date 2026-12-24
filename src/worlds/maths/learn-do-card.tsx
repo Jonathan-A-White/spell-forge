@@ -16,6 +16,8 @@ export interface LearnDoCardProps {
   mode: 'ask' | 'mend';
   /** A fact he already knows: after a right answer only "Yes." is said. */
   known: boolean;
+  /** Drawn and said after a right answer, in place of the card's own line ('Still there!'). */
+  yes?: string;
   /** Says a line out loud, and resolves when it is over. */
   speak: (text: string) => Promise<void>;
   /** Called once: true for the right answer, false (only in `ask`) for a miss or "Show me". */
@@ -40,7 +42,7 @@ export function LearnDoCard(props: LearnDoCardProps) {
   return <DoCard key={`${props.family.id}/${props.table}/${props.row}/${props.mode}`} {...props} />;
 }
 
-function DoCard({ family, table, row, mode, known, speak, onDone }: LearnDoCardProps) {
+function DoCard({ family, table, row, mode, known, yes: ownYes, speak, onDone }: LearnDoCardProps) {
   const [value, setValue] = useState('');
   const [right, setRight] = useState(false);
   const over = useRef(false);
@@ -49,7 +51,7 @@ function DoCard({ family, table, row, mode, known, speak, onDone }: LearnDoCardP
   const answer = String(family.fact(table, row).answer);
   const asking = mode === 'ask';
   const line = asking ? askLine(family, table, row) : { shown: mendFact(family, table, row), said: mendSaid(family, table, row) };
-  const yes = yesLine(family, table, row, known);
+  const yes = ownYes ?? yesLine(family, table, row, known);
   const first = useRef(line.said);
 
   useEffect(() => {
