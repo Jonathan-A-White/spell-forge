@@ -4,6 +4,9 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { db } from '../../src/data/db';
 import { BACKED_UP_TABLES, LEFT_OUT_TABLES, exportProfile, importProfile, parseExportJson } from '../../src/data/import-export';
 import { profileRepo, wordListRepo } from '../../src/data/repositories';
+import { emptyMeets, noteMeeting } from '../../src/learn/table-family';
+import { storageGraphStore, storageKeep, storageMeetStore } from '../../src/worlds/maths';
+import { familyFactStore } from '../../src/worlds/maths/family-store';
 import type { CoinTransaction, CompletedCreature, ExportPayload, ImportStrategy, ThemeProgress } from '../../src/contracts/types';
 
 const STRATEGIES: ImportStrategy[] = ['merge', 'replace'];
@@ -16,6 +19,8 @@ const childValues = (profileId: string): Record<string, string> => ({
   [`sf-maths-graph:${profileId}`]: '{"nodes":{"add-10":{"state":"solid","at":"2026-12-01T10:00:00.000Z"}}}',
   [`sf-maths-facts:${profileId}`]: '{"facts":{"2x3":{"step":2}},"times":{"2":[41000]}}',
   [`sf-maths-facts.adds:${profileId}`]: '{"facts":{"3+4":{"step":1}}}',
+  [`sf-maths-meets:${profileId}`]: '{"facts":{"6x7":{"meetings":[],"before":1}},"atOnce":2,"sittings":[1000]}',
+  [`sf-maths-meets.adds:${profileId}`]: '{"facts":{},"atOnce":2,"sittings":[]}',
   [`sf-spelling-keep:${profileId}`]: '{"goal":"vowel-teams"}',
   [`sf-spelling-graph:${profileId}`]: '{"nodes":{"cvc":{"state":"solid"}}}',
   [`sf-door-goal:${profileId}`]: '"add-10"',
@@ -58,6 +63,38 @@ describe('a backup of a child holds their maths and their spelling path', () => 
     await importProfile(file, strategy);
 
     expect(stored()).toEqual(childValues(id));
+  });
+
+  // mw-r3lxnc9.29: written and read through the stores Math itself uses, so a store that moves its key out of the backup's
+  // shape fails here.
+  it('a restore gives back what they have shown in Math, as the maths stores read it', async () => {
+    const times = { id: 'times' };
+    const divide = { id: 'divide' };
+    const maths = async () => ({
+      graph: [...(await storageGraphStore(id).entries())],
+      keep: (await storageKeep(id).load()).tables,
+      facts: await familyFactStore(times, id).load(),
+      moreFacts: await familyFactStore(divide, id).load(),
+      meets: await storageMeetStore(id, times).load(),
+      moreMeets: await storageMeetStore(id, divide).load(),
+    });
+    const meeting = { at: 1000, way: 'coins' as const, asks: 3, misses: 1, in: true };
+    await storageGraphStore(id).put('add-10', { state: 'solid' } as never);
+    await storageKeep(id).save({ ...(await storageKeep(id).load()), tables: [2, 5] });
+    for (const family of [times, divide]) {
+      await familyFactStore(family, id).save({ ...(await familyFactStore(family, id).load()), times: { '2': [{ ms: 41000, at: 1000 }] } } as never);
+      await storageMeetStore(id, family).save(noteMeeting(emptyMeets(), '6x7', meeting));
+    }
+    const before = await maths();
+    const file = asFile(await exportProfile(id));
+    await newPhone();
+
+    await importProfile(file, 'merge');
+
+    expect(Object.keys(stored()).sort()).toEqual(
+      ['facts', 'facts.divide', 'graph', 'keep', 'meets', 'meets.divide'].map((name) => `sf-maths-${name}:${id}`).sort(),
+    );
+    expect(await maths()).toEqual(before);
   });
 
   it('keeps a store nobody has named yet, by the shape of its key', async () => {
