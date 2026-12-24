@@ -730,6 +730,102 @@ describe('mw-r3lxnc9.16: the sitting’s pay, and the pack held while it runs', 
   });
 });
 
+describe('mw-r3lxnc9.39: the page is hidden or closed in the middle of a sitting, and nothing unmounts', () => {
+  /** What a phone does when the app is put away or closed: the document goes hidden, then pagehide. */
+  const hide = async (): Promise<void> => {
+    Object.defineProperty(document, 'visibilityState', { configurable: true, value: 'hidden' });
+    await act(async () => void document.dispatchEvent(new Event('visibilitychange')));
+  };
+  const pageHide = async (): Promise<void> => act(async () => void window.dispatchEvent(new Event('pagehide')));
+  const comeBack = async (): Promise<void> => {
+    Object.defineProperty(document, 'visibilityState', { configurable: true, value: 'visible' });
+    await act(async () => void document.dispatchEvent(new Event('visibilitychange')));
+  };
+  afterEach(() => void delete (document as { visibilityState?: string }).visibilityState);
+
+  /** Plays until the taught fact 3 × 3 has been asked on the pad and answered. */
+  const untilAsked = async (): Promise<void> => {
+    let asked = false;
+    await play(undefined, {
+      stop: () => asked,
+      each: () => void (asked = asked || cardOn() === 'ask 3 × 3'),
+    });
+  };
+  const meetingsOf = async (meets: MeetStore): Promise<Record<string, readonly Meeting[]>> =>
+    Object.fromEntries(Object.entries((await meets.load()).facts).map(([fact, one]) => [fact, one!.meetings]));
+  const sittingPay = (paid: Earning[]) => paid.filter((earning) => earning.kind === 'sitting');
+
+  it('AC1: keeps one meeting for the taught fact he was asked', async () => {
+    const { meets, paid } = await learnWith();
+    await untilAsked();
+    await hide();
+    await waitFor(async () => expect((await meetingsOf(meets))['3x3']).toHaveLength(1));
+    expect((await meetingsOf(meets))['3x3'][0]).toMatchObject({ asks: 1, misses: 0, in: false });
+    expect((await meets.load()).sittings).toEqual([]);
+    expect(sittingPay(paid)).toEqual([]);
+  });
+
+  it('pagehide alone keeps it too', async () => {
+    const { meets } = await learnWith();
+    await untilAsked();
+    await pageHide();
+    await waitFor(async () => expect((await meetingsOf(meets))['3x3']).toHaveLength(1));
+  });
+
+  it('AC2: he comes back and finishes: one meeting a fact with the end’s values, one sitting in the day, paid once', async () => {
+    const { meets, paid } = await learnWith();
+    await untilAsked();
+    await hide();
+    await comeBack();
+    await play();
+    await waitFor(() => expect(sittingPay(paid)).toHaveLength(1));
+    const met = await meetingsOf(meets);
+    expect(Object.keys(met).sort()).toEqual(['3x3', '3x4']);
+    for (const fact of ['3x3', '3x4']) {
+      expect(met[fact]).toHaveLength(1);
+      expect(met[fact][0]).toMatchObject({ in: true, misses: 0 });
+      expect(met[fact][0].asks).toBeGreaterThanOrEqual(3);
+    }
+    expect((await meets.load()).sittings).toEqual([met['3x3'][0].at]);
+    expect(sittingPay(paid)).toHaveLength(1);
+  });
+
+  it('AC3: hidden twice in one sitting leaves one meeting a fact, and leaving after it does too', async () => {
+    const { meets } = await learnWith();
+    await untilAsked();
+    await hide();
+    await pageHide();
+    await comeBack();
+    await getIt();
+    await hide();
+    await tap('Go back');
+    await new Promise((done) => setTimeout(done, 0));
+    for (const meetings of Object.values(await meetingsOf(meets))) expect(meetings).toHaveLength(1);
+    expect(Object.keys(await meetingsOf(meets))).toContain('3x3');
+  });
+
+  it('AC3: hidden before any asking writes nothing', async () => {
+    const meets = memoryMeetStore();
+    const save = vi.spyOn(meets, 'save');
+    await learnWith(meets);
+    await hide();
+    await pageHide();
+    expect(save).not.toHaveBeenCalled();
+  });
+
+  it('AC3: hidden after the end writes nothing more', async () => {
+    const meets = memoryMeetStore();
+    const save = vi.spyOn(meets, 'save');
+    const { paid } = await learnWith(meets);
+    await play();
+    await waitFor(() => expect(sittingPay(paid)).toHaveLength(1));
+    const writes = save.mock.calls.length;
+    await hide();
+    await pageHide();
+    expect(save.mock.calls.length).toBe(writes);
+  });
+});
+
 describe('mw-r3lxnc9.8: a Drill of rows he has not been asked holds only those', () => {
   const drillRows = (): HTMLElement[] => within(screen.getByRole('list', { name: 'Drill the 3 times table' })).getAllByRole('listitem');
   /** Every attribute in the page, the marks' labels among them. */

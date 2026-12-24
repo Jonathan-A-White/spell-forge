@@ -505,7 +505,7 @@ interface LearnProps {
 
 /**
  * Learn: a sitting of facts still to learn, and the whole table one tap away. Lit rows, a table with none left to learn, or the day's sittings already had, open on the whole table.
- * A sitting is kept and paid when it ends and when he leaves it in the middle (learn-keep.ts).
+ * A sitting is kept and paid when it ends and when he leaves it in the middle; a page hidden or closed in the middle keeps its meetings alone (learn-keep.ts).
  */
 function Learn({ family, table, path, records, levels, lit = [], need, speak, aside, onDone, keep, facts, meetStore, meets: keptMeets, earn: givenEarn, onKept }: LearnProps) {
   const open = openTablesIn(levels, family);
@@ -563,6 +563,22 @@ function Learn({ family, table, path, records, levels, lit = [], need, speak, as
     },
     [over],
   );
+  // a phone that closes or kills the app unmounts nothing: the meetings are written as they stand when the page is hidden (mw-r3lxnc9.39)
+  useEffect(() => {
+    const onHide = () => {
+      const last = standing.current;
+      if (last && !cardsOver(last)) keeper.hidden({ ...resultOf(last), left: true }, Date.now());
+    };
+    const onVisibility = () => {
+      if (document.visibilityState === 'hidden') onHide();
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    window.addEventListener('pagehide', onHide);
+    return () => {
+      document.removeEventListener('visibilitychange', onVisibility);
+      window.removeEventListener('pagehide', onHide);
+    };
+  }, [keeper]);
 
   if (run === null || whole) {
     return (
