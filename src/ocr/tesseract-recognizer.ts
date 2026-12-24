@@ -49,7 +49,8 @@ function engineOptions(): Partial<Tesseract.WorkerOptions> {
  * Uses multi-orientation detection (0°/90°/180°/270°) to handle rotated photos.
  *
  * The worker, core and language data (eng.traineddata) come from the app itself,
- * never a CDN: a photo is read with no signal after the first photo read with signal.
+ * never a CDN: a photo is read with no signal after the first photo read with signal
+ * by this reader (a photo the factory read did not fetch it).
  */
 export function createTesseractRecognizer(
   loadTesseract: () => Promise<TesseractModule> = () => import('tesseract.js'),
