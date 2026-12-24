@@ -3,7 +3,7 @@
 // per child, in localStorage: a few hundred nodes at most, read and written whole, with no network and no Dexie version of its own.
 import type { GraphStore, NodeState } from 'learn-kit/graph';
 import type { PlacementState } from 'learn-kit/drill';
-import { MATHS_FAMILIES, TIMES, type MathsFamily, type Piece, type RowMark, type SetPool, type TableTries } from '../../learn/maths';
+import { MATHS_FAMILIES, TIMES, type MathsFamily, type MathsItem, type Piece, type RowMark, type SetPool, type TableTries } from '../../learn/maths';
 
 /** What practice and Math have shown of one table (docs/times-tables-path.md, What is kept). */
 export interface TablePath {
@@ -24,6 +24,14 @@ export interface FamilyPart {
   tableTries?: TableTries;
   /** The path of each table, by its number as text. */
   tablePath?: Record<string, TablePath>;
+}
+
+/** A problem answered wrong and not yet put to him the second time: what a flow made again needs to ask it. */
+export interface OwedAsking {
+  stage: 'frontier' | 'due';
+  nodeId: string;
+  key: string;
+  item: MathsItem;
 }
 
 /** What the flow keeps besides the graph's node states. */
@@ -53,6 +61,8 @@ export interface MathsKept {
   sets?: SetPool;
   /** false when a grown-up has switched Time me off; absent is on. Read with `timingOn`. */
   timing?: false;
+  /** The second asking he is owed, until it is answered: the flow is made again with its screen, so it is kept here (maths-flow.ts). */
+  again?: OwedAsking;
   /** The day the focus was last turned on (ms since the epoch), for the line in Grown-ups; present only while `focus` is. */
   focusSince?: number;
   /**

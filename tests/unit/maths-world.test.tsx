@@ -6,14 +6,15 @@ import { memoryStore } from 'learn-kit/graph';
 import * as visibleInterval from '../../src/shell/visible-interval';
 import { MathsWorld } from '../../src/worlds/maths/MathsWorld';
 import type { ScreenReport } from '../../src/worlds/maths/maths-report';
-import { createMathsFlow, memoryKeep, type MathsFlow, type MathsQuestion } from '../../src/worlds/maths/maths-flow';
+import { createMathsFlow, memoryKeep, placeAt, setOpenTables, storageGraphStore, storageKeep, type MathsFlow, type MathsQuestion } from '../../src/worlds/maths/maths-flow';
+import { storageFreshStore } from '../../src/learn/fresh-store';
 import type { MathsKeep, MathsKept } from '../../src/worlds/maths/maths-store';
 import { MathsWorld as MathsScreen } from '../../src/shell/screens/maths';
 import { AppProvider } from '../../src/shell/app-context';
 import { db } from '../../src/data/db';
 import { profileRepo } from '../../src/data/repositories';
 import { DEFAULT_SETTINGS } from '../../src/accessibility/defaults';
-import { SET_RULES, factKey } from '../../src/learn/maths';
+import { SET_RULES, factKey, problemKey, timesItem } from '../../src/learn/maths';
 import { memoryFactStore } from '../../src/worlds/maths/fact-store';
 import type { PracticeTable } from '../../src/worlds/maths/practice-table';
 import { installDialog } from '../support/dialog';
@@ -163,6 +164,56 @@ describe('MathsWorld', () => {
       await vi.advanceTimersByTimeAsync(61_000);
     });
     expect(screen.getByText(q.item.problem)).toBeInTheDocument();
+  });
+});
+
+// mw-g2cslw4.39: "Practice the x4 table" leaves Math, and Math drawn again makes a new flow: the second asking he is owed is kept with his place.
+describe('MathsWorld: a second asking owed', () => {
+  const profileId = 'owed-kid';
+
+  beforeEach(async () => {
+    localStorage.clear();
+    const keep = storageKeep(profileId);
+    await placeAt({ store: storageGraphStore(profileId), keep, now: () => NOW }, TIMES_TABLES);
+    await setOpenTables(keep, [4]);
+    // every ×4 problem but 2 × 4 has been asked, so 2 × 4 is the fresh one the sitting opens with
+    const seen = Array.from({ length: 26 }, (_, i) => problemKey(timesItem(i, [4]))).filter((key) => key !== problemKey({ problem: '2 × 4 = ?' }));
+    await storageFreshStore('maths', profileId).putAsked(TIMES_TABLES, seen);
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(NOW);
+  });
+
+  /** Math as the shell draws it: the screen makes its own flow over the child's stores. */
+  const drawMath = () => act(async () => void render(<MathsWorld profileId={profileId} forms={['type']} onPractice={vi.fn()} />));
+
+  it('after a wrong 2 × 4, Math drawn again over the same stores asks 2 × 4 first', async () => {
+    await drawMath();
+    await screen.findByText('2 × 4 = ?');
+    type('9');
+    await tap('Check');
+    expect(await screen.findByRole('button', { name: 'Practice the x4 table' })).toBeInTheDocument();
+    cleanup();
+    await drawMath();
+    expect(await screen.findByText('2 × 4 = ?')).toBeInTheDocument();
+  });
+
+  it('left again while the second asking shows, it is still owed; once answered it is not', async () => {
+    await drawMath();
+    await screen.findByText('2 × 4 = ?');
+    type('9');
+    await tap('Check');
+    cleanup();
+    await drawMath();
+    await screen.findByText('2 × 4 = ?');
+    cleanup();
+    vi.setSystemTime(NOW + 5000);
+    await drawMath();
+    await screen.findByText('2 × 4 = ?');
+    expect((await storageKeep(profileId).load()).again?.item.problem).toBe('2 × 4 = ?');
+    type('8');
+    await tap('Check');
+    await screen.findByRole('status');
+    expect((await storageKeep(profileId).load()).again).toBeUndefined();
   });
 });
 

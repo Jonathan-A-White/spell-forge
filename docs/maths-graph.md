@@ -148,7 +148,10 @@ A right answer on a problem he has seen may only be remembering it, so the Maths
   right one after a hint, is a try that did not count and returns the node to its due reviews. Coins are paid as before.
 
 A problem answered wrong is put to the child once more, at the front of the sitting, now that he has read the nudge: that is the repeat
-whose right answer is `to-confirm`, and the question after it is a different problem. Many nodes make only a handful of distinct problems
+whose right answer is `to-confirm`, and the question after it is a different problem. A flow lasts only as long as its screen, so the repeat
+is also kept, as `MathsKept.again`, until it is answered: he leaves by "Practice the x4 table", and the plain sitting of the next flow asks it
+first (mw-g2cslw4.39). A miss in an aimed table round left before its repeat is owed the same way, to the plain sitting; the miss that ends the
+round is not. A set and a round of red rows keep none: they end when they are left. A table a grown-up has closed since is not asked. Many nodes make only a handful of distinct problems
 (`fair-shares` makes five). When a node has no problem left that he has not seen, its ledger starts over so that it can still be proved;
 nothing is lost, the kit only reads freshness against what is kept.
 

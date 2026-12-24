@@ -381,6 +381,7 @@ export function createMathsFlow(deps: MathsFlowDeps): MathsFlow {
   let current: MathsQuestion | null = null;
   let queue: Queued[] = [];
   let sittings = 0;
+  let tookOwed = false;
   let lastPlacementKey: string | undefined;
 
   // question() and answer() are taken one at a time: a screen that asks twice at once gets the one question
@@ -406,6 +407,29 @@ export function createMathsFlow(deps: MathsFlowDeps): MathsFlow {
     item,
     ...(repeat ? { repeat } : {}),
   });
+
+  /**
+   * The second asking a flow before this one left owed (he went to practice the table, say), for the front of a plain sitting. None when the node is gone or a grown-up
+   * has since closed the table it was asked of.
+   */
+  async function owedAsking(): Promise<Queued[]> {
+    const k = await load();
+    const owed = k.again;
+    if (!owed || !graph.byId.has(owed.nodeId)) return [];
+    const family = familyOf(owed.nodeId);
+    const open = (family ? familyPartOf(k, family).tables : undefined) ?? [];
+    if (open.length > 0 && owed.item.table !== undefined && !open.includes(owed.item.table)) return [];
+    return [{ role: owed.stage, entry: { key: owed.key, form: TYPE_FORM, payload: owed.item, nodeId: owed.nodeId }, repeat: true }];
+  }
+
+  /** The second asking of `key` is owed no longer: it was answered, or the round it belonged to is over. */
+  async function forgetOwed(key: string): Promise<void> {
+    const k = await load();
+    if (k.again?.key !== key) return;
+    const next: MathsKept = { ...k };
+    delete next.again;
+    await save(next);
+  }
 
   async function placementQuestion(state: PlacementState): Promise<MathsQuestion | null> {
     const made = await placementItem(graph, state, makePlacementItems, mathsForms, lastPlacementKey ? { key: lastPlacementKey, form: TYPE_FORM, payload: null } : undefined);
@@ -538,6 +562,10 @@ export function createMathsFlow(deps: MathsFlowDeps): MathsFlow {
     }
     const placement = (await load()).placement as PlacementState;
     if (placement.done === null) return placementQuestion(placement);
+    if (!tookOwed) {
+      tookOwed = true;
+      queue = await owedAsking();
+    }
 
     for (let planned = 0; planned < 2; planned += 1) {
       while (queue.length > 0) {
@@ -637,13 +665,16 @@ export function createMathsFlow(deps: MathsFlowDeps): MathsFlow {
    * hint on a fresh problem is 'known': the one try that counts, and the node can go solid on it. A right on a problem he has seen is 'to-confirm'
    * after a miss (the node is marked, nothing advances) and 'seen' otherwise (nothing counts, but a solid node whose review is due is answered).
    * A wrong answer, or a right one after a hint, is a try that did not count and returns the node to its due reviews. A problem answered wrong is
-   * put to him once more at the front of the sitting, now that he has read the nudge.
+   * put to him once more at the front of the sitting, now that he has read the nudge; it is kept as owed until answered, so that leaving Math does
+   * not lose it (not in a set, which ends when it is left).
    */
   async function answerDrill(question: MathsQuestion, right: boolean, hinted: boolean): Promise<{ verdict: Verdict; said: Happened }> {
     const node = graph.byId.get(question.nodeId) as MathsNode;
     const key = problemKey(question.item);
     const missedBefore = missedLast(await store.get(node.id));
     let verdict: Verdict;
+    // a second asking counts for nothing, also when the ledger has let the problem go since it was missed (a set and an aimed round take theirs off it)
+    if (question.repeat) await markAsked(fresh, node.id, key);
     if (right && hinted) {
       await markAsked(fresh, node.id, key);
       verdict = 'missed';
@@ -688,8 +719,10 @@ export function createMathsFlow(deps: MathsFlowDeps): MathsFlow {
     } else if (!closed && verdict === 'seen' && wasSolid) {
       await review(store, graph, node.id, true, now());
     }
-    if (!right && !hinted && !question.repeat && question.stage !== 'placement') {
+    if (question.repeat) await forgetOwed(question.key);
+    else if (!right && !hinted && question.stage !== 'placement') {
       queue.unshift({ role: question.stage, entry: { key: question.key, form: question.form, payload: question.item, nodeId: node.id }, repeat: true });
+      if (!setAim) await save({ ...(await load()), again: { stage: question.stage, nodeId: node.id, key: question.key, item: question.item } });
     }
     return { verdict, said: happened(question, right, hinted, noted, solidTable) };
   }
@@ -737,6 +770,8 @@ export function createMathsFlow(deps: MathsFlowDeps): MathsFlow {
         }
         const solid = placing ? false : (await store.get(question.nodeId))?.level === 'solid';
         const tableState = aim || setAim ? await aimedState(question, before, counted) : {};
+        // a miss that ends the aimed round is not put again, in it or after it
+        if (aim && (await aimOver())) await forgetOwed(question.key);
         return { right, counted, nodeId: question.nodeId, stage: question.stage, solid, ...(verdict ? { verdict } : {}), placementOver, ...tableState, earnings: answerEarnings(said) };
       }),
     round: () =>
