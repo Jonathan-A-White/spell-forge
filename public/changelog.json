@@ -1,5 +1,12 @@
 [
   {
+    "version": "0.2.107",
+    "date": "2026-12-24",
+    "story": "mw-r3lxnc9.27",
+    "kind": "fixed",
+    "text": "In times tables Drill on a small phone, the whole \"Hold to say it\" button now shows above the Ask button when you open a row."
+  },
+  {
     "version": "0.2.106",
     "date": "2026-12-24",
     "story": "mw-r3lxnc9.17",
