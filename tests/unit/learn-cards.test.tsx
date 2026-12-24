@@ -1,12 +1,15 @@
 // tests/unit/learn-cards.test.tsx: Learn runs a sitting of new facts, one big card at a time (mw-r3lxnc9.15; docs/make-it-stick.md, screens 1 to 4 and 6, decisions 1 and 2): two facts he does not
 // know, each shown and said by itself, asked with its answer nowhere in the page, flipped, and then asked by the phone on the number pad after 1, 2 and 3 other cards, among facts he knows; the
 // mend after a miss or a "Not yet", the third miss, the dots, the end and its ways on, and the early end; that a run writes nothing; and the same cards on a family that is not times. The order of
-// a sitting's cards is meet-sitting.ts's (meet-sitting.test.ts). Last, the Drill that holds some rows alone (mw-r3lxnc9.8), which the cards opened until this story and Time me still does.
+// a sitting's cards is meet-sitting.ts's (meet-sitting.test.ts). What a sitting keeps is learn-keep.test.ts's; here (mw-r3lxnc9.16) how many it teaches, the two a day, the pay and leaving. Last, the Drill that holds some rows alone (mw-r3lxnc9.8), which the cards opened until this story and Time me still does.
 import { nextReview } from 'learn-kit/graph';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { TIMES, type MathsFamily } from '../../src/learn/maths';
-import { factsOfTable, type RowMark } from '../../src/learn/table-family';
+import { emptyMeets, factsOfTable, type Meeting, type Meets, type RowMark } from '../../src/learn/table-family';
+import { usePacksHeld } from '../../src/features/rewards/hatch-hold';
+import type { Earned, Earning } from '../../src/rewards';
+import { memoryMeetStore, type MeetStore } from '../../src/worlds/maths/meet-store';
 import { memoryFactStore, type FactsKept } from '../../src/worlds/maths/fact-store';
 import { cardsOver, factsAfter, factsToLearn, moreCards, startCards, tapCard, type CardRun, type CardTap, type Knows } from '../../src/worlds/maths/learn-cards.ts';
 import { memoryKeep, type MathsKept } from '../../src/worlds/maths/maths-store';
@@ -141,6 +144,8 @@ const TIRED = 'Good work. More tomorrow.';
 beforeEach(() => {
   cleanup();
   clearPlace();
+  // Learn keeps its meetings on the phone when a test gives no store of its own
+  localStorage.clear();
   said = [];
 });
 afterEach(() => {
@@ -571,21 +576,26 @@ describe('AC4: "Not yet"', () => {
   });
 });
 
-describe('AC5: the end, and nothing written', () => {
-  it('leaves the keep and the facts as they were, with a "Not yet", misses of new facts and of known ones', async () => {
+describe('AC5: the end, and what is written', () => {
+  it('writes no miss and no record for a new fact, raises the marks of those in for today, and writes the known facts asked cold', async () => {
     const keep = memoryKeep(kept({ '0': 'known', '2': 'missed' }));
     const facts = memoryFactStore({ facts: knowIt('1x1', '1x2', '2x2'), times: {} });
-    const saved = [vi.spyOn(keep, 'save'), vi.spyOn(facts, 'save')];
-    const before = JSON.stringify([await keep.load(), await facts.load()]);
+    const before = await keep.load();
     await learn(undefined, keep, facts);
     const cards = await play((now, nth) => nth === 1 && (now.startsWith('look') || now === 'ask 3 × 2' || now === 'ask 1 × 1'));
     expect(cards).toContain('mend 1 × 1');
     expect(screen.getByText('You worked on 2 facts.')).toBeInTheDocument();
-    expect(JSON.stringify([await keep.load(), await facts.load()])).toBe(before);
-    for (const save of saved) expect(save).not.toHaveBeenCalled();
+    const after = await keep.load();
+    // 3 × 1 and 3 × 2 were the new facts
+    expect(after.tablePath?.['3']?.rows).toEqual({ '0': 'known', '1': 'nearly', '2': 'nearly' });
+    expect({ ...after, tablePath: undefined }).toEqual({ ...before, tablePath: undefined });
+    const all = (await facts.load()).facts;
+    expect(all['1x1']!.last).toEqual([true, false]);
+    expect(all['1x2']!.last.length).toBeGreaterThan(1);
+    expect(all['1x2']!.last).not.toContain(false);
+    expect(all).not.toHaveProperty('2x3');
     await tap('Done');
     expect(await screen.findByRole('list', { name: 'Times tables' })).toBeInTheDocument();
-    expect(JSON.stringify([await keep.load(), await facts.load()])).toBe(before);
   });
 
   it('"See the whole table" opens the chart, and its button comes back to the card he was on', async () => {
@@ -605,6 +615,117 @@ describe('AC5: the end, and nothing written', () => {
     await tap('Back to the cards');
     expect(onThePad()).toBe(true);
     expect(screen.getByText(`${fact} = ?`)).toBeInTheDocument();
+  });
+});
+
+const DAY_MS = 86_400_000;
+/** Meetings of facts, one each, as a sitting `ago` ms back left them. */
+const meetsOf = (all: Record<string, Partial<Meeting>>, ago = 2 * DAY_MS): Meets => ({
+  ...emptyMeets(),
+  facts: Object.fromEntries(Object.entries(all).map(([fact, over]) => [fact, { meetings: [{ at: Date.now() - ago, way: 'coins', asks: 3, misses: 0, in: true, ...over }], before: 0 }])),
+});
+
+const ALL_TODAY = 'That is all the new facts for today.';
+const Held = () => <p data-testid="packs">{usePacksHeld() ? 'held' : 'free'}</p>;
+
+/** Opens Learn on ×3 (×1, ×2, ×5 and ×10 solid) over a meetings store, with what is paid and whether a pack is held. */
+const learnWith = async (meets: MeetStore = memoryMeetStore()) => {
+  const paid: Earning[] = [];
+  const earn = async (earning: Earning): Promise<Earned> => {
+    paid.push(earning);
+    return { units: 1, coins: 0, streakDay: false, reward: null } as unknown as Earned;
+  };
+  render(
+    <>
+      <Held />
+      <TimesTables keep={solidKeep()} facts={memoryFactStore()} meets={meets} earn={earn} speak={speak} />
+    </>,
+  );
+  await openLearn('Learn the ×3 table');
+  return { meets, paid };
+};
+const dots = (): number => screen.getAllByTestId('learn-dot').length;
+const looks = (cards: string[]): string[] => cards.filter((shown) => shown.startsWith('look'));
+const reopen = async (): Promise<void> => {
+  await tap('Go back');
+  await openLearn('Learn the ×3 table');
+};
+
+describe('mw-r3lxnc9.16 AC4: how many, and two sittings a day', () => {
+  it('teaches three when the last sitting’s facts were all held', async () => {
+    await learnWith(memoryMeetStore(meetsOf({ '2x6': { next: 'held' }, '2x7': { next: 'held' } })));
+    expect(dots()).toBe(3);
+    expect(looks(await play())).toHaveLength(3);
+    expect(screen.getByText('You worked on 3 facts.')).toBeInTheDocument();
+  });
+
+  it('after two sittings in a day the end has no "More facts" and says that is all, and Learn then opens on the table', async () => {
+    const { meets } = await learnWith();
+    await play();
+    expect(screen.queryByText(ALL_TODAY)).toBeNull();
+    await tap('More facts');
+    said = [];
+    await play();
+    expect(screen.getByText(ALL_TODAY)).toBeInTheDocument();
+    expect(said).toContain(ALL_TODAY);
+    expect(screen.queryByRole('button', { name: 'More facts' })).toBeNull();
+    expect((await meets.load()).sittings).toHaveLength(2);
+    await tap('Done');
+    await openLearn('Learn the ×3 table');
+    expect(screen.queryByTestId('learn-card')).toBeNull();
+    expect(screen.getByText(ALL_TODAY)).toBeInTheDocument();
+    expect(screen.getByRole('list', { name: 'The 3 times table' })).toBeInTheDocument();
+  });
+
+  it('a sitting he left does not count toward the two', async () => {
+    const { meets } = await learnWith();
+    await play(undefined, { stop: () => screen.queryAllByTestId('learn-dot').some((dot) => dot.dataset.in === 'true') });
+    await reopen();
+    await waitFor(async () => expect((await meets.load()).facts['3x3']?.meetings).toHaveLength(1));
+    expect((await meets.load()).sittings).toEqual([]);
+    await play();
+    expect(screen.queryByText(ALL_TODAY)).toBeNull();
+    expect(screen.getByRole('button', { name: 'More facts' })).toBeInTheDocument();
+  });
+
+  it('a fact put down in the last sitting is taught first in the next, before any new one', async () => {
+    await learnWith(memoryMeetStore(meetsOf({ '3x4': { in: false, down: true, misses: 3 } })));
+    expect(looks(await play())).toEqual(['look 3 × 4', 'look 3 × 3']);
+  });
+
+  it('and so after a sitting played: "More facts" brings it back first', async () => {
+    await learnWith();
+    await play((now) => now === 'ask 3 × 4');
+    await tap('More facts');
+    expect(cardOn()).toBe('look 3 × 4');
+  });
+});
+
+describe('mw-r3lxnc9.16: the sitting’s pay, and the pack held while it runs', () => {
+  it('pays the sitting once at its end, holds the pack until then, and draws what was earned under the cards', async () => {
+    const { paid } = await learnWith();
+    expect(screen.getByTestId('packs')).toHaveTextContent('held');
+    await tap('My turn');
+    await tap('Flip');
+    await tap('I got it');
+    expect(paid).toEqual([]);
+    expect(screen.queryByTestId('earned-line')).toBeNull();
+    await play();
+    await waitFor(() => expect(paid.filter((earning) => earning.kind === 'sitting')).toHaveLength(1));
+    // ten askings the phone checked: the new facts' six and the four known ones between
+    expect(paid.at(-1)).toMatchObject({ kind: 'sitting', answered: 11, right: 11 });
+    expect(screen.getByTestId('packs')).toHaveTextContent('free');
+    expect(await screen.findByTestId('earned-line')).toBeInTheDocument();
+  });
+
+  it('leaving in the middle pays the sitting for what he answered, keeps its meetings and lets the pack go', async () => {
+    const { paid, meets } = await learnWith();
+    await play(undefined, { stop: () => cardOn() === 'look 3 × 4' });
+    await tap('Go back');
+    await waitFor(() => expect(paid.filter((earning) => earning.kind === 'sitting')).toHaveLength(1));
+    expect(paid.at(-1)).toMatchObject({ answered: 2, right: 2 });
+    expect(Object.keys((await meets.load()).facts)).toEqual(['3x3']);
+    expect(screen.getByTestId('packs')).toHaveTextContent('free');
   });
 });
 
