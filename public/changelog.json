@@ -1,5 +1,12 @@
 [
   {
+    "version": "0.2.115",
+    "date": "2026-12-24",
+    "story": "mw-r3lxnc9.36",
+    "kind": "fixed",
+    "text": "Learn can now ask you, between new facts, the ones your table shows as known that you had never been asked."
+  },
+  {
     "version": "0.2.114",
     "date": "2026-12-24",
     "story": "mw-r3lxnc9.40",
