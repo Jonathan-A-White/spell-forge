@@ -1,5 +1,12 @@
 [
   {
+    "version": "0.2.113",
+    "date": "2026-12-24",
+    "story": "mw-r3lxnc9.30",
+    "kind": "fixed",
+    "text": "when Learn has no known fact to ask in between, a new fact now counts for today after three right answers in a row, instead of being asked over and over."
+  },
+  {
     "version": "0.2.112",
     "date": "2026-12-24",
     "story": "mw-r3lxnc9.31",
