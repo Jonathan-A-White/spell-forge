@@ -1,5 +1,12 @@
 [
   {
+    "version": "0.2.111",
+    "date": "2026-12-24",
+    "story": "mw-r3lxnc9.33",
+    "kind": "fixed",
+    "text": "Settings now tells you when a restore worked, and when a backup or a restore did not."
+  },
+  {
     "version": "0.2.110",
     "date": "2026-12-24",
     "story": "mw-r3lxnc9.5",
