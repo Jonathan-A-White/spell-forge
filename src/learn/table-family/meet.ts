@@ -10,6 +10,7 @@ export interface MeetRules {
   gaps: readonly number[];
   inARow: number;
   apart: number;
+  inARowAlone: number;
   switchAt: number;
   downAt: number;
   asksMost: number;
@@ -45,6 +46,8 @@ export const MEET_RULES: MeetRules = {
   inARow: 2,
   /** Each of them after at least this many other cards since the answer was last on the screen. */
   apart: 2,
+  /** Right answers running that make a fact in for today where nothing could stand between its askings, whatever the cards since. */
+  inARowAlone: 3,
   /** Misses of one fact in a sitting before it is shown another way. */
   switchAt: 2,
   /** Misses of one fact in a sitting before it is put down. */

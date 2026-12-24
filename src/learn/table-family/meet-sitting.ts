@@ -175,6 +175,9 @@ function taughtAnswered(sitting: Sitting, fact: string, right: boolean): Sitting
   const was = sitting.taught.find((t) => t.fact === fact)!;
   const asks = [...was.asks, { right, since: turn - was.seen - 1 }];
   const misses = was.misses + (right ? 0 : 1);
+  // no known fact is left and none is in for today: `apart` may never be met, so more right answers running stand in for it
+  const alone = !sitting.known.length && !sitting.taught.some((t) => t.in);
+  const enough = inForToday(asks, rules) || (alone && inForToday(asks, { ...rules, inARow: rules.inARowAlone, apart: 0 }));
   const now: TaughtFact = {
     ...was,
     asks,
@@ -182,7 +185,7 @@ function taughtAnswered(sitting: Sitting, fact: string, right: boolean): Sitting
     seen: turn,
     gap: right ? Math.min(was.gap + 1, rules.gaps.length - 1) : 0,
     // once in for today, a right answer given sooner does not take it back; a miss does
-    in: right && (was.in || inForToday(asks, rules)),
+    in: right && (was.in || enough),
     down: was.down || misses >= rules.downAt,
   };
   const after: Sitting = { ...sitting, taught: sitting.taught.map((t) => (t === was ? now : t)), missed: !right };
