@@ -53,3 +53,7 @@ words (`landWords` in `src/features/word-lists/photo-import.ts`), and text paste
 words and the heading's name; a list still on its default name ('Photo list 8 Dec', or none) takes the name (`isDefaultListName`), a name the parent
 typed is never replaced. A QR code (already a Kestrel list) and the tutor's form fill are not callers. The spell check reads a contraction written
 without its apostrophe as the contraction (arent is aren't, never grant). Example: `printed-list-title`.
+
+## The shape of `expect`
+
+`expect` is the shape mw reads: an OBJECT, one key for each answer path, never a list. A path is dotted (`math_diagnosis.gap`, `focus_words.0.word`). Its value is a bare value (the field equals it) or a check object of any of `equals`, `is_null`, `one_of`, `contains`, `matches`, `present` (true or false) and `all`; everything set must hold. Several checks on one path go under `all`, a list of check objects: `"answer": { "all": [{ "matches": "(?i)gardener" }, { "matches": "(?i)library" }] }`. `contains` and `matches` are case-sensitive (start a pattern with `(?i)` for any case); patterns are Go RE2, with no look-ahead. There is no "does not contain" check: say it with `matches` and the pattern `avoidsPattern("text")` makes (`tests/fixtures/grist/grind-examples.ts`). The format is documented there and read by the same code the test uses; mw's own reader is `GristExample` in millwright's `application/gristsmokecheck.go`.
