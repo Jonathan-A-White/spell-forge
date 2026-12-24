@@ -112,18 +112,21 @@ const cardShows = (fact: string): void => {
   expect(screen.getByTestId('learn-fact').textContent).toBe(fact);
 };
 
+const oneCardShows = (_ctx: unknown, fact: string): void => {
+  cardShows(fact);
+  expect(screen.queryAllByRole('listitem')).toHaveLength(0);
+};
+
 /** The tables opened, and the first seven rows of x4 marked as known: Learn starts at 4 × 7. */
 const openedKnowing = (_ctx: unknown, tables: string): void => {
   opened(_ctx, tables);
   kept = { ...kept, tablePath: { '4': { rows: Object.fromEntries([0, 1, 2, 3, 4, 5, 6].map((n) => [String(n), 'known' as const])) } } };
 };
 
-const flipEachFact = async (): Promise<void> => {
-  for (let flipped = 0; flipped < 3; flipped += 1) {
-    await tap('My turn');
-    await tap('Flip');
-    await tap('I got it');
-  }
+const flipTheCard = async (): Promise<void> => {
+  await tap('My turn');
+  await tap('Flip');
+  await tap('I got it');
 };
 
 const tapDigits = async (digits: string): Promise<void> => {
@@ -140,14 +143,25 @@ const padAsks = (fact: string, answer: number): void => {
   expect(page.innerHTML).not.toMatch(new RegExp(`\\b${answer}\\b`));
 };
 
-/** A right answer to the pad's fact of x4, and the tap on the card that moves on at once. */
-const answerThePad = async (): Promise<void> => {
+/** A right answer to the pad's fact, and the tap on the card that moves on at once. It says which fact it was ('4 × 7'). */
+const answerThePad = async (): Promise<string> => {
   // held before the answer: left to itself the card moves on after a second, and a tap on one that has gone does nothing
   const drawn = screen.getByTestId('do-card');
-  const row = Number(/4 × (\d+) = \?/.exec(drawn.textContent ?? '')?.[1]);
-  await tapDigits(String(4 * row));
+  const [fact, left, right] = /(\d+) × (\d+)/.exec(within(drawn).getByText(/ = \?$/).textContent ?? '') ?? [];
+  await tapDigits(String(Number(left) * Number(right)));
   await tap('Check');
   await act(async () => void fireEvent.click(drawn));
+  return fact;
+};
+
+/** Every card of the sitting got, to its end: the facts the pad asked, in order. */
+const gotToTheEnd = async (): Promise<string[]> => {
+  const asked: string[] = [];
+  while (screen.queryByTestId('learn-over') === null) {
+    if (screen.queryByTestId('do-card')) asked.push(await answerThePad());
+    else await flipTheCard();
+  }
+  return asked;
 };
 
 const learnRows = (): HTMLElement[] => {
@@ -380,10 +394,7 @@ describeFeature(feature, ({ Scenario, BeforeEachScenario }) => {
     Given('a child whose grown-up has opened the tables {string}', opened);
     When('the Times tables screen opens', screenOpens);
     And('Learn is tapped on x4', async () => learnTapped(4));
-    Then('one card shows {string} and no rows are listed', (_ctx, fact: string) => {
-      cardShows(fact);
-      expect(screen.queryAllByRole('listitem')).toHaveLength(0);
-    });
+    Then('one card shows {string} and no rows are listed', oneCardShows);
     And('{string} and {string} are said out loud, with no tap', async (_ctx, fact: string, line: string) => {
       await waitFor(() => expect(spoken).toEqual([fact, line]));
     });
@@ -406,34 +417,51 @@ describeFeature(feature, ({ Scenario, BeforeEachScenario }) => {
     Given('a child whose grown-up has opened the tables {string}, and who knows 4 × 0 to 4 × 6', openedKnowing);
     When('the Times tables screen opens', screenOpens);
     And('Learn is tapped on x4', async () => learnTapped(4));
-    And('he flips each of the three facts and says he got it', flipEachFact);
-    Then('the pad asks "4 × 9 = ?" and 36 is nowhere but on the digit tiles', () => padAsks('4 × 9 = ?', 36));
+    And('he flips the card and says he got it', flipTheCard);
+    And('he answers the pad right', async () => {
+      // 4 × 0, a fact he is taken to know, stands between
+      expect(await answerThePad()).toBe('4 × 0');
+    });
+    Then('the pad asks "4 × 7 = ?" and 28 is nowhere but on the digit tiles', () => padAsks('4 × 7 = ?', 28));
     When('he asks to be shown', async () => tap('Show me'));
-    Then('the card says "Tap it in." under "4 × 9 = 36"', () => {
-      expect(screen.getByText('4 × 9 = 36')).toBeInTheDocument();
+    Then('the card says "Tap it in." under "4 × 7 = 28"', () => {
+      expect(screen.getByText('4 × 7 = 28')).toBeInTheDocument();
       expect(screen.getByText('Tap it in.')).toBeInTheDocument();
     });
     When('he taps in {string}', async (_ctx, digits: string) => tapDigits(digits));
-    Then('the pad asks "4 × 7 = ?" and 28 is nowhere but on the digit tiles', () => padAsks('4 × 7 = ?', 28));
+    Then('one card shows {string} and no rows are listed', oneCardShows);
+    When('he flips that card and says he got it', flipTheCard);
+    Then('the pad asks "4 × 7 = ?" again, after that one card', () => padAsks('4 × 7 = ?', 28));
   });
 
-  Scenario('AC5: Each fact got twice ends the cards, and Try them for real drills those three', ({ Given, When, And, Then }) => {
-    Given('a child whose grown-up has opened the tables {string}, and who knows 4 × 0 to 4 × 6', openedKnowing);
-    When('the Times tables screen opens', screenOpens);
-    And('Learn is tapped on x4', async () => learnTapped(4));
-    And('he gets each of the three facts twice', async () => {
-      await flipEachFact();
-      for (let got = 0; got < 3; got += 1) await answerThePad();
+  Scenario('AC5 (mw-r3lxnc9.15): Learn runs a sitting of two new facts among facts he knows, and ends on one he got', ({ Given, When, And, Then }) => {
+    let asked: string[] = [];
+    Given('a child whose grown-up has opened the tables {string}, all solid but x3', (_ctx, tables: string) => {
+      opened(_ctx, tables);
+      for (const table of numbersIn(tables)) if (table !== 3) solid(table);
     });
-    Then('the cards end with {string}', (_ctx, line: string) => {
+    When('the Times tables screen opens', screenOpens);
+    And('Learn is tapped on x3', async () => learnTapped(3));
+    Then('one card shows {string} and no rows are listed', oneCardShows);
+    When('he answers every card right to the end', async () => {
+      asked = await gotToTheEnd();
+    });
+    Then('the pad asked {string}, in that order', (_ctx, facts: string) => {
+      expect(asked).toEqual(facts.split(', '));
+    });
+    And('the cards end with {string} and {string}', (_ctx, line: string, after: string) => {
       expect(screen.getByTestId('learn-over')).toHaveTextContent(line);
-      expect(spoken.at(-1)).toBe(line);
+      expect(screen.getByTestId('learn-over')).toHaveTextContent(after);
+      expect(spoken.slice(-2)).toEqual([line, after]);
+    });
+    And('{string} and {string} are ticked as in for today', (_ctx, ...facts: string[]) => {
+      const ticked = screen.getAllByTestId('learn-met').filter((met) => within(met).queryByRole('img', { name: 'in for today' }));
+      expect(ticked.map((met) => met.textContent)).toEqual(facts.slice(0, 2));
     });
     When('{string} is tapped on the card', cardTapped);
-    Then('Drill asks only {string}, {string} and {string}', (_ctx, ...facts: string[]) => {
-      const rows = within(screen.getByRole('list', { name: 'Drill the 4 times table' })).getAllByRole('listitem');
-      const asked = rows.filter((item) => item.getAttribute('data-state') === 'blank').map((item) => item.getAttribute('data-testid'));
-      expect(asked).toEqual(facts.slice(0, 3).map((label) => `row-${label}`));
+    Then('the list shows 13 tables, from x0 to x12', async () => {
+      await screen.findByRole('list', { name: 'Times tables' });
+      listShows13();
     });
   });
 
