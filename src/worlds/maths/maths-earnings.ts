@@ -59,6 +59,15 @@ const solidOnce = (table: number, family: Pick<MathsFamily, 'id' | 'code'> = TIM
 const fastOnce = (key: string, family: Pick<MathsFamily, 'id'> = TIMES): string => `maths:${family.id}:${key}:fast`;
 
 /**
+ * A fact still there the next day (Learn's check, mw-r3lxnc9.17): a step of one coin, the first time ever, under the family's id and the fact's key
+ * ('maths:times:3x4:held'). The label names the fact, never its product.
+ */
+export function heldEarning(key: string, family: Pick<MathsFamily, 'id' | 'sign' | 'code'> = TIMES): Earning {
+  const [a, b] = key.split(family.code);
+  return { kind: 'step', subject: SUBJECT, label: `${a} ${family.sign} ${b} still there`, once: `maths:${family.id}:${key}:held` };
+}
+
+/**
  * What he already holds, as earnings, for the first open after the update (docs/kestrel-home.md, 'What he already holds is paid, once'): a 'set' for every table
  * solid now (by the times-tables node's rule over the table's own tries) and a 'mastered' for every fact fast now, each with the once id and label the live path
  * gives it, so `earn` pays each once and the ledger refuses a second. Tables first, by number, then facts in the order they are kept. Pure: it reads, never pays.

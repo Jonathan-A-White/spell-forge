@@ -15,7 +15,7 @@ import { DEFAULT_EXTENT, type Extent, type Levels } from 'learn-kit/table';
 import { sayWord } from '../../audio/speech';
 import { useReportScreen } from '../../shell/report-screen';
 import { TIMES, type MathsFamily } from '../../learn/maths';
-import { emptyMeets, levelsOf, needOf, sittingResult, tableKey, tableOf, type Meets } from '../../learn/table-family';
+import { emptyMeets, levelsOf, needOf, settle, settled, tableKey, tableOf, type Meets } from '../../learn/table-family';
 import { triesSolid } from '../../learn/solid-rule';
 import { storageKeep, timingOn, type FamilyPart, type MathsKeep } from './maths-store';
 import type { FactStore, FactsKept, TableTimes } from './fact-store';
@@ -48,9 +48,9 @@ import { makeSolidLabel, redRowsLabel } from './solid-round';
 import { TableDrill } from './times-table-drill';
 import { TableFill } from './times-table-fill';
 import { LearnCards, LearnDots } from './learn-cards.tsx';
-import { ALL_TODAY_LINE, BACK_TO_CARDS_LABEL, answerBetween, cardsOver, enoughToday, factsAfter, moreCards, startCards, type CardRun, type Knows } from './learn-cards.ts';
+import { ALL_TODAY_LINE, BACK_TO_CARDS_LABEL, answerOf, cardsOver, dayOf, enoughToday, factsAfter, moreCards, resultOf, startCards, type CardRun, type Knows } from './learn-cards.ts';
 import { meetsAfter, sittingKeeper, type KeptSitting } from './learn-keep.ts';
-import { storageMeetStore, type MeetStore } from './meet-store';
+import { changeMeets, storageMeetStore, type MeetStore } from './meet-store';
 import { useSittingPaid } from './use-sitting-paid';
 import { useHoldPacks } from '../../features/rewards/hatch-hold';
 import { TableTimed } from './times-table-timed';
@@ -495,10 +495,16 @@ interface LearnProps {
 function Learn({ family, table, path, records, levels, lit = [], need, speak, aside, onDone, keep, facts, meetStore, meets: keptMeets, earn: givenEarn, onKept }: LearnProps) {
   const open = openTablesIn(levels, family);
   const { earn, paid } = useSittingPaid(givenEarn);
-  // the meetings as this screen will have written them, so that the end and "More facts" know them at once
-  const [meets, setMeets] = useState(keptMeets);
   // the time of the last sitting's end, or of the opening
   const [now, setNow] = useState(() => Date.now());
+  // what another screen has seen since a sitting settles its check, so that he is not asked twice (mw-r3lxnc9.17)
+  const [opening] = useState(() => ({ records, at: now }));
+  const settleAt = useCallback((kept: Meets) => settle(kept, opening.records, opening.at, dayOf), [opening]);
+  useEffect(() => {
+    void changeMeets(meetStore, settleAt);
+  }, [meetStore, settleAt]);
+  // the meetings as this screen will have written them, so that the end and "More facts" know them at once
+  const [meets, setMeets] = useState(() => settleAt(keptMeets));
   const knows: Knows = { table, marks: path.rows ?? {}, records, solid: family.tables.filter((t) => levels.get(needOf(family, t)) === 'solid'), open, meets };
   const [run, setRun] = useState<CardRun | null>(() => (lit.length > 0 ? null : startCards(family, knows, now)));
   const [keeper] = useState(() => sittingKeeper({ family, table, open, keep, facts, meets: meetStore, earn }));
@@ -509,8 +515,8 @@ function Learn({ family, table, path, records, levels, lit = [], need, speak, as
   useHoldPacks(run !== null && !cardsOver(run));
 
   const over = useCallback(
-    (result: KeptSitting, at: number) => {
-      const answered = result.facts.length > 0 || result.known.length > 0;
+    (result: KeptSitting, at: number, checked: number) => {
+      const answered = checked > 0 || result.facts.length > 0 || result.known.length > 0;
       void keeper.over(result, at).then(answered ? onKept : undefined);
     },
     [keeper, onKept],
@@ -518,14 +524,17 @@ function Learn({ family, table, path, records, levels, lit = [], need, speak, as
   const move = (next: CardRun) => {
     if (run === null) return;
     const at = Date.now();
-    const answer = answerBetween(run.sitting, next.sitting);
-    if (answer) keeper.answered(answer, at);
+    const answer = answerOf(run, next);
+    if (answer?.owed) {
+      keeper.checked(answer, at);
+      setMeets((kept) => settled(kept, answer.fact, answer.right));
+    } else if (answer) keeper.answered(answer, at);
     setRun(next);
     if (cardsOver(run) || !cardsOver(next)) return;
-    const result = sittingResult(next.sitting);
-    setMeets(meetsAfter(meets, family, result, at));
+    const result = resultOf(next);
+    setMeets((kept) => meetsAfter(kept, family, result, at));
     setNow(at);
-    over(result, at);
+    over(result, at, next.checked?.length ?? 0);
   };
   // left in the middle: what he did is kept as it stands
   const standing = useRef(run);
@@ -535,7 +544,7 @@ function Learn({ family, table, path, records, levels, lit = [], need, speak, as
   useEffect(
     () => () => {
       const last = standing.current;
-      if (last && !cardsOver(last)) over({ ...sittingResult(last.sitting), left: true }, Date.now());
+      if (last && !cardsOver(last)) over({ ...resultOf(last), left: true }, Date.now(), last.checked?.length ?? 0);
     },
     [over],
   );

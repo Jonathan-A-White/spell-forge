@@ -3,6 +3,7 @@
 // drawn: the answer is nowhere in the page until the flip. A card or two later the phone asks it on the number pad, among facts he knows, and a miss or a "Not yet" is shown and tapped in
 // (learn-do-card.tsx). The rules and the words are learn-cards.ts's; the run is held by whoever draws this, so a look at the whole table loses nothing. It writes nothing and pays nothing:
 // what a sitting keeps is learn-keep.ts's, and the line of what it paid is given to the end card.
+// The check of an earlier day's facts (screen 5; mw-r3lxnc9.17) is drawn on the same pad, with its heading over an owed fact and no way to the whole table while it lasts.
 // It takes any family: the words said are the family's, and the picture (gold coins, on the array board's own pegs) is drawn for a family whose picture is the array.
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, type CSSProperties } from 'react';
 import { nextCard, type RoundsFamily } from '../../learn/table-family';
@@ -21,11 +22,16 @@ import {
   NOW_YOU_LABEL,
   SAY_IT_LABEL,
   SAY_IT_SAID,
+  SLIPPED_LINE,
+  STILL_THERE_LINE,
   TIRED_LINE,
   TOMORROW_LINE,
   TRICKY_LINE,
   WHOLE_TABLE_LABEL,
   askedFact,
+  cardOf,
+  checkIntro,
+  checkedLine,
   dotsLabel,
   metFacts,
   placeOf,
@@ -81,20 +87,18 @@ const LINE_VW = 130;
 const factSize = (whole: string): CSSProperties => ({ fontSize: `min(${(LINE_VW / whole.length).toFixed(1)}vw, 4.5rem)`, letterSpacing: 0 });
 
 /** Says the lines one after the other. Whatever he does next (another card, a tap, leaving) ends them: a line that has not begun is not said. */
-function useLines(speak: (text: string) => Promise<void>): { say: (lines: readonly string[]) => void; hush: () => void } {
+function useLines(speak: (text: string) => Promise<void>): { say: (lines: readonly string[]) => Promise<void>; hush: () => void } {
   const voice = useRef(speak);
   const turn = useRef(0);
   useEffect(() => {
     voice.current = speak;
   }, [speak]);
-  const say = useCallback((lines: readonly string[]) => {
+  const say = useCallback(async (lines: readonly string[]) => {
     const mine = ++turn.current;
-    void (async () => {
-      for (const line of lines) {
-        if (turn.current !== mine) return;
-        await voice.current(line);
-      }
-    })();
+    for (const line of lines) {
+      if (turn.current !== mine) return;
+      await voice.current(line);
+    }
   }, []);
   const hush = useCallback(() => {
     turn.current += 1;
@@ -131,7 +135,12 @@ export function LearnCards({ family, table, open, run, onRun, speak, more, onMor
   const primary = useRef<HTMLButtonElement>(null);
   /** The fact whose tricky line has been said: it is said once, and the speaker says the fact again without it. */
   const tricky = useRef<string | null>(null);
-  const now = nextCard(run.sitting);
+  /** The card of the check whose opening line has been said: the speaker says its fact again without it. */
+  const introduced = useRef<object | null>(null);
+  const now = cardOf(run);
+  const { check } = run;
+  const owedCard = check?.cards[0].owed === true;
+  const stillThere = checkedLine(run);
   const kind = now.kind;
   const met = metFacts(run);
   const place = now.kind === 'end' ? null : placeOf(family, table, open, now.fact);
@@ -142,10 +151,12 @@ export function LearnCards({ family, table, open, run, onRun, speak, more, onMor
 
   // each step says its own line by itself; the pad's card and the mend say theirs
   useEffect(() => {
-    if (kind === 'end') say(tired ? [TIRED_LINE] : [workedOn(met.length), ...(tomorrow ? [TOMORROW_LINE] : []), ...(enough ? [ALL_TODAY_LINE] : [])]);
-    else if (kind === 'look') say(run.step === 'ask' ? [SAY_IT_SAID] : run.step === 'flipped' ? [said] : [said, NOW_YOU_LABEL]);
+    if (kind === 'end') {
+      const did = [...(stillThere ? [stillThere] : []), ...(met.length ? [workedOn(met.length)] : [])];
+      void say(tired ? [TIRED_LINE] : [...did, ...(tomorrow ? [TOMORROW_LINE] : []), ...(enough ? [ALL_TODAY_LINE] : [])]);
+    } else if (kind === 'look') void say(run.step === 'ask' ? [SAY_IT_SAID] : run.step === 'flipped' ? [said] : [said, NOW_YOU_LABEL]);
     return hush;
-  }, [run, kind, tired, tomorrow, enough, met.length, said, say, hush]);
+  }, [run, kind, tired, tomorrow, enough, met.length, said, stillThere, say, hush]);
 
   // before the first paint, so that a card never shows its new face and then begins to turn
   useLayoutEffect(() => {
@@ -163,7 +174,8 @@ export function LearnCards({ family, table, open, run, onRun, speak, more, onMor
       <div ref={(el) => void (moved.current = el)} className="flex flex-col gap-3">
         {/* the end has more lines than a card, and grows rather than spilling on a short screen */}
         <div role="status" data-testid="learn-over" style={{ minHeight: CARD_SIZE.height }} className={`${CARD_BOX} gap-1 p-2 text-center text-balance`}>
-          <p className="text-3xl leading-none font-bold">{tired ? TIRED_LINE : workedOn(met.length)}</p>
+          {!tired && stillThere && <p className="text-2xl leading-tight font-bold">{stillThere}</p>}
+          {(tired || met.length > 0) && <p className="text-3xl leading-none font-bold">{tired ? TIRED_LINE : workedOn(met.length)}</p>}
           <div className="flex flex-wrap justify-center gap-2">
             {met.map(({ fact, in: inToday }) => {
               const at = placeOf(family, table, open, fact);
@@ -206,24 +218,43 @@ export function LearnCards({ family, table, open, run, onRun, speak, more, onMor
     const sayMend = async (line: string): Promise<void> => {
       const first = putDown && tricky.current !== now.fact;
       tricky.current = putDown ? now.fact : tricky.current;
-      say(first ? [TRICKY_LINE, line] : [line]);
+      void say(first ? [TRICKY_LINE, line] : [line]);
     };
+    // the check opens its first owed fact, and the mend of a slipped one, with a line of their own
+    const opening = !check || !owedCard ? null : !asking ? SLIPPED_LINE : (run.checked ?? []).length === 0 ? checkIntro(check.heading) : null;
+    const sayCheck = (line: string): Promise<void> => {
+      const first = opening !== null && introduced.current !== check;
+      // marked a moment later: a card drawn twice at once (React's strict mode) says both lines both times
+      if (first) queueMicrotask(() => void (introduced.current = check ?? null));
+      return say(first ? [opening, line] : [line]);
+    };
+    const aboveCard = putDown ? TRICKY_LINE : owedCard && !asking ? SLIPPED_LINE : null;
     return (
       <div ref={(el) => void (moved.current = el)} className="flex flex-col gap-3">
-        {putDown && <p className="text-xl font-bold text-center text-balance text-sf-heading">{TRICKY_LINE}</p>}
+        {owedCard && asking && (
+          <h2 data-testid="check-line" className="text-xl font-bold text-center text-balance text-sf-heading">
+            {check?.heading}
+          </h2>
+        )}
+        {aboveCard && (
+          <p data-testid={owedCard ? 'check-line' : undefined} className="text-xl font-bold text-center text-balance text-sf-heading">
+            {aboveCard}
+          </p>
+        )}
         {/* a card of its own at every turn, the same fact twice running too */}
         <LearnDoCard
-          key={`${run.sitting.turn}/${now.kind}`}
+          key={check ? `check/${check.cards.length}/${now.kind}` : `${run.sitting.turn}/${now.kind}`}
           family={family}
           table={place.table}
           row={place.row}
           mode={asking ? 'ask' : 'mend'}
           known={asking && now.cold}
-          speak={asking ? speak : sayMend}
+          yes={owedCard ? STILL_THERE_LINE : undefined}
+          speak={check ? sayCheck : asking ? speak : sayMend}
           onDone={(right) => onRun(tapCard(run, !asking ? 'mended' : right ? 'right' : 'miss'))}
         />
-        {/* the line of a fact put down takes this button's room, so that the card still fits */}
-        {!putDown && wholeTable}
+        {/* the line of a fact put down takes this button's room, so that the card still fits; and in the check nothing of a fact is shown before it is asked */}
+        {!putDown && !check && wholeTable}
       </div>
     );
   }
@@ -278,7 +309,8 @@ export function LearnCards({ family, table, open, run, onRun, speak, more, onMor
 /** The dots of a sitting, in the heading's row: one for each fact it teaches, a ring until the fact is in for today and full from then. At the end the facts' own ticks stand for them. */
 export function LearnDots({ run }: { run: CardRun }) {
   const { taught } = run.sitting;
-  if (nextCard(run.sitting).kind === 'end') return null;
+  // the check's cards are not counted
+  if (run.check || nextCard(run.sitting).kind === 'end') return null;
   return (
     <div role="group" aria-label={dotsLabel(taught.filter((fact) => fact.in).length, taught.length)} className="flex items-center gap-2">
       {taught.map(({ fact, in: inToday }) => (
