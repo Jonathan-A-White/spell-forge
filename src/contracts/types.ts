@@ -492,6 +492,10 @@ export interface ExportPayload {
   testResults: TestResult[];
   /** What the app keeps for the child in localStorage (maths, spelling path), key to raw string; absent in an older backup. */
   localValues?: Record<string, string>;
+  // What the child has earned: absent in an older backup, and a restore then leaves these tables alone.
+  coinTransactions?: CoinTransaction[];
+  themeProgress?: ThemeProgress[];
+  completedCreatures?: CompletedCreature[];
 }
 
 export type ImportStrategy = 'merge' | 'replace';

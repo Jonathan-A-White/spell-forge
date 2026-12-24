@@ -1,9 +1,47 @@
 import { db } from './db';
-import { profileRepo, wordListRepo, wordRepo, statsRepo, sessionRepo, streakRepo, activityProgressRepo, learningProgressRepo, coinRepo, testResultRepo } from './repositories';
+import { profileRepo, wordListRepo, wordRepo, statsRepo, sessionRepo, streakRepo, activityProgressRepo, learningProgressRepo, coinRepo, themeProgressRepo, testResultRepo } from './repositories';
+import { coinTransactionRepo } from './repositories/coin-transaction-repo';
 import { cleanWordText } from './word-text';
 import type { ExportPayload, ImportStrategy, ImportResult } from '../contracts/types';
 
 const EXPORT_VERSION = '1.0.0';
+
+// Every table of db.ts is in one of the next two lists (a test holds it), so a new one cannot be forgotten.
+/** A table a backup holds, to the field of the file its rows are in. */
+export const BACKED_UP_TABLES = {
+  profiles: 'profile',
+  wordLists: 'wordLists',
+  words: 'words',
+  wordStats: 'wordStats',
+  sessionLogs: 'sessionLogs',
+  streaks: 'streakData',
+  activityProgress: 'activityProgress',
+  learningProgress: 'learningProgress',
+  coinBalances: 'coinBalance',
+  coinTransactions: 'coinTransactions',
+  themeProgress: 'themeProgress',
+  completedCreatures: 'completedCreatures',
+  testResults: 'testResults',
+} as const satisfies Record<string, keyof ExportPayload>;
+
+/** A table a backup leaves out, to the reason. The tutor's talk and the parent's asks are left out until the Governor says. */
+export const LEFT_OUT_TABLES: Readonly<Record<string, string>> = {
+  syncQueue: 'work waiting to be sent from this phone, not the child’s record',
+  bsvWallet: 'this phone’s wallet key: a key is not for a backup file',
+  bsvPendingSpends: 'that wallet’s spends not yet confirmed',
+  bsvTokens: 'licence tokens: a token is not for a backup file',
+  photoImports: 'a photo of a word list waiting on this phone for the factory’s answer; the words it gives are backed up',
+  tutorSessions: 'the talk with the tutor: private and large',
+  tutorTurns: 'the turns of that talk: private and large',
+  tutorBlobs: 'the photos and recordings of that talk: private and large',
+  parentAsks: 'a parent’s questions about the child and the answers: private',
+  mnemonicPictures: 'pictures kept by node, of no child; asked for again when wanted',
+};
+
+const backedUpTables = () => Object.keys(BACKED_UP_TABLES).map((name) => db.table(name));
+
+// The tables of what a child has earned: each row has an id of its own and a profileId.
+const EARNED = ['coinTransactions', 'themeProgress', 'completedCreatures'] as const;
 
 // A child's values outside Dexie are every localStorage key 'sf-…:<profileId>': found by that shape and not by a list, so the
 // next store is in the backup with no change here. These, of that shape, are not kept:
@@ -58,6 +96,27 @@ function writeLocalValues(values: unknown, profileId: string, strategy: ImportSt
   return undo;
 }
 
+/**
+ * Writes the backup's rows of what its own child earned, inside the import's transaction; a row of another child in the file is
+ * passed over. 'replace' also takes away the child's rows the backup does not hold. A table the backup says nothing about (an
+ * older one) is left alone.
+ */
+async function writeEarned(payload: ExportPayload, strategy: ImportStrategy): Promise<void> {
+  const profileId = payload.profile.id;
+  for (const name of EARNED) {
+    const rows: { profileId: string }[] | undefined = payload[name];
+    if (!rows) continue;
+    const own = rows.filter((row) => row.profileId === profileId);
+    const table = db.table(name);
+    if (strategy === 'replace') {
+      await table.where('profileId').equals(profileId).delete();
+      await table.bulkAdd(own);
+    } else {
+      await table.bulkPut(own);
+    }
+  }
+}
+
 /** A backup's words as they are kept: an older backup may hold a curly apostrophe (mw-tsuonxz). */
 function cleanWords(words: ExportPayload['words']): ExportPayload['words'] {
   return words.map((w) => ({ ...w, text: cleanWordText(w.text) }));
@@ -106,6 +165,9 @@ export async function exportProfile(profileId: string): Promise<ExportPayload> {
   const activityProgress = await activityProgressRepo.getAllForProfile(profileId);
   const learningProgress = await learningProgressRepo.getByProfileId(profileId);
   const coinBalance = await coinRepo.get(profileId) ?? null;
+  const coinTransactions = await coinTransactionRepo.getByProfileId(profileId);
+  const themeProgress = await themeProgressRepo.getAllForProfile(profileId);
+  const completedCreatures = await themeProgressRepo.getCreatures(profileId);
   const testResults = await testResultRepo.getByProfileId(profileId);
 
   return {
@@ -122,6 +184,9 @@ export async function exportProfile(profileId: string): Promise<ExportPayload> {
     coinBalance,
     testResults,
     localValues: readLocalValues(profileId),
+    coinTransactions,
+    themeProgress,
+    completedCreatures,
   };
 }
 
@@ -140,7 +205,7 @@ async function importReplace(payload: ExportPayload): Promise<ImportResult> {
   const profileId = payload.profile.id;
   let undoLocalValues = () => {};
 
-  await db.transaction('rw', [db.profiles, db.wordLists, db.words, db.wordStats, db.sessionLogs, db.streaks, db.activityProgress, db.learningProgress, db.coinBalances, db.testResults], async () => {
+  await db.transaction('rw', backedUpTables(), async () => {
     // Clear all existing data for this profile
     await db.wordStats.where('profileId').equals(profileId).delete();
     await db.words.where('profileId').equals(profileId).delete();
@@ -165,6 +230,7 @@ async function importReplace(payload: ExportPayload): Promise<ImportResult> {
     if (payload.coinBalance) await db.coinBalances.put(payload.coinBalance);
     const testResults = payload.testResults ?? [];
     if (testResults.length) await db.testResults.bulkAdd(testResults);
+    await writeEarned(payload, 'replace');
 
     // Last, so a refused write above leaves the storage alone, and one here takes the rows back with it.
     undoLocalValues = writeLocalValues(payload.localValues, profileId, 'replace');
@@ -192,7 +258,7 @@ async function importMerge(payload: ExportPayload): Promise<ImportResult> {
   let listsAdded = 0;
   let undoLocalValues = () => {};
 
-  await db.transaction('rw', [db.profiles, db.wordLists, db.words, db.wordStats, db.sessionLogs, db.streaks, db.activityProgress, db.learningProgress, db.coinBalances, db.testResults], async () => {
+  await db.transaction('rw', backedUpTables(), async () => {
     // Profile: import wins
     const existingProfile = await db.profiles.get(profileId);
     if (existingProfile) {
@@ -282,6 +348,9 @@ async function importMerge(payload: ExportPayload): Promise<ImportResult> {
         await db.testResults.add(tr);
       }
     }
+
+    // Coin history, theme progress and creatures: import wins on conflict, add new
+    await writeEarned(payload, 'merge');
 
     // Local values: import wins (last, as in importReplace)
     undoLocalValues = writeLocalValues(payload.localValues, profileId, 'merge');
