@@ -1,5 +1,12 @@
 [
   {
+    "version": "0.2.116",
+    "date": "2026-12-24",
+    "story": "mw-r3lxnc9.49",
+    "kind": "fixed",
+    "text": "\"Still there?\" now sits at the top of the times tables list, so it is seen at once on a small phone, and the back arrow there is easier to tap."
+  },
+  {
     "version": "0.2.115",
     "date": "2026-12-24",
     "story": "mw-r3lxnc9.36",
