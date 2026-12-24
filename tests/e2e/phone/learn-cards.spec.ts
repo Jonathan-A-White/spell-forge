@@ -1,7 +1,8 @@
 // tests/e2e/phone/learn-cards.spec.ts: Learn's cards (mw-r3lxnc9.1; docs/times-tables-path.md, "2. Learn") on three phones, 360x740, 390x844 and 412x915, in a real browser, on the built app (the
-// config's preview, the phone project). A child with ×3 and ×12 open walks the cards of ×3 from the first to the end, "Not yet" once; every card and the end fit with nothing to scroll and
-// nothing under the Ask button, the large buttons are at least a tap target, and the card is the same height throughout. Then the widest picture (4 × 12), the tallest (12 × 1) and the longest fact (12 × 12) fit too. Shots, for
-// each width: shots/learn-cards-<width>-show, -ask, -flipped and -end.png (and -empty, -widest, -tallest, -most and -drill).
+// config's preview, the phone project). A child with ×3 and ×12 open walks the cards of ×3 from the first to the end, "Not yet" once and a miss on the number pad once; every card and the end fit
+// with nothing to scroll and nothing under the Ask button, the large buttons are at least a tap target, and the card he flips is the same height throughout. The pad's card and the mend
+// (mw-r3lxnc9.11) fit too, with every tile at least a tap target. Then the widest picture (4 × 12), the tallest (12 × 1) and the longest fact (12 × 12) fit too. Shots, for
+// each width: shots/learn-cards-<width>-show, -ask, -flipped, -pad, -mend and -end.png (and -empty, -widest, -tallest, -most, -most-mend and -drill).
 // Last, "Try them for real" on ×3 (mw-r3lxnc9.8): the Drill's three rows are in the window, and with a row open its number tiles are.
 //
 // Run: npm run test:phone -- learn-cards (it builds the app and serves it on this worktree's own port).
@@ -95,6 +96,73 @@ async function isLarge(page: Page, name: string): Promise<void> {
   expect(box.width, `${name} is a tap target wide`).toBeGreaterThanOrEqual(target);
 }
 
+/** The pad's card, or the mend: nothing scrolls, every part is inside the window and above the Ask button, and every tile and button of the card is at least the tap target both ways. */
+async function padFits(page: Page, what: string): Promise<void> {
+  await atRest(page);
+  const seen = await page.evaluate(() => {
+    const box = document.querySelector('[data-scroll-box]') as HTMLElement;
+    const rect = (el: Element) => {
+      const r = el.getBoundingClientRect();
+      return { name: el.getAttribute('aria-label') ?? el.textContent ?? el.tagName, left: r.left, right: r.right, top: r.top, bottom: r.bottom, width: r.width, height: r.height };
+    };
+    return {
+      scroll: [box.scrollWidth - box.clientWidth, box.scrollHeight - box.clientHeight, document.documentElement.scrollWidth - window.innerWidth, document.documentElement.scrollHeight - window.innerHeight],
+      parts: [...box.querySelectorAll('button, h1, p, output')].map(rect),
+      tiles: [...box.querySelectorAll('[data-testid="do-card"] button')].map(rect),
+      target: parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--sf-tap-target-size')) || 48,
+      ask: rect(document.querySelector('[aria-label="Ask the tutor"]') as HTMLElement),
+      width: window.innerWidth,
+    };
+  });
+  for (const over of seen.scroll) expect(over, `${what}: nothing to scroll`).toBeLessThanOrEqual(0);
+  for (const part of seen.parts) {
+    expect(part.left, `${what}: ${part.name} inside the window`).toBeGreaterThanOrEqual(0);
+    expect(part.right, `${what}: ${part.name} inside the window`).toBeLessThanOrEqual(seen.width);
+    expect(part.top, `${what}: ${part.name} inside the window`).toBeGreaterThanOrEqual(0);
+    expect(part.bottom, `${what}: ${part.name} above the Ask button`).toBeLessThanOrEqual(seen.ask.top);
+  }
+  // the speaker, the ten digits, Undo and Check (or Show me)
+  expect(seen.tiles, `${what}: the card's tiles`).toHaveLength(13);
+  for (const tile of seen.tiles) {
+    expect(tile.height, `${what}: ${tile.name} is a tap target high`).toBeGreaterThanOrEqual(seen.target);
+    expect(tile.width, `${what}: ${tile.name} is a tap target wide`).toBeGreaterThanOrEqual(seen.target);
+  }
+}
+
+/** The answer to the fact the pad's card or the mend holds. */
+async function answerOnCard(page: Page): Promise<string> {
+  const text = await page.getByTestId('do-card').getByText(/ × /).innerText();
+  const [, a, b] = /(\d+) × (\d+)/.exec(text)!;
+  return String(Number(a) * Number(b));
+}
+
+async function typeIn(page: Page, digits: string): Promise<void> {
+  for (const digit of digits) await page.getByRole('group', { name: 'Number pad' }).getByRole('button', { name: digit, exact: true }).click();
+}
+
+/** A right answer on the pad, and the tap that moves on, in the page itself: the card may have moved on by then, and the last one is gone. */
+async function rightOnThePad(page: Page): Promise<void> {
+  await typeIn(page, await answerOnCard(page));
+  await page.getByRole('button', { name: 'Check', exact: true }).click();
+  await page.evaluate(() => document.querySelector<HTMLElement>('[data-testid="do-card"]:has([data-testid="do-tick"])')?.click());
+  await expect(page.getByTestId('do-tick')).toHaveCount(0);
+}
+
+/** The rest of a run of cards: each one flipped is got, and each one the pad asks is answered, to the end. */
+async function toTheEnd(page: Page): Promise<void> {
+  const button = (name: string) => page.getByRole('button', { name, exact: true });
+  const over = page.getByTestId('learn-over');
+  while ((await over.count()) === 0) {
+    if ((await page.getByTestId('do-card').count()) > 0) {
+      await rightOnThePad(page);
+      continue;
+    }
+    if ((await button('My turn').count()) > 0) await button('My turn').click();
+    await button('Flip').click();
+    await button('I got it').click();
+  }
+}
+
 for (const size of [
   { width: 360, height: 740 },
   { width: 390, height: 844 },
@@ -120,7 +188,7 @@ for (const size of [
     const keepShot = async (name: string): Promise<void> => shot(page, `learn-cards-${size.width}-${name}`);
     const button = (name: string) => page.getByRole('button', { name, exact: true });
 
-    // --- the first fact of ×3, 3 × 1 (3 × 0 is a rule, not taught), three rows of one coin; "Not yet" shows it once more, and it comes back after the next one ---
+    // --- the first fact of ×3, 3 × 1 (3 × 0 is a rule, not taught), three rows of one coin; "Not yet" shows it to be tapped in, and then the next one comes ---
     await button('Learn the ×3 table').click();
     await expect(fact).toHaveText('3 × 1 = 3');
     await expect(page.getByRole('listitem')).toHaveCount(0);
@@ -138,22 +206,35 @@ for (const size of [
     await isLarge(page, 'Not yet');
     await fits('flipped');
     await button('Not yet').click();
-    await isLarge(page, 'Next');
-    await fits('once more');
-    await button('Next').click();
+    await expect(page.getByTestId('do-card')).toContainText('3 × 1 = 3');
+    await expect(page.getByText('Tap it in.')).toBeVisible();
+    await padFits(page, 'the mend after Not yet');
+    await keepShot('mend');
+    await typeIn(page, '3');
     await expect(fact).toHaveText('3 × 2 = 6');
 
-    // --- the rest: each got once, then all three again ---
-    for (let got = 0; got < 6; got += 1) {
-      if ((await button('My turn').count()) > 0) {
-        await fits(`show ${got}`);
-        await button('My turn').click();
-      }
+    // --- the other two flipped, then the pad asks all three: a miss on the first, mended, and asked again after the next ---
+    for (let got = 0; got < 2; got += 1) {
+      await fits(`show ${got}`);
+      await button('My turn').click();
+      await expect(page.getByText('Say it. Then flip.')).toBeVisible();
       await fits(`ask ${got}`);
       await button('Flip').click();
       await fits(`flipped ${got}`);
       await button('I got it').click();
     }
+    await expect(page.getByTestId('do-card')).toContainText('= ?');
+    await padFits(page, 'the pad');
+    await keepShot('pad');
+    await button('Show me').click();
+    await expect(page.getByText('Tap it in.')).toBeVisible();
+    await padFits(page, 'the mend after a miss');
+    await typeIn(page, await answerOnCard(page));
+    await expect(page.getByTestId('do-card')).toContainText('= ?');
+    await typeIn(page, '1');
+    await padFits(page, 'the pad with a digit in the box');
+    await button('Undo').click();
+    await toTheEnd(page);
     await expect(page.getByText('You worked on 3 facts.')).toBeVisible();
     await isLarge(page, 'Try them for real');
     await fits('the end');
@@ -198,15 +279,23 @@ for (const size of [
       await fits(`${text}, flipped`);
       await button('I got it').click();
     }
+    // the longest fact on the pad and in the mend
+    for (let asked = 0; asked < 3; asked += 1) {
+      await padFits(page, `×12 pad ${asked}`);
+      if ((await page.getByTestId('do-card').innerText()).includes('12 × 12')) {
+        await button('Show me').click();
+        await expect(page.getByTestId('do-card')).toContainText('12 × 12 = 144');
+        await padFits(page, '12 × 12 in the mend');
+        await keepShot('most-mend');
+        await typeIn(page, '144');
+      }
+      await rightOnThePad(page);
+    }
 
     // --- "Try them for real" (mw-r3lxnc9.8): Drill holds the three rows and no other, all in the window; with a row open, the number tiles are ---
     await page.getByRole('button', { name: 'Go back' }).click();
     await button('Learn the ×3 table').click();
-    for (let got = 0; got < 6; got += 1) {
-      if ((await button('My turn').count()) > 0) await button('My turn').click();
-      await button('Flip').click();
-      await button('I got it').click();
-    }
+    await toTheEnd(page);
     await button('Try them for real').click();
     const rows = page.getByRole('list', { name: 'Drill the 3 times table' }).getByRole('listitem');
     await expect(rows).toHaveText(['3 × 1= ?', '3 × 2= ?', '3 × 3= ?']);

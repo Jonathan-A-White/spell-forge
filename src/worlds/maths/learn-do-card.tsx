@@ -1,8 +1,10 @@
 // src/worlds/maths/learn-do-card.tsx — The Do card (docs/make-it-stick.md, "The screens", 3 and 4, and decision 10; mw-r3lxnc9.10): one fact and a pad of ten digits, tapped only. In `ask` the
-// answer is hidden and the phone checks: a right one has a tick and its line, and the card moves on when the line is over or at a tap; a miss, or "Show me" on an empty box, only says so to
-// whoever draws it. In `mend` the fact is in sight and he taps it in; a wrong digit clears the box. It writes nothing and pays nothing. Its words are learn-do-words.ts's.
+// answer is hidden and the phone checks: a right one has a tick and its line, and the card moves on when the line is over (never
+// sooner than a second) or at a tap; a miss, or "Show me" on an empty box, only says so to whoever draws it. In `mend` the fact is in sight and he taps it in; a wrong digit clears the box. It writes
+// nothing and pays nothing. Its words are learn-do-words.ts's.
 import { useEffect, useRef, useState } from 'react';
 import type { RoundsFamily } from '../../learn/table-family';
+import { DURATION } from '../../look/motion';
 import { SayAgainButton } from '../../features/tutor/pictures';
 import { swallowTaps } from '../../shell/tap-guard';
 import { ANSWER_LABEL, CHECK_LABEL, PAD_LABEL, SHOW_ME_LABEL, TAP_IT_IN, UNDO_LABEL, askLine, mendFact, mendSaid, yesLine } from './learn-do-words.ts';
@@ -95,10 +97,10 @@ function DoCard({ family, table, row, mode, known, speak, onDone }: LearnDoCardP
     // the second tap of a double tap must not be the one that moves on
     swallowTaps();
     setRight(true);
-    void calls.current.say(yes).then(
-      () => finish(true),
-      () => finish(true),
-    );
+    // a phone with no speech, or with sound off, ends the line at once: the tick is still seen
+    const seen = new Promise<void>((resolve) => setTimeout(resolve, DURATION.second));
+    const heard = calls.current.say(yes).catch(() => undefined);
+    void Promise.all([heard, seen]).then(() => finish(true));
   };
 
   return (

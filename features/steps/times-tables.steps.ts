@@ -118,6 +118,38 @@ const openedKnowing = (_ctx: unknown, tables: string): void => {
   kept = { ...kept, tablePath: { '4': { rows: Object.fromEntries([0, 1, 2, 3, 4, 5, 6].map((n) => [String(n), 'known' as const])) } } };
 };
 
+const flipEachFact = async (): Promise<void> => {
+  for (let flipped = 0; flipped < 3; flipped += 1) {
+    await tap('My turn');
+    await tap('Flip');
+    await tap('I got it');
+  }
+};
+
+const tapDigits = async (digits: string): Promise<void> => {
+  for (const name of digits) {
+    await act(async () => void fireEvent.click(within(screen.getByRole('group', { name: 'Number pad' })).getByRole('button', { name })));
+  }
+};
+
+/** The pad asks `fact`, and with the digit tiles taken out the page holds its answer nowhere, in text or attribute. */
+const padAsks = (fact: string, answer: number): void => {
+  expect(within(screen.getByTestId('do-card')).getByText(fact)).toBeInTheDocument();
+  const page = document.body.cloneNode(true) as HTMLElement;
+  for (const button of page.querySelectorAll('button')) if (/^\d$/.test(button.textContent ?? '')) button.remove();
+  expect(page.innerHTML).not.toMatch(new RegExp(`\\b${answer}\\b`));
+};
+
+/** A right answer to the pad's fact of x4, and the tap on the card that moves on at once. */
+const answerThePad = async (): Promise<void> => {
+  // held before the answer: left to itself the card moves on after a second, and a tap on one that has gone does nothing
+  const drawn = screen.getByTestId('do-card');
+  const row = Number(/4 × (\d+) = \?/.exec(drawn.textContent ?? '')?.[1]);
+  await tapDigits(String(4 * row));
+  await tap('Check');
+  await act(async () => void fireEvent.click(drawn));
+};
+
 const learnRows = (): HTMLElement[] => {
   const list = screen.getByRole('list', { name: /times table$/ });
   return within(list).getAllByRole('listitem');
@@ -370,16 +402,28 @@ describeFeature(feature, ({ Scenario, BeforeEachScenario }) => {
     Then('the card shows "4 × 7 = 28"', () => cardShows('4 × 7 = 28'));
   });
 
+  Scenario('AC1 (mw-r3lxnc9.11): After the flip the phone asks on the number pad, and a miss is tapped in', ({ Given, When, And, Then }) => {
+    Given('a child whose grown-up has opened the tables {string}, and who knows 4 × 0 to 4 × 6', openedKnowing);
+    When('the Times tables screen opens', screenOpens);
+    And('Learn is tapped on x4', async () => learnTapped(4));
+    And('he flips each of the three facts and says he got it', flipEachFact);
+    Then('the pad asks "4 × 9 = ?" and 36 is nowhere but on the digit tiles', () => padAsks('4 × 9 = ?', 36));
+    When('he asks to be shown', async () => tap('Show me'));
+    Then('the card says "Tap it in." under "4 × 9 = 36"', () => {
+      expect(screen.getByText('4 × 9 = 36')).toBeInTheDocument();
+      expect(screen.getByText('Tap it in.')).toBeInTheDocument();
+    });
+    When('he taps in {string}', async (_ctx, digits: string) => tapDigits(digits));
+    Then('the pad asks "4 × 7 = ?" and 28 is nowhere but on the digit tiles', () => padAsks('4 × 7 = ?', 28));
+  });
+
   Scenario('AC5: Each fact got twice ends the cards, and Try them for real drills those three', ({ Given, When, And, Then }) => {
     Given('a child whose grown-up has opened the tables {string}, and who knows 4 × 0 to 4 × 6', openedKnowing);
     When('the Times tables screen opens', screenOpens);
     And('Learn is tapped on x4', async () => learnTapped(4));
     And('he gets each of the three facts twice', async () => {
-      for (let got = 0; got < 6; got += 1) {
-        if (screen.queryByRole('button', { name: 'My turn' })) await tap('My turn');
-        await tap('Flip');
-        await tap('I got it');
-      }
+      await flipEachFact();
+      for (let got = 0; got < 3; got += 1) await answerThePad();
     });
     Then('the cards end with {string}', (_ctx, line: string) => {
       expect(screen.getByTestId('learn-over')).toHaveTextContent(line);
