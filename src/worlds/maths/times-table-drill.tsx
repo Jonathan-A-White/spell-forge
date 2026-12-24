@@ -36,7 +36,7 @@ export interface TableDrillProps {
   only?: readonly string[];
   /**
    * The rows of `only` are all the screen holds, through "Drill the ones I missed" and "Start again": no other row is drawn, so none is shown right that he did not answer
-   * (mw-r3lxnc9.8). For rows he has not been asked: the cards' "Try them for real", and Time me with the clock put away. What is written is as for `only` alone.
+   * (mw-r3lxnc9.8). For rows he has not been asked: Time me with the clock put away. What is written is as for `only` alone.
    */
   alone?: boolean;
   /**
