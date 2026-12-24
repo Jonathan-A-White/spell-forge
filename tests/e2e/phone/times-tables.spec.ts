@@ -368,17 +368,23 @@ test('"All my facts": the square of every fact, its words and the facts to look 
   await expect(page.getByRole('heading', { name: 'Hey, Rowan!' })).toBeVisible();
   await keepTheFacts(page);
 
-  // --- The list: the name, "Playground" and "All my facts" share the heading's row, inside the window ---
+  // --- The list: the name, "Playground" and "All my facts" share the heading's row, inside the window; the name is on one line and the two go under it together (mw-r3lxnc9.49) ---
   await fromHome(page, 'math');
   await page.getByRole('button', { name: 'Times tables' }).click();
   await page.getByRole('button', { name: 'See the tables' }).click();
-  const heading = (await page.getByRole('heading', { name: 'Times tables' }).boundingBox())!;
+  const title = page.getByRole('heading', { name: 'Times tables' });
+  const heading = (await title.locator('xpath=..').boundingBox())!;
+  expect((await title.boundingBox())!.height, 'the name is on one line').toBeLessThanOrEqual(56);
+  const tops: number[] = [];
   for (const name of ['Playground', 'All my facts']) {
     const box = (await page.getByRole('button', { name, exact: true }).boundingBox())!;
+    tops.push(box.y);
+    expect(box.height, `${name} is no taller than a tap target`).toBeLessThanOrEqual(56);
     expect(box.y + box.height / 2, name).toBeGreaterThanOrEqual(heading.y);
     expect(box.y + box.height / 2, name).toBeLessThanOrEqual(heading.y + heading.height);
     expect(box.x + box.width, name).toBeLessThanOrEqual(390 - 16);
   }
+  expect(tops[0], 'the two doors are side by side').toBe(tops[1]);
   await fitsThePhone(page);
   await pageIsTheWindowHeight(page);
 

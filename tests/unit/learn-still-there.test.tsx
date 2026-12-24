@@ -376,3 +376,41 @@ describe('AC4: who is asked', () => {
     await waitFor(() => expect(paid.some((earning) => earning.kind === 'sitting')).toBe(true));
   });
 });
+
+describe('the owed check is found at the top of the list (mw-r3lxnc9.49)', () => {
+  const line = (): HTMLElement | null => screen.queryByRole('button', { name: /^Still there\?/ });
+  const list = async (): Promise<void> => {
+    render(<TimesTables keep={keep} facts={facts} meets={meets} speak={speak} />);
+    await screen.findByRole('button', { name: 'Learn the ×7 table' });
+  };
+  const seven = (): MathsKept => ({
+    placement: null,
+    tries: {},
+    tables: [1, 2, 3, 4, 5, 6, 7],
+    tableTries: { '1': YES, '2': YES, '3': YES, '4': YES, '5': YES, '6': YES },
+    tablePath: { '7': { rows: { '8': 'nearly' } } },
+  });
+
+  it('draws a later table’s check once, before the first table’s row, and a tap opens that table’s Learn', async () => {
+    before(meetsOf({ '7x8': {} }), knownRecords(), seven());
+    await list();
+
+    const button = await screen.findByRole('button', { name: 'Still there? on the ×7 table' });
+    expect(button).toHaveTextContent('Still there?');
+    expect(screen.getAllByRole('button', { name: /^Still there\?/ })).toHaveLength(1);
+    const [first] = screen.getAllByTestId(/^table-\d+$/);
+    expect(button.compareDocumentPosition(first!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.getByTestId('still-there-line')).toHaveTextContent('×7');
+
+    await tap('Still there? on the ×7 table');
+    expect(screen.getByRole('heading', { name: 'The 7 times table' })).toBeInTheDocument();
+  });
+
+  it('draws no such line when no check is owed', async () => {
+    before(meetsOf({}), knownRecords(), seven());
+    await list();
+    await act(async () => void (await new Promise((done) => setTimeout(done, 0))));
+    expect(line()).toBeNull();
+    expect(screen.queryByTestId('still-there-line')).toBeNull();
+  });
+});

@@ -664,7 +664,7 @@ Changed from this page on the way, as built:
 - **A row marked known or nearly with no record** is not taught, and is asked between, not sure, after this table's probably-known ones and the first two sure ones (so that a child who misses all is still found worn out); one Learn has met and keeps no record of is still being taught, and is not (mw-r3lxnc9.36).
 - **Known facts that run out** are followed by the other open tables' probably-known facts; between askings each known fact comes once, then a fact already in for today, then a known one again, never twice running (mw-r3lxnc9.34).
 - **In the check** there are no dots and no "See the whole table". After the day's two sittings no check is asked: it waits for another day. A sitting he leaves puts no fact down and is not one of the two.
-- **The check is found by "Still there?" on the list.** The Math door says it too, but Home's Math tile opens Math itself and nothing links to the door yet (`docs/kestrel-home.md`, "not linked yet").
+- **The check is found by "Still there?" at the top of the list**, on one line above every table, which names the table that owes it (mw-r3lxnc9.49). The Math door says it too, but Home's Math tile opens Math itself and nothing links to the door yet (`docs/kestrel-home.md`, "not linked yet").
 - **Grown-ups** says only "N met." until one of them has had its next day.
 - **`MEET_RULES`** holds five numbers the table below does not list: `apart`, `lostBack`, `putDownBack`, `meetingsKept`, `hourMs`.
 
@@ -672,7 +672,6 @@ Not yet as this page says, found by the walk (reported on mw-r3lxnc9.20, not cha
 
 - The look card and the flipped card have no speaker button (screens 1 and 2, and decision 10's "the speaker is always in sight"): a tap on the card says it.
 - The line he earned at a sitting's end is shown and not spoken (decision 10: every line drawn is also spoken).
-- The heading's ‹ is narrower than the tap target (the walk holds it to the height alone).
 
 Later stories, not in the plan, each waiting on a word:
 

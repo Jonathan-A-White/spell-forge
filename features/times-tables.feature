@@ -322,12 +322,12 @@ Feature: The Times tables screen
     When Go is tapped on the ready card
     Then the question is a fact of x1
 
-  # The next day's check is found (mw-r3lxnc9.18): the table whose facts are owed one shows "Still there?", which opens Learn on it.
+  # The next day's check is found (mw-r3lxnc9.18): the top of the list shows "Still there?" for the table whose facts are owed one (mw-r3lxnc9.49), which opens Learn on it.
 
   Scenario: AC3 (mw-r3lxnc9.18): A table with a check owed shows Still there?, and a tap opens the check
     Given a child whose grown-up has opened the tables "1, 2 and 3"
     And two facts of x3 were in for today yesterday
     When the Times tables screen opens
-    Then x3 shows the button "Still there?" and x2 does not
+    Then the top of the list shows the button "Still there?" for x3 and no row does
     When the button "Still there?" is tapped
     Then the check asks him "Yesterday's facts" of x3

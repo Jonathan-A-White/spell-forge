@@ -951,13 +951,13 @@ describeFeature(feature, ({ Scenario, BeforeEachScenario }) => {
       });
     });
     When('the Times tables screen opens', screenOpens);
-    Then('x3 shows the button {string} and x2 does not', (_ctx, name: string) => {
-      const button = within(row(3)).getByRole('button', { name: /^Still there\?/ });
+    Then('the top of the list shows the button {string} for x3 and no row does', (_ctx, name: string) => {
+      const button = screen.getByRole('button', { name: 'Still there? on the ×3 table' });
       expect(button).toHaveTextContent(name);
-      expect(within(row(2)).queryByRole('button', { name: /^Still there\?/ })).toBeNull();
+      for (const table of [2, 3]) expect(within(row(table)).queryByRole('button', { name: /^Still there\?/ })).toBeNull();
     });
     When('the button {string} is tapped', async () => {
-      await act(async () => void fireEvent.click(within(row(3)).getByRole('button', { name: /^Still there\?/ })));
+      await act(async () => void fireEvent.click(screen.getByRole('button', { name: /^Still there\?/ })));
       await screen.findByTestId('do-card');
     });
     Then('the check asks him {string} of x3', async (_ctx, heading: string) => {

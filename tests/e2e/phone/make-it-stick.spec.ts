@@ -36,8 +36,8 @@ async function keepTheTables(page: Page): Promise<void> {
 }
 
 /**
- * The card on the screen, at rest: nothing scrolls, in the page or in the Shell's box, every part is inside the window and above the Ask button, and every large button of the screen's box is at
- * least the tap target the app sets, both ways. The heading's "Go back" is no large button: it is held to the height alone, being narrower than the target today (TimesTables.tsx sets no min width).
+ * The card on the screen, at rest: nothing scrolls, in the page or in the Shell's box, every part is inside the window and above the Ask button, and every button of the screen's box is at
+ * least the tap target the app sets, both ways.
  */
 async function fits(page: Page, what: string): Promise<void> {
   await expect.poll(() => page.evaluate(() => document.getAnimations().filter((a) => a.playState === 'running').length)).toBe(0);
@@ -68,11 +68,26 @@ async function fits(page: Page, what: string): Promise<void> {
   expect(seen.buttons.length, `${what}: has buttons`).toBeGreaterThan(0);
   for (const button of seen.buttons) {
     expect(button.height, `${what}: ${button.name} is a tap target high`).toBeGreaterThanOrEqual(seen.target);
-    if (button.name !== 'Go back') expect(button.width, `${what}: ${button.name} is a tap target wide`).toBeGreaterThanOrEqual(seen.target);
+    expect(button.width, `${what}: ${button.name} is a tap target wide`).toBeGreaterThanOrEqual(seen.target);
   }
 }
 
 const named = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
+
+/** The list's heading row (mw-r3lxnc9.49): "Go back" is a tap target both ways, "All my facts" is no taller than one and the name "Times tables" is on one line. */
+async function headingRowHolds(page: Page): Promise<void> {
+  const target = await page.evaluate(() => parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--sf-tap-target-size')) || 48);
+  const back = (await named(page, 'Go back').boundingBox())!;
+  expect(back.width, 'Go back is a tap target wide').toBeGreaterThanOrEqual(target);
+  expect(back.height, 'Go back is a tap target high').toBeGreaterThanOrEqual(target);
+  const facts = (await named(page, 'All my facts').boundingBox())!;
+  expect(facts.height, 'All my facts is no taller than a tap target').toBeLessThanOrEqual(target);
+  const heading = page.getByRole('heading', { name: 'Times tables', exact: true });
+  const lines = await heading.evaluate((h1) => h1.getBoundingClientRect().height / parseFloat(getComputedStyle(h1).lineHeight));
+  expect(Math.round(lines), 'Times tables is on one line').toBe(1);
+  const right = facts.x + facts.width;
+  expect(right, 'All my facts inside the window').toBeLessThanOrEqual(page.viewportSize()!.width);
+}
 
 /** The fact on the pad's card or the mend: '3 × 4'. */
 async function factOnCard(page: Page): Promise<string> {
@@ -212,8 +227,9 @@ for (const size of [
     await door.click();
     const stillThere = named(page, 'Still there? on the ×3 table');
     await expect(stillThere).toHaveText('Still there?');
-    // ×3's row is below the fold on the shortest phone: the shot is of it in view
-    await stillThere.scrollIntoViewIfNeeded();
+    // at the top of the list, so in view as the list opens, with nothing scrolled (mw-r3lxnc9.49)
+    await expect(stillThere).toBeInViewport({ ratio: 1 });
+    await headingRowHolds(page);
     await keep('still-there');
     await stillThere.click();
 
