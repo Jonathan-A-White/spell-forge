@@ -106,7 +106,9 @@ function next(sitting: Sitting): Sitting {
     const brought = taught.filter((t) => t.brought).length;
     const had = new Set(sitting.knownAsked.map((k) => k.fact));
     const short = had.size < rules.knownToNew * brought ? known.find((k) => !had.has(k.fact)) : undefined;
-    const last = short ?? (sitting.missed && !sitting.closing ? cold : undefined);
+    // one sure fact missed says nothing yet: another says whether he is worn out. First, since an unsure one would break the run
+    const second = sitting.sureMisses ? known.find((k) => k.sure) : undefined;
+    const last = second ?? short ?? (sitting.missed && !sitting.closing ? cold : undefined);
     return last ? withCard(sitting, { kind: 'ask', fact: last.fact, cold: true }, { closing: true }) : end();
   }
 

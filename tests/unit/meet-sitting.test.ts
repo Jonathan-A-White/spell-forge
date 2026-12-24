@@ -229,6 +229,51 @@ describe('AC5: worn out', () => {
   });
 });
 
+describe('mw-r3lxnc9.38: every answer missed, the facts taught put down before a sure known fact is reached', () => {
+  const unsureThenSure = (sure: number): KnownAsk[] => [
+    { fact: 'k1', sure: false },
+    { fact: 'k2', sure: false },
+    ...Array.from({ length: sure }, (_, i) => ({ fact: `k${i + 3}`, sure: true })),
+  ];
+  const allMissed: Child = () => false;
+  const missesAllBut =
+    (fact: string): Child =>
+    (card) =>
+      card.kind === 'ask' && card.fact === fact;
+
+  it('asks a second sure fact before ending, and missed too he is tired', () => {
+    const { cards, sitting } = sit(['A', 'B'], unsureThenSure(2), allMissed);
+    const result = sittingResult(sitting);
+    expect(result.facts.map((fact) => fact.down)).toEqual([true, true]);
+    expect(result.known.map(({ fact }) => fact)).toEqual(['k1', 'k2', 'k3', 'k4']);
+    expect(cards[cards.length - 1]).toEqual({ kind: 'mend', fact: 'k4', otherWay: false });
+    expect(result.tired).toBe(true);
+  });
+
+  it('ends on the second sure fact answered right, and holds the one miss', () => {
+    const { cards, sitting } = sit(['A', 'B'], unsureThenSure(2), missesAllBut('k4'));
+    const result = sittingResult(sitting);
+    expect(result.tired).toBe(false);
+    expect(cards[cards.length - 1]).toEqual({ kind: 'ask', fact: 'k4', cold: true });
+    expect(result.known.slice(2)).toEqual([
+      { fact: 'k3', right: false },
+      { fact: 'k4', right: true },
+    ]);
+  });
+
+  it('still ends with only one sure fact, within asksMost', () => {
+    const { cards, sitting } = sit(['A', 'B'], unsureThenSure(1), allMissed);
+    expect(cards[cards.length - 1]).toEqual({ kind: 'mend', fact: 'k3', otherWay: false });
+    expect(askings(cards).length).toBeLessThanOrEqual(MEET_RULES.asksMost);
+    expect(sittingResult(sitting).tired).toBe(false);
+    // the first sure fact is the last it may ask: the second is not asked
+    const rules = { ...MEET_RULES, asksMost: askings(cards).length };
+    const capped = play(startSitting({ teach: ['A', 'B'], known: unsureThenSure(2), rules }), allMissed);
+    expect(askings(capped.cards)).toHaveLength(rules.asksMost);
+    expect(sittingResult(capped.sitting).known.map(({ fact }) => fact)).toEqual(['k1', 'k2', 'k3']);
+  });
+});
+
 describe('AC7: the mark, and no known facts', () => {
   it.each([['A'], ['B'], ['A', 'B']])('a Not yet on %s adds its mend before the first asking and changes no asking', (...facts) => {
     const { shown } = sit(['A', 'B'], knownFacts(12), (card) => card.kind !== 'look' || !facts.includes(card.fact));
