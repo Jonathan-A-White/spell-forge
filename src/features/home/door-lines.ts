@@ -75,6 +75,8 @@ export interface FamilyLineInput {
   timing: boolean;
   /** The graph's next skill by its child-facing name, said when Time me is off; absent when there is none. */
   nextSkill?: string;
+  /** The table whose facts are owed a check (mw-r3lxnc9.18), said before any other next step; absent when none is. */
+  waiting?: number;
 }
 
 const small = (family: TableFamily, table: number): string => family.words.short(table);
@@ -90,8 +92,8 @@ function stepWords(family: TableFamily, table: number, step: Step): string | und
 }
 
 /**
- * A family's row behind the Math door. The done line counts the facts he knows (know it and fast, as the square does); the next line is the next step of the newest
- * open table that has one; with every open table solid it says so and gives Time me, or the graph's next skill when Time me is off. With no table open it asks to find out.
+ * A family's row behind the Math door. The done line counts the facts he knows (know it and fast, as the square does); the next line is a check that is waiting, else the next step of the
+ * newest open table that has one; with every open table solid it says so and gives Time me, or the graph's next skill when Time me is off. With no table open it asks to find out.
  */
 export function familyDoorLine(family: TableFamily, input: FamilyLineInput): DoorLine {
   const open = tidyTables(family, input.open);
@@ -104,6 +106,7 @@ export function familyDoorLine(family: TableFamily, input: FamilyLineInput): Doo
   const noun = `${family.id} facts`;
   const made = (done: string | undefined, next: string): DoorLine => (done === undefined ? { next } : { done, next });
   const knownLine = known > 0 ? `You know ${known} of the ${total} ${noun}.` : undefined;
+  if (input.waiting !== undefined) return made(knownLine, `Are your ${small(family, input.waiting)} facts still there?`);
 
   // Newest first: the table he is on, then the ones before it that have rows to mend.
   const newestFirst = [...open].sort((a, b) => family.order.indexOf(b) - family.order.indexOf(a));

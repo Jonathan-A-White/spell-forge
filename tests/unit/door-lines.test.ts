@@ -198,6 +198,39 @@ describe('the tone holds for every line', () => {
   });
 });
 
+// mw-r3lxnc9.18, AC1: a table whose facts are owed a check is said before any other step. The story's words hold 'still', which the tone rules above ban
+// for every other line, so the line is held here to the other rules and is not one of CASES.
+describe('a check that is waiting', () => {
+  const input = (waiting: number | undefined, open: number[] = [3, 6]): Parameters<typeof familyDoorLine>[1] => ({
+    open,
+    solid: () => false,
+    paths: {},
+    facts: records(34),
+    timing: true,
+    waiting,
+  });
+
+  it('is the next line of the times row, before any other step', () => {
+    expect(familyDoorLine(TIMES, input(3))).toEqual({ done: 'You know 34 of the 91 times facts.', next: 'Are your ×3 facts still there?' });
+  });
+
+  it('is said over a solid table too', () => {
+    expect(familyDoorLine(TIMES, { ...input(3, [3]), solid: () => true }).next).toBe('Are your ×3 facts still there?');
+  });
+
+  it('leaves the line as it was when nothing is waiting', () => {
+    expect(familyDoorLine(TIMES, input(undefined))).toEqual({ done: 'You know 34 of the 91 times facts.', next: 'Next: Learn ×6.' });
+  });
+
+  it.each([...TIMES.tables])('keeps to 48 characters and one count for table %i', (table) => {
+    const { next } = familyDoorLine(TIMES, input(table, [table]));
+    expect(next).toBe(`Are your ×${table} facts still there?`);
+    expect(next.length).toBeLessThanOrEqual(48);
+    expect(next.replace(/×\d+/g, 'TABLE')).not.toMatch(/\d|%|\.\.\.|…/);
+    expect(next).not.toMatch(/\b(slow|wrong|behind|only)\b/i);
+  });
+});
+
 describe('Math counts what the square counts', () => {
   it('finds the same number of known facts in the door as levelCounts gives the square', () => {
     for (const [known, again] of [

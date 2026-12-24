@@ -21,8 +21,9 @@ import { profileRepo } from '../../src/data/repositories';
 import { DEFAULT_SETTINGS } from '../../src/accessibility/defaults';
 import { mathsGraph, TIMES_TABLES, type MathsNode } from '../../src/learn/maths';
 import { TimesTables } from '../../src/worlds/maths/TimesTables';
+import { storageMeetStore } from '../../src/worlds/maths/meet-store';
 import { memoryKeep, storageKeep, type MathsKept } from '../../src/worlds/maths/maths-store';
-import { factOf } from '../../src/learn/maths';
+import { factOf, TIMES } from '../../src/learn/maths';
 import { leaveTheDoor } from '../../tests/support/leave-the-door';
 import { fromHome, homePlaceOf } from '../../tests/support/from-home';
 import { installDialog } from '../../tests/support/dialog';
@@ -934,6 +935,36 @@ describeFeature(feature, ({ Scenario, BeforeEachScenario }) => {
     Then('the question is a fact of x1', async () => {
       const shown = await screen.findByText(/^\d+ × \d+ = \?$/);
       expect(factOf(shown.textContent ?? '')).toContain(1);
+    });
+  });
+
+  Scenario('AC3 (mw-r3lxnc9.18): A table with a check owed shows Still there?, and a tap opens the check', ({ Given, And, When, Then }) => {
+    Given('a child whose grown-up has opened the tables {string}', opened);
+    And('two facts of x3 were in for today yesterday', async () => {
+      const at = Date.now() - 24 * 3_600_000;
+      const meeting = { at, way: 'coins' as const, asks: 3, misses: 0, in: true };
+      // the phone's own store, under the name the screen reads when it is given no profile
+      await storageMeetStore('learner', TIMES).save({
+        atOnce: 2,
+        sittings: [at],
+        facts: { '3x4': { meetings: [meeting], before: 0 }, '3x6': { meetings: [meeting], before: 0 } },
+      });
+    });
+    When('the Times tables screen opens', screenOpens);
+    Then('x3 shows the button {string} and x2 does not', (_ctx, name: string) => {
+      const button = within(row(3)).getByRole('button', { name: /^Still there\?/ });
+      expect(button).toHaveTextContent(name);
+      expect(within(row(2)).queryByRole('button', { name: /^Still there\?/ })).toBeNull();
+    });
+    When('the button {string} is tapped', async () => {
+      await act(async () => void fireEvent.click(within(row(3)).getByRole('button', { name: /^Still there\?/ })));
+      await screen.findByTestId('do-card');
+    });
+    Then('the check asks him {string} of x3', async (_ctx, heading: string) => {
+      // a fact he knows comes first, so that his first answer is a right one
+      if (screen.queryByTestId('check-line') === null) await answerThePad();
+      expect(screen.getAllByTestId('check-line')[0]).toHaveTextContent(heading);
+      expect(within(screen.getByTestId('do-card')).getByText(/ = \?$/).textContent).toMatch(/^3 × [46] = \?$/);
     });
   });
 });

@@ -54,6 +54,7 @@ import { changeMeets, storageMeetStore, type MeetStore } from './meet-store';
 import { useSittingPaid } from './use-sitting-paid';
 import { useHoldPacks } from '../../features/rewards/hatch-hold';
 import { TableTimed } from './times-table-timed';
+import { waitingTable } from './family-door';
 import type { MathsEarn } from './maths-earnings';
 import { Playground, type Fact } from './playground';
 import type { LookUp } from './practice-table';
@@ -79,6 +80,8 @@ export interface TimesTablesProps {
   earn?: MathsEarn;
   onBack?: () => void;
 }
+
+const STILL_THERE_LABEL = 'Still there?';
 
 const TAP = { minHeight: 'var(--sf-tap-target-size)' } as const;
 const BUTTON = 'px-4 sf-control font-bold active:scale-[0.97] transition-transform';
@@ -106,6 +109,8 @@ export function TableFamilyScreen({ family, profileId, keep: givenKeep, facts: g
   const rule = familyRule(family);
   // what is kept of Learn's sittings, read with the rest
   const [meets, setMeets] = useState<Meets>(emptyMeets);
+  // the table whose facts are owed a check, as it was at the last read: its row of the list says so (mw-r3lxnc9.18)
+  const [waiting, setWaiting] = useState<number>();
   const [levels, setLevels] = useState<Levels | null>(null);
   // the tries of each table, which the need line counts (the levels alone do not hold them)
   const [tries, setTries] = useState<NonNullable<FamilyPart['tableTries']>>({});
@@ -154,6 +159,7 @@ export function TableFamilyScreen({ family, profileId, keep: givenKeep, facts: g
       setTiming(timingOn(kept));
       setTimes(all.times);
       setRecords(all.facts);
+      setWaiting(waitingTable(family, { open: openTablesIn(read, family), paths: part.tablePath ?? {}, records: all.facts, meets: met }, Date.now()));
     });
     return () => {
       alive = false;
@@ -254,6 +260,7 @@ export function TableFamilyScreen({ family, profileId, keep: givenKeep, facts: g
             times={times}
             onMakeSolid={onMakeSolid}
             onRedRows={onRedRows}
+            waiting={waiting}
           />
         )}
         {levels !== null && at?.mode !== 'learn' && need}
@@ -345,9 +352,11 @@ interface TableListProps {
   times: TimesByTable;
   onMakeSolid?: (table: number) => void;
   onRedRows?: (table: number) => void;
+  /** The table whose facts are owed a check: it has "Still there?", which opens Learn on it. */
+  waiting?: number;
 }
 
-function TableList({ family, rule, levels, tries, paths, extent, onExtent, onLearn, onDrill, onFill, onTime, timing, times, onMakeSolid, onRedRows }: TableListProps) {
+function TableList({ family, rule, levels, tries, paths, extent, onExtent, onLearn, onDrill, onFill, onTime, timing, times, onMakeSolid, onRedRows, waiting }: TableListProps) {
   const standing = standings(levels, extent, family);
   const shown = tablesShown(standing, extent, family);
   const noneOpen = [...standing.keys()].every((table) => levels.get(needOf(family, table)) === 'notYet');
@@ -408,6 +417,12 @@ function TableList({ family, rule, levels, tries, paths, extent, onExtent, onLea
                 </div>
                 {open && (
                   <div className="flex flex-wrap justify-end gap-2">
+                    {/* a check is waiting: a line of its own above the others */}
+                    {table === waiting && (
+                      <button type="button" onClick={() => onLearn(table)} aria-label={`${STILL_THERE_LABEL} on the ${short} table`} style={TAP} className={`${BUTTON} w-full bg-sf-primary text-sf-primary-text`}>
+                        {STILL_THERE_LABEL}
+                      </button>
+                    )}
                     {(
                       [
                         ['Learn', onLearn],
