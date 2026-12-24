@@ -1,8 +1,8 @@
 // src/worlds/maths/TimesTables.tsx — The Times tables screen (Kestrel, mw-g2cslw4): the tables ×0 to ×12 in a list, each solid, learning or locked, and Learn on
 // one table. What is open is the grown-up's: a table he has ticked (Grown-ups > Math: Times tables) is open, and the next opens by itself when the newest is
 // solid; a table that is not open says what it waits for ("Opens when x3 is solid"). Tries are kept for a table, not a fact (maths-store.ts), so the chips
-// (Any, Solid and frontier, Solid only) work on the list of tables, and every row of a table shares its standing. Learn opens on cards, three facts and one big card at a
-// time (learn-cards.tsx, mw-r3lxnc9.1); the study chart, the 13 facts of a table with their products, a tap on a row says it out loud (the Governor's decision, 2026-12-03: Learn
+// (Any, Solid and frontier, Solid only) work on the list of tables, and every row of a table shares its standing. Learn opens on cards, a sitting of two new facts and one big card at a
+// time (learn-cards.tsx, mw-r3lxnc9.15); the study chart, the 13 facts of a table with their products, a tap on a row says it out loud (the Governor's decision, 2026-12-03: Learn
 // shows the products, and every tutor link lands in Drill), is one tap away, and is what Learn opens on for lit rows and for a table with nothing left to learn.
 // "Playground" at the end of the list's heading row is the second door into the playground (docs/times-tables-playground.md), with no miss to earn it.
 // The standing of a table is learn-kit/table's (standingOf over the levels levelsOf reads from the keep); nothing new is stored.
@@ -33,7 +33,6 @@ import {
   lowerFirst,
   playgroundFact,
   needLine,
-  rowLabel,
   openTablesIn,
   redRowsOf,
   opensWhen,
@@ -47,8 +46,8 @@ import { clearPlace, peekPlace, type TimesTablesMode } from './times-tables-plac
 import { makeSolidLabel, redRowsLabel } from './solid-round';
 import { TableDrill } from './times-table-drill';
 import { TableFill } from './times-table-fill';
-import { LearnCards } from './learn-cards.tsx';
-import { BACK_TO_CARDS_LABEL, moreCards, rowsAfter, rowsToLearn, startCards, type CardRun, type Knows } from './learn-cards.ts';
+import { LearnCards, LearnDots } from './learn-cards.tsx';
+import { BACK_TO_CARDS_LABEL, factsAfter, moreCards, startCards, type CardRun, type Knows } from './learn-cards.ts';
 import { TableTimed } from './times-table-timed';
 import type { MathsEarn } from './maths-earnings';
 import { Playground, type Fact } from './playground';
@@ -119,6 +118,8 @@ export function TableFamilyScreen({ family, profileId, keep: givenKeep, facts: g
   const [square, setSquare] = useState(() => peekPlace(family).mode === 'facts');
   // Practice can take a solid table back to learning (a miss is a try), so the list reads the keep again when it comes back.
   const [reads, setReads] = useState(0);
+  // The end of the heading's row, where a sitting of Learn draws its dots.
+  const [aside, setAside] = useState<HTMLElement | null>(null);
   // Fill opens the Drill of its missed rows inside itself, and tells this screen so the tutor is told Drilling, not Filling.
   const [missedDrill, setMissedDrill] = useState(false);
   const open = (mode: Exclude<TimesTablesMode, 'list' | 'facts'>) => (table: number) => {
@@ -188,6 +189,7 @@ export function TableFamilyScreen({ family, profileId, keep: givenKeep, facts: g
             &larr;
           </button>
           <h1 className="text-sf-heading text-xl font-bold">{at !== null ? family.words.table(at.table) : square ? ALL_MY_FACTS_LABEL : family.words.name}</h1>
+          {at?.mode === 'learn' && <div ref={setAside} className="ml-auto" />}
           {/* the second door and the square's: always on the list, in the heading's row (a strip above the screen would make the Shell's box scroll), and nowhere else */}
           {at === null && !square && levels !== null && (
             <>
@@ -252,7 +254,7 @@ export function TableFamilyScreen({ family, profileId, keep: givenKeep, facts: g
             lit={at.lit}
             need={need}
             speak={speak}
-            onTry={(rows) => setAt({ mode: 'drill', table: at.table, only: rows.map((row) => rowLabel(family, at.table, row)), alone: true })}
+            aside={aside}
             onDone={leave}
           />
         )}
@@ -454,18 +456,16 @@ interface LearnProps {
   /** The line over the chart: what is left to solid. */
   need: ReactNode;
   speak?: (text: string) => Promise<void>;
-  /** "Try them for real": Drill that holds those rows and no other. */
-  onTry: (rows: readonly number[]) => void;
+  /** The end of the heading's row, where the sitting's dots are drawn; null until it is there. */
+  aside: HTMLElement | null;
   onDone: () => void;
 }
 
-/** Learn: the cards of up to three facts still to learn, and the whole table one tap away. Lit rows, or a table with none left to learn, open on the whole table. It writes nothing. */
-function Learn({ family, table, path, records, levels, lit = [], need, speak, onTry, onDone }: LearnProps) {
-  const knows: Knows = { table, records, solid: family.tables.filter((t) => levels.get(needOf(family, t)) === 'solid') };
-  const [run, setRun] = useState<CardRun | null>(() => {
-    const rows = lit.length > 0 ? [] : rowsToLearn(family, path, [], knows);
-    return rows.length > 0 ? startCards(rows) : null;
-  });
+/** Learn: a sitting of facts still to learn, and the whole table one tap away. Lit rows, or a table with none left to learn, open on the whole table. It writes nothing. */
+function Learn({ family, table, path, records, levels, lit = [], need, speak, aside, onDone }: LearnProps) {
+  const open = openTablesIn(levels, family);
+  const knows: Knows = { table, marks: path.rows ?? {}, records, solid: family.tables.filter((t) => levels.get(needOf(family, t)) === 'solid'), open };
+  const [run, setRun] = useState<CardRun | null>(() => (lit.length > 0 ? null : startCards(family, knows, Date.now())));
   // a look at the whole table keeps his place in the cards
   const [whole, setWhole] = useState(false);
   const sayIt = useMemo(() => speak ?? ((text: string) => sayWord(text, 'en')), [speak]);
@@ -483,18 +483,21 @@ function Learn({ family, table, path, records, levels, lit = [], need, speak, on
     );
   }
   return (
-    <LearnCards
-      family={family}
-      table={table}
-      run={run}
-      onRun={setRun}
-      speak={sayIt}
-      more={rowsAfter(family, path, run, knows).length}
-      onMore={() => setRun(moreCards(family, path, run, knows))}
-      onTry={onTry}
-      onWholeTable={() => setWhole(true)}
-      onDone={onDone}
-    />
+    <>
+      {aside && createPortal(<LearnDots run={run} />, aside)}
+      <LearnCards
+        family={family}
+        table={table}
+        open={open}
+        run={run}
+        onRun={setRun}
+        speak={sayIt}
+        more={factsAfter(family, knows, run).length > 0}
+        onMore={() => setRun(moreCards(family, knows, run, Date.now()))}
+        onWholeTable={() => setWhole(true)}
+        onDone={onDone}
+      />
+    </>
   );
 }
 

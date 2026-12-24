@@ -1,7 +1,7 @@
 Feature: The Times tables screen
   Math has a Times tables screen: the tables from x0 to x12 in a list, each one solid, learning or locked. A grown-up's tick in Grown-ups
   opens a table; a table that is not open says what it waits for. Three chips (Any, Solid and frontier, Solid only) change the list.
-  Learn on an open table opens on cards, three facts and one card at a time, and the whole table, its 13 rows with their products, is one
+  Learn on an open table opens on cards, a sitting of two new facts and one card at a time, and the whole table, its 13 rows with their products, is one
   tap away; a tap on a row says it out loud. Tries are kept for a table, not a
   fact, so the filter works on the list of tables.
 
@@ -56,8 +56,8 @@ Feature: The Times tables screen
     Then the list shows 13 tables, from x0 to x12
     And x2 is open and says "Learning"
 
-  # Learn's cards (mw-r3lxnc9.1): the fact shown and said, asked with its answer hidden, flipped, and marked by himself; then the phone asks the three
-  # on the number pad (mw-r3lxnc9.11).
+  # Learn's cards (mw-r3lxnc9.15; docs/make-it-stick.md): a new fact shown and said, asked with its answer hidden, flipped, and marked by himself; then the
+  # phone asks it on the number pad after one, two and three other cards, among facts he knows.
 
   Scenario: AC1: Learn on a table opens on one card, shown and said
     Given a child whose grown-up has opened the tables "1, 2, 3 and 4"
@@ -79,21 +79,27 @@ Feature: The Times tables screen
     Given a child whose grown-up has opened the tables "1, 2, 3 and 4", and who knows 4 × 0 to 4 × 6
     When the Times tables screen opens
     And Learn is tapped on x4
-    And he flips each of the three facts and says he got it
-    Then the pad asks "4 × 9 = ?" and 36 is nowhere but on the digit tiles
-    When he asks to be shown
-    Then the card says "Tap it in." under "4 × 9 = 36"
-    When he taps in "36"
+    And he flips the card and says he got it
+    And he answers the pad right
     Then the pad asks "4 × 7 = ?" and 28 is nowhere but on the digit tiles
+    When he asks to be shown
+    Then the card says "Tap it in." under "4 × 7 = 28"
+    When he taps in "28"
+    Then one card shows "4 × 9 = 36" and no rows are listed
+    When he flips that card and says he got it
+    Then the pad asks "4 × 7 = ?" again, after that one card
 
-  Scenario: AC5: Each fact got twice ends the cards, and Try them for real drills those three
-    Given a child whose grown-up has opened the tables "1, 2, 3 and 4", and who knows 4 × 0 to 4 × 6
+  Scenario: AC5 (mw-r3lxnc9.15): Learn runs a sitting of two new facts among facts he knows, and ends on one he got
+    Given a child whose grown-up has opened the tables "1, 2, 3, 5 and 10", all solid but x3
     When the Times tables screen opens
-    And Learn is tapped on x4
-    And he gets each of the three facts twice
-    Then the cards end with "You worked on 3 facts."
-    When "Try them for real" is tapped on the card
-    Then Drill asks only "4 × 7", "4 × 9" and "4 × 10"
+    And Learn is tapped on x3
+    Then one card shows "3 × 3 = 9" and no rows are listed
+    When he answers every card right to the end
+    Then the pad asked "3 × 0, 3 × 3, 3 × 1, 3 × 4, 3 × 3, 3 × 2, 3 × 4, 3 × 5, 3 × 3, 3 × 10, 3 × 4", in that order
+    And the cards end with "You worked on 2 facts." and "See if they are still there tomorrow."
+    And "3 × 3" and "3 × 4" are ticked as in for today
+    When "Done" is tapped on the card
+    Then the list shows 13 tables, from x0 to x12
 
   Scenario: AC3: The whole table of Learn shows 13 rows with their products
     Given a child whose grown-up has opened the tables "1, 2, 3 and 4"

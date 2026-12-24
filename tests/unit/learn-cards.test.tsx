@@ -1,15 +1,16 @@
-// tests/unit/learn-cards.test.tsx: Learn opens on cards, three facts and one big card at a time (mw-r3lxnc9.1; docs/times-tables-path.md, "2. Learn"): which three, the card shown and said by
-// itself, asked with its answer nowhere in the page, flipped, "Not yet", the second asking in another order, the end and its ways on; that a run writes nothing; and the same cards on a family
-// that is not times. The second asking is the phone's (mw-r3lxnc9.11; docs/make-it-stick.md, screens 2 to 4): the number pad, and the mend after a miss or a "Not yet". The rules alone are
-// learn-cards.ts, tried first.
+// tests/unit/learn-cards.test.tsx: Learn runs a sitting of new facts, one big card at a time (mw-r3lxnc9.15; docs/make-it-stick.md, screens 1 to 4 and 6, decisions 1 and 2): two facts he does not
+// know, each shown and said by itself, asked with its answer nowhere in the page, flipped, and then asked by the phone on the number pad after 1, 2 and 3 other cards, among facts he knows; the
+// mend after a miss or a "Not yet", the third miss, the dots, the end and its ways on, and the early end; that a run writes nothing; and the same cards on a family that is not times. The order of
+// a sitting's cards is meet-sitting.ts's (meet-sitting.test.ts). Last, the Drill that holds some rows alone (mw-r3lxnc9.8), which the cards opened until this story and Time me still does.
 import { nextReview } from 'learn-kit/graph';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { TIMES, type MathsFamily } from '../../src/learn/maths';
 import { factsOfTable, type RowMark } from '../../src/learn/table-family';
-import { memoryFactStore } from '../../src/worlds/maths/fact-store';
-import { cardsOver, rowsToLearn, startCards, tapCard, type CardRun, type CardTap } from '../../src/worlds/maths/learn-cards.ts';
+import { memoryFactStore, type FactsKept } from '../../src/worlds/maths/fact-store';
+import { cardsOver, factsAfter, factsToLearn, moreCards, startCards, tapCard, type CardRun, type CardTap, type Knows } from '../../src/worlds/maths/learn-cards.ts';
 import { memoryKeep, type MathsKept } from '../../src/worlds/maths/maths-store';
+import { TableDrill } from '../../src/worlds/maths/times-table-drill';
 import { TableFamilyScreen, TimesTables } from '../../src/worlds/maths/TimesTables';
 import { clearPlace, holdPlace } from '../../src/worlds/maths/times-tables-place';
 import { currentScreen } from '../../src/shell/report-screen';
@@ -92,13 +93,50 @@ const learn = async (rows?: Record<string, RowMark>, keep = memoryKeep(kept(rows
   return { keep, facts };
 };
 
-/** Gets the card on the screen: a card he flips from its showing or its asking, or the pad's by the right answer. */
+/** Gets the card on the screen: a card he flips from its showing or its asking, the pad's by the right answer, or the mend tapped in. */
 const getIt = async (): Promise<void> => {
+  if (screen.queryByText('Tap it in.')) return tapItIn();
   if (onThePad()) return rightOnThePad();
   if (screen.queryByRole('button', { name: 'My turn' })) await tap('My turn');
-  await tap('Flip');
+  if (screen.queryByRole('button', { name: 'Flip' })) await tap('Flip');
   await tap('I got it');
 };
+const isOver = (): boolean => screen.queryByTestId('learn-over') !== null;
+/** What the card on the screen is: 'look 3 × 4', 'ask 3 × 4' or 'mend 3 × 4'. */
+const cardOn = (): string => `${onThePad() ? (screen.queryByText('Tap it in.') ? 'mend' : 'ask') : 'look'} ${factOn()}`;
+/** Plays the sitting to its end, or until `stop` says so, and gives the cards it showed. What `misses` holds of is met with "Show me" on the pad, or "Not yet" on the flip card. */
+const play = async (misses: (card: string, nth: number) => boolean = () => false, { stop = () => false, each = () => undefined }: { stop?: () => boolean; each?: () => void } = {}): Promise<string[]> => {
+  const shown: string[] = [];
+  while (!isOver() && !stop()) {
+    if (shown.length > 60) throw new Error(`no end after ${shown.join(', ')}`);
+    const now = cardOn();
+    shown.push(now);
+    each();
+    const missed = misses(now, shown.filter((card) => card === now).length);
+    if (missed && now.startsWith('ask')) await tap('Show me');
+    else if (missed && now.startsWith('look')) {
+      await tap('My turn');
+      await tap('Flip');
+      await tap('Not yet');
+    } else await getIt();
+  }
+  return shown;
+};
+/** Plays on to the next new fact's look card. */
+const toTheNextLook = async (): Promise<void> => {
+  const from = factOn();
+  await play(undefined, { stop: () => cardOn().startsWith('look') && factOn() !== from });
+};
+
+const YES = Array.from({ length: 5 }, () => true);
+/** ×3 open with ×1, ×2, ×5 and ×10 solid. */
+const solidKeep = () => memoryKeep({ placement: null, tries: {}, tables: [1, 2, 3, 5, 10], tableTries: { '1': YES, '2': YES, '5': YES, '10': YES } });
+/** Facts at know it, the first given answered longest ago. */
+const knowIt = (...facts: string[]): FactsKept['facts'] => Object.fromEntries(facts.map((fact, i) => [fact, { last: [true], review: nextReview(undefined, true, i * 1000) }]));
+
+const TRICKY = 'This one is tricky. It comes back another day.';
+const TOMORROW = 'See if they are still there tomorrow.';
+const TIRED = 'Good work. More tomorrow.';
 
 beforeEach(() => {
   cleanup();
@@ -110,39 +148,267 @@ afterEach(() => {
 });
 
 describe('the rules of the cards', () => {
-  const play = (run: CardRun, ...taps: CardTap[]): CardRun => taps.reduce(tapCard, run);
-  const got: CardTap[] = ['my-turn', 'flip', 'got-it'];
-  const notYet: CardTap[] = ['my-turn', 'flip', 'not-yet', 'mended'];
+  const NOW = 1_000_000;
+  const knows = (over: Partial<Knows> = {}): Knows => ({ table: 3, marks: {}, records: {}, solid: [], open: [1, 2, 3], ...over });
+  const start = (over: Partial<Knows> = {}): CardRun => startCards(TIMES, knows(over), NOW)!;
+  const taps = (run: CardRun, ...all: CardTap[]): CardRun => all.reduce(tapCard, run);
+  const taught = (run: CardRun): string[] => run.sitting.taught.map((t) => t.fact);
 
-  it('takes the first three rows with no mark or to be looked at again, in the family’s order', () => {
-    expect(rowsToLearn(TIMES, {})).toEqual([0, 1, 2]);
-    expect(rowsToLearn(TIMES, { rows: { '0': 'known', '1': 'nearly', '3': 'missed', '4': 'known' } })).toEqual([2, 3, 5]);
-    expect(rowsToLearn(TIMES, { rows: allBut(4, 9) })).toEqual([4, 9]);
-    expect(rowsToLearn(TIMES, { rows: allBut() })).toEqual([]);
-    expect(rowsToLearn(TIMES, {}, [0, 1, 2])).toEqual([3, 4, 5]);
-    expect(rowsToLearn(TAKE, {})).toEqual([0, 1, 2]);
+  it('teaches two facts he does not know, look-alikes apart, passing by the ones met before', () => {
+    expect(factsToLearn(TIMES, knows())).toEqual(['1x3', '2x3']);
+    expect(factsToLearn(TIMES, knows({ solid: [1, 2, 5, 10] }))).toEqual(['3x3', '3x4']);
+    // 3 × 4 and 3 × 7 are made of the same digits
+    expect(factsToLearn(TIMES, knows({ marks: allBut(4, 7, 9) }))).toEqual(['3x4', '3x9']);
+    expect(factsToLearn(TIMES, knows({ marks: allBut(4, 9) }), ['3x4', '3x9'])).toEqual([]);
+    expect(factsToLearn(TAKE, knows({ table: 2, open: [2] }))).toEqual(['2m2', '3m2']);
   });
 
-  it('asks on the pad in another order, the same whether he said "I got it" or "Not yet"', () => {
-    const straight = play(startCards([4, 5, 6]), ...got, ...got, ...got);
-    expect(straight).toMatchObject({ step: 'pad', again: true, queue: [5, 4, 6] });
-    expect(play(startCards([4, 5, 6]), ...notYet, ...got, ...notYet)).toMatchObject({ step: 'pad', queue: [5, 4, 6] });
-    expect(play(startCards([4, 5]), ...got, ...got).queue).toEqual([5, 4]);
+  it('there are no cards with nothing to teach', () => {
+    expect(startCards(TIMES, knows({ marks: allBut() }), NOW)).toBeNull();
   });
 
-  it('a miss is mended and asked again after the next card, and the last one comes straight back', () => {
-    const asking = play(startCards([4, 5, 6]), ...got, ...got, ...got);
-    expect(play(asking, 'miss')).toMatchObject({ step: 'mend', queue: [5, 4, 6] });
-    expect(play(asking, 'miss', 'mended')).toMatchObject({ step: 'pad', queue: [4, 5, 6] });
-    const last = play(asking, 'right', 'right');
-    expect(play(last, 'miss', 'mended')).toMatchObject({ step: 'pad', queue: [6] });
-    expect(cardsOver(play(last, 'miss', 'mended'))).toBe(false);
-    expect(cardsOver(play(last, 'miss', 'mended', 'right'))).toBe(true);
+  it('a look card is shown, asked and flipped before he marks it; "I got it" brings the next card and "Not yet" the mend', () => {
+    const run = start({ solid: [1, 2] });
+    expect(run).toMatchObject({ step: 'show', sitting: { card: { kind: 'look', fact: '3x3' } } });
+    expect(tapCard(run, 'my-turn').step).toBe('ask');
+    expect(taps(run, 'my-turn', 'flip').step).toBe('flipped');
+    expect(taps(run, 'my-turn', 'flip', 'got-it')).toMatchObject({ step: 'show', dealt: true, sitting: { card: { kind: 'ask', fact: '0x3', cold: true } } });
+    const mend = taps(run, 'my-turn', 'flip', 'not-yet');
+    expect(mend).toMatchObject({ dealt: false, sitting: { card: { kind: 'mend', fact: '3x3' } } });
+    expect(tapCard(mend, 'mended')).toMatchObject({ dealt: true, sitting: { card: { kind: 'ask', fact: '0x3' } } });
   });
 
   it('a tap that is not the step’s own changes nothing', () => {
-    const run = startCards([4, 5, 6]);
+    const run = start();
     for (const other of ['flip', 'got-it', 'not-yet', 'mended', 'right', 'miss'] as const) expect(tapCard(run, other)).toBe(run);
+    const asking = taps(run, 'my-turn', 'flip', 'got-it');
+    for (const other of ['my-turn', 'flip', 'got-it', 'not-yet', 'mended'] as const) expect(tapCard(asking, other)).toBe(asking);
+    expect(cardsOver(asking)).toBe(false);
+  });
+
+  it('More facts is a sitting of the facts after these, and there is none with none left', () => {
+    const table = knows({ marks: allBut(4, 9, 11) });
+    let run = startCards(TIMES, table, NOW)!;
+    expect(taught(run)).toEqual(['3x4', '3x9']);
+    while (!cardsOver(run)) run = run.sitting.card.kind === 'look' ? taps(run, 'my-turn', 'flip', 'got-it') : tapCard(run, 'right');
+    expect(factsAfter(TIMES, table, run)).toEqual(['3x11']);
+    const more = moreCards(TIMES, table, run, NOW)!;
+    expect(taught(more)).toEqual(['3x11']);
+    expect(factsAfter(TIMES, table, more)).toEqual([]);
+    expect(moreCards(TIMES, table, more, NOW)).toBeNull();
+  });
+});
+
+describe('mw-r3lxnc9.15 AC1: a sitting of two new facts', () => {
+  const DIGITS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0'];
+  const NAMING = /^(aria-|data-|title$|alt$|name$|value$|placeholder$)/;
+  /** What the page says and names, with the pad's digit tiles, the table's name and the question itself taken out. */
+  const allButTheTiles = (question: string): string => {
+    const page = document.body.cloneNode(true) as HTMLElement;
+    for (const button of page.querySelectorAll('[aria-label="Number pad"] button')) if (DIGITS.includes(button.textContent ?? '')) button.remove();
+    page.querySelector('h1')?.remove();
+    const named = [...page.querySelectorAll('*')].flatMap((el) => [...el.attributes].filter((a) => NAMING.test(a.name)).map((a) => a.value));
+    return [page.textContent, ...named].join(' ').replaceAll(question, '');
+  };
+  const holdsNoAnswer = (): void => {
+    const fact = factOn();
+    expect(screen.getByText(`${fact} = ?`)).toBeInTheDocument();
+    expect(allButTheTiles(`${fact} = ?`), fact).not.toMatch(new RegExp(`\\b${answerTo(fact)}\\b`));
+  };
+
+  it('shows the 13 cards of the design’s worked sitting in order, and no asking shows or names its answer', async () => {
+    await learn(undefined, solidKeep());
+    const cards: string[] = [];
+    while (!isOver()) {
+      cards.push(cardOn());
+      if (cards.at(-1)!.startsWith('look')) {
+        await tap('My turn');
+        holdsNoAnswer();
+        expect(card().querySelector('[data-coin]')).toBeNull();
+      } else {
+        holdsNoAnswer();
+        expect(screen.getByLabelText('Your answer')).toBeEmptyDOMElement();
+        expect(said.at(-1)).toBe(`${factOn().replace('×', 'times')}?`);
+      }
+      await getIt();
+    }
+    expect(cards).toEqual([
+      'look 3 × 3',
+      'ask 3 × 0',
+      'ask 3 × 3',
+      'look 3 × 4',
+      'ask 3 × 1',
+      'ask 3 × 4',
+      'ask 3 × 3',
+      'ask 3 × 2',
+      'ask 3 × 4',
+      'ask 3 × 5',
+      'ask 3 × 3',
+      'ask 3 × 10',
+      'ask 3 × 4',
+    ]);
+  });
+
+  it('a fact he knows is answered with "Yes." alone, and a new one with the whole fact', async () => {
+    await learn(undefined, solidKeep());
+    await getIt();
+    await rightOnThePad();
+    expect(said).toContain('Yes.');
+    expect(said.join()).not.toContain('3 times 0 is 0');
+    said = [];
+    await rightOnThePad();
+    expect(said).toContain('Yes. 3 times 3 is 9.');
+  });
+
+  it('has a dot for each fact taught, which fills when the fact is in for today', async () => {
+    await learn(undefined, solidKeep());
+    const filled = (): string => screen.getAllByTestId('learn-dot').map((dot) => dot.dataset.in).join();
+    const seen: string[] = [];
+    await play(undefined, { each: () => void seen.push(filled()) });
+    // the first fact is in after its third asking, card 11; the second after the last card, and then the end has its ticks
+    expect(seen).toEqual([...Array.from({ length: 11 }, () => 'false,false'), 'true,false', 'true,false']);
+    expect(screen.queryByTestId('learn-dot')).toBeNull();
+  });
+
+  it('says how the dots stand in words, with no digit that could be an answer', async () => {
+    await learn(undefined, solidKeep());
+    expect(screen.getByRole('group', { name: 'Facts in for today: none of two' })).toBeInTheDocument();
+    await play(undefined, { stop: () => screen.queryAllByTestId('learn-dot').some((dot) => dot.dataset.in === 'true') });
+    expect(screen.getByRole('group', { name: 'Facts in for today: one of two' })).toBeInTheDocument();
+  });
+});
+
+describe('mw-r3lxnc9.15 AC2: a miss, a "Not yet" and the third miss', () => {
+  it('"Not yet" draws the mend, and the fact is asked after one other card', async () => {
+    await learn(undefined, solidKeep());
+    const cards = await play((now) => now === 'look 3 × 3');
+    expect(cards.slice(0, 5)).toEqual(['look 3 × 3', 'mend 3 × 3', 'ask 3 × 0', 'ask 3 × 3', 'look 3 × 4']);
+  });
+
+  it('a miss at an asking draws the mend, and the fact is asked again after one other card', async () => {
+    await learn(undefined, solidKeep());
+    const cards = await play((now, nth) => now === 'ask 3 × 3' && nth === 1);
+    expect(cards.slice(2, 6)).toEqual(['ask 3 × 3', 'mend 3 × 3', 'look 3 × 4', 'ask 3 × 3']);
+    expect(screen.getByText('You worked on 2 facts.')).toBeInTheDocument();
+    expect(said).not.toContain(TRICKY);
+  });
+
+  it('a wrong answer on the tiles is the same miss', async () => {
+    await learn(undefined, solidKeep());
+    await play(undefined, { stop: () => cardOn() === 'ask 3 × 3' });
+    await typeIn('99');
+    said = [];
+    await tap('Check');
+    expect(cardOn()).toBe('mend 3 × 3');
+    expect(screen.getByText('3 × 3 = 9')).toBeInTheDocument();
+    expect(said).toEqual(['3 times 3 is 9. Tap it in.']);
+  });
+
+  it('the third miss of a fact says that it is tricky, once, and the sitting still ends, on a right answer', async () => {
+    await learn(undefined, solidKeep());
+    const drawn: string[] = [];
+    const cards = await play((now) => now === 'ask 3 × 3', { each: () => void (screen.queryByText(TRICKY) && drawn.push(cardOn())) });
+    expect(cards.filter((shown) => shown === 'mend 3 × 3')).toHaveLength(3);
+    expect(drawn).toEqual(['mend 3 × 3']);
+    expect(said.filter((line) => line === TRICKY)).toHaveLength(1);
+    // the fact and what to do are said after it, so that the last thing he hears is what to do
+    expect(said[said.indexOf(TRICKY) + 1]).toBe('3 times 3 is 9. Tap it in.');
+    // put down: not asked again, and the last card is one he got
+    expect(cards.lastIndexOf('ask 3 × 3')).toBeLessThan(cards.lastIndexOf('mend 3 × 3'));
+    expect(cards.at(-1)).toMatch(/^ask/);
+    expect(screen.getByText('You worked on 2 facts.')).toBeInTheDocument();
+    expect(screen.getAllByTestId('learn-met').map((met) => `${met.textContent} ${met.dataset.in}`)).toEqual(['3 × 3 false', '3 × 4 true']);
+    expect(screen.getByText(TOMORROW)).toBeInTheDocument();
+  });
+
+  it('a speaker tap on the tricky card says the fact again and not the line', async () => {
+    await learn(undefined, solidKeep());
+    await play((now) => now === 'ask 3 × 3', { stop: () => screen.queryByText(TRICKY) !== null });
+    said = [];
+    await act(async () => void fireEvent.click(within(screen.getByTestId('do-card')).getByRole('button', { name: /again/i })));
+    expect(said).toEqual(['3 times 3 is 9. Tap it in.']);
+  });
+
+  it('with no fact in for today the end does not say to see if they are still there', async () => {
+    await learn(undefined, solidKeep());
+    await play((now) => now === 'ask 3 × 3' || now === 'ask 3 × 4');
+    expect(screen.getByText('You worked on 2 facts.')).toBeInTheDocument();
+    expect(screen.queryByText(TOMORROW)).toBeNull();
+    expect(said).not.toContain(TOMORROW);
+    expect(said.filter((line) => line === TRICKY)).toHaveLength(2);
+  });
+
+  it('no card draws the words wrong or missed, whatever he answers', async () => {
+    const noBlame = (): void => expect(document.body.innerHTML).not.toMatch(/wrong|missed|fail/i);
+    await learn(undefined, solidKeep());
+    await play((now) => !now.startsWith('mend'), { each: noBlame });
+    noBlame();
+    expect(isOver()).toBe(true);
+  });
+});
+
+describe('mw-r3lxnc9.15 AC3: the known facts between', () => {
+  it('are this table’s probably-known facts first, then facts of the other open tables, and none twice while another is left', async () => {
+    // ×1 and ×2 solid: 3 × 0, 3 × 1 and 3 × 2 are probably known; two facts of ×2 and ×1 are at know it, and one of ×7, which is not open
+    const keep = memoryKeep({ placement: null, tries: {}, tables: [1, 2, 3], tableTries: { '1': YES, '2': YES } });
+    await learn(undefined, keep, memoryFactStore({ facts: knowIt('2x8', '1x9', '7x7'), times: {} }));
+    const cards = await play();
+    const known = cards.filter((shown) => shown.startsWith('ask') && !/3 × (3|4)$/.test(shown));
+    expect(known).toEqual(['ask 3 × 0', 'ask 3 × 1', 'ask 3 × 2', 'ask 2 × 8', 'ask 1 × 9']);
+  });
+});
+
+describe('mw-r3lxnc9.15 AC4: the end', () => {
+  it('counts the facts, ticks each, and says to see tomorrow; Done is the large button and nothing leads to Drill', async () => {
+    await learn(undefined, solidKeep());
+    await play();
+    expect(screen.getByText('You worked on 2 facts.')).toBeInTheDocument();
+    const met = screen.getAllByTestId('learn-met');
+    expect(met.map((one) => one.textContent)).toEqual(['3 × 3', '3 × 4']);
+    for (const one of met) expect(within(one).getByRole('img', { name: 'in for today' })).toBeInTheDocument();
+    expect(screen.getByText(TOMORROW)).toBeInTheDocument();
+    expect(said.slice(-2)).toEqual(['You worked on 2 facts.', TOMORROW]);
+    expect(screen.getByRole('button', { name: 'See the whole table' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Try them for real' })).toBeNull();
+    await tap('Done');
+    expect(await screen.findByRole('list', { name: 'Times tables' })).toBeInTheDocument();
+  });
+
+  it('"More facts" is another sitting, of the facts after these, unlike them', async () => {
+    await learn(undefined, solidKeep());
+    await play();
+    await tap('More facts');
+    expect(cardOn()).toBe('look 3 × 6');
+    const cards = await play();
+    expect(cards.filter((shown) => shown.startsWith('look'))).toEqual(['look 3 × 6', 'look 3 × 9']);
+  });
+
+  it('with no fact left there is no "More facts", and one fact is counted as one', async () => {
+    await learn(allBut(4));
+    await play();
+    expect(screen.getByText('You worked on 1 fact.')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'More facts' })).toBeNull();
+  });
+
+  it('"See the whole table" at the end comes back to the end', async () => {
+    await learn(allBut(4));
+    await play();
+    await tap('See the whole table');
+    await tap('Back to the cards');
+    expect(isOver()).toBe(true);
+  });
+
+  it('two facts at know it missed running end it kindly: "Good work. More tomorrow." and no "More facts"', async () => {
+    const facts = memoryFactStore({ facts: knowIt('0x3', '1x3', '2x3', '2x8'), times: {} });
+    await learn(undefined, undefined, facts);
+    const cards = await play((now) => /3 × (0|1|2)$/.test(now));
+    expect(cards.at(-1)).toMatch(/^mend 3 × (1|2)$/);
+    expect(screen.getByText(TIRED)).toBeInTheDocument();
+    expect(said.at(-1)).toBe(TIRED);
+    expect(screen.queryByText(/You worked on/)).toBeNull();
+    expect(screen.queryByText(TOMORROW)).toBeNull();
+    expect(screen.queryByRole('button', { name: 'More facts' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Done' })).toBeInTheDocument();
   });
 });
 
@@ -161,13 +427,11 @@ describe('AC1: Learn opens on one card', () => {
   });
 
   it('draws the fact in coins, as many as it is, and no more coins than none for 3 × 0', async () => {
-    await learn(allBut(4, 6, 9));
+    await learn(allBut(4, 9));
     const coins = () => card().querySelectorAll('[data-coin]');
     expect(coins()).toHaveLength(12);
     expect(screen.getByRole('img', { name: '3 rows of 4 coins' })).toBeInTheDocument();
-    await getIt();
-    expect(coins()).toHaveLength(18);
-    await getIt();
+    await toTheNextLook();
     expect(coins()).toHaveLength(27);
     cleanup();
     // 3 × 0 is taught only to a child who has missed it
@@ -196,17 +460,12 @@ describe('AC1: Learn opens on one card', () => {
 });
 
 describe('AC2: which facts', () => {
-  it('two left, two cards; the end counts them', async () => {
+  it('two left, two look cards', async () => {
     await learn(allBut(4, 9));
-    const seen = new Set<string>();
-    for (let i = 0; i < 4; i += 1) {
-      seen.add(factOn());
-      await getIt();
-    }
-    expect([...seen]).toEqual(['3 × 4', '3 × 9']);
+    const cards = await play();
+    expect(cards.filter((shown) => shown.startsWith('look'))).toEqual(['look 3 × 4', 'look 3 × 9']);
     expect(screen.getByText('You worked on 2 facts.')).toBeInTheDocument();
-    expect(said.at(-1)).toBe('You worked on 2 facts.');
-    expect(screen.queryByRole('button', { name: /more$/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'More facts' })).toBeNull();
   });
 
   it('a row to look at again is one of them, and a nearly or known one is not', async () => {
@@ -284,7 +543,7 @@ describe('AC3: the answer is hidden until the flip', () => {
   });
 });
 
-describe('AC4: "Not yet", and each fact got twice', () => {
+describe('AC4: "Not yet"', () => {
   it('shows the fact to be tapped in, with no "Next", and goes on to the next card', async () => {
     await learn(allBut(4, 5, 6));
     await tap('My turn');
@@ -297,68 +556,31 @@ describe('AC4: "Not yet", and each fact got twice', () => {
     expect(said).toEqual(['3 times 4 is 12. Tap it in.']);
     expect(document.body.textContent).not.toMatch(/wrong|miss|fail/i);
     await tapItIn();
-    expect(factOn()).toBe('3 × 5');
-    expect(screen.getByTestId('learn-card')).toHaveAttribute('data-step', 'show');
+    // the only fact he is taken to know here
+    expect(cardOn()).toBe('ask 3 × 0');
   });
 
-  it('ends only when each was got twice, the second asking on the pad in another order and with no showing first', async () => {
-    await learn(allBut(4, 5, 6));
-    const first: string[] = [];
-    for (let i = 0; i < 3; i += 1) {
-      first.push(factOn());
-      await getIt();
-    }
-    expect(first).toEqual(['3 × 4', '3 × 5', '3 × 6']);
-    const second: string[] = [];
-    for (let i = 0; i < 3; i += 1) {
-      expect(screen.queryByText(/You worked on/)).toBeNull();
-      expect(screen.queryByRole('button', { name: 'My turn' })).toBeNull();
-      expect(screen.queryByRole('button', { name: 'Flip' })).toBeNull();
-      expect(onThePad()).toBe(true);
-      second.push(factOn());
-      await getIt();
-    }
-    expect(screen.getByText('You worked on 3 facts.')).toBeInTheDocument();
-    expect([...second].sort()).toEqual(first);
-    expect(second).not.toEqual(first);
-  });
-
-  it('does not end on a fact not yet answered right on the pad', async () => {
-    await learn(allBut(4, 5, 6));
-    for (let i = 0; i < 5; i += 1) await getIt();
-    const last = factOn();
-    await tap('Show me');
-    await tapItIn();
-    expect(screen.queryByText(/You worked on/)).toBeNull();
-    expect(factOn()).toBe(last);
-    expect(screen.getByText(`${last} = ?`)).toBeInTheDocument();
-    await getIt();
-    expect(screen.getByText('You worked on 3 facts.')).toBeInTheDocument();
+  it('the flip card says "Say it. Then flip.", aloud as "Say it out loud. Then flip."', async () => {
+    await learn(allBut(7, 8, 9));
+    said = [];
+    await tap('My turn');
+    expect(screen.getByText('Say it. Then flip.')).toBeInTheDocument();
+    expect(said).toEqual(['Say it out loud. Then flip.']);
+    await tap('Flip');
+    expect(screen.queryByText('Say it. Then flip.')).toBeNull();
   });
 });
 
 describe('AC5: the end, and nothing written', () => {
-  const run = async (): Promise<void> => {
-    for (let i = 0; i < 6; i += 1) await getIt();
-  };
-
-  it('leaves the keep and the facts as they were', async () => {
+  it('leaves the keep and the facts as they were, with a "Not yet", misses of new facts and of known ones', async () => {
     const keep = memoryKeep(kept({ '0': 'known', '2': 'missed' }));
-    const facts = memoryFactStore();
+    const facts = memoryFactStore({ facts: knowIt('1x1', '1x2', '2x2'), times: {} });
     const saved = [vi.spyOn(keep, 'save'), vi.spyOn(facts, 'save')];
     const before = JSON.stringify([await keep.load(), await facts.load()]);
     await learn(undefined, keep, facts);
-    await tap('My turn');
-    await tap('Flip');
-    await tap('Not yet');
-    await tapItIn();
-    // two more to flip, then a miss on the pad and its mend, then the three right answers
-    await getIt();
-    await getIt();
-    await tap('Show me');
-    await tapItIn();
-    for (let i = 0; i < 3; i += 1) await getIt();
-    expect(screen.getByText('You worked on 3 facts.')).toBeInTheDocument();
+    const cards = await play((now, nth) => nth === 1 && (now.startsWith('look') || now === 'ask 3 × 2' || now === 'ask 1 × 1'));
+    expect(cards).toContain('mend 1 × 1');
+    expect(screen.getByText('You worked on 2 facts.')).toBeInTheDocument();
     expect(JSON.stringify([await keep.load(), await facts.load()])).toBe(before);
     for (const save of saved) expect(save).not.toHaveBeenCalled();
     await tap('Done');
@@ -366,49 +588,36 @@ describe('AC5: the end, and nothing written', () => {
     expect(JSON.stringify([await keep.load(), await facts.load()])).toBe(before);
   });
 
-  it('"Try them for real" opens Drill on those rows alone', async () => {
-    await learn(allBut(4, 5, 9));
-    await run();
-    await tap('Try them for real');
-    const rows = within(screen.getByRole('list', { name: 'Drill the 3 times table' })).getAllByRole('listitem');
-    expect(rows.map((row) => row.dataset.testid)).toEqual(['row-3 × 4', 'row-3 × 5', 'row-3 × 9']);
-    expect(rows.map((row) => row.dataset.state)).toEqual(['blank', 'blank', 'blank']);
-  });
-
-  it('"3 more" brings the next three, then the last one is "1 more"', async () => {
-    await learn(allBut(1, 2, 4, 6, 7, 8, 11));
-    await run();
-    await tap('3 more');
-    expect(screen.getByTestId('learn-fact')).toHaveTextContent('3 × 11 = 33');
-    await run();
-    await tap('1 more');
-    expect(screen.getByTestId('learn-fact')).toHaveTextContent('3 × 4 = 12');
-    await getIt();
-    await getIt();
-    expect(screen.getByText('You worked on 1 fact.')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /more$/ })).toBeNull();
-  });
-
   it('"See the whole table" opens the chart, and its button comes back to the card he was on', async () => {
     await learn(allBut(4, 5, 6));
-    await getIt();
+    await tap('My turn');
+    await tap('Flip');
     await tap('See the whole table');
     expect(within(screen.getByRole('list', { name: 'The 3 times table' })).getAllByRole('listitem')).toHaveLength(13);
     await tap('Back to the cards');
-    expect(factOn()).toBe('3 × 5');
+    expect(factOn()).toBe('3 × 4');
+    expect(card()).toHaveAttribute('data-step', 'flipped');
     expect(screen.queryByRole('list')).toBeNull();
+    // and from the pad
+    await getIt();
+    const fact = factOn();
+    await tap('See the whole table');
+    await tap('Back to the cards');
+    expect(onThePad()).toBe(true);
+    expect(screen.getByText(`${fact} = ?`)).toBeInTheDocument();
   });
 });
 
-describe('mw-r3lxnc9.8: Drill from the cards’ end holds only the three', () => {
+describe('mw-r3lxnc9.8: a Drill of rows he has not been asked holds only those', () => {
   const drillRows = (): HTMLElement[] => within(screen.getByRole('list', { name: 'Drill the 3 times table' })).getAllByRole('listitem');
   /** Every attribute in the page, the marks' labels among them. */
   const attributes = (): string => [...document.body.querySelectorAll('*')].flatMap((el) => [...el.attributes].map((a) => `${a.name}=${a.value}`)).join(' ');
   const toDrill = async () => {
-    const stores = await learn();
-    for (let i = 0; i < 6; i += 1) await getIt();
-    await tap('Try them for real');
-    return stores;
+    const keep = memoryKeep(kept());
+    const facts = memoryFactStore();
+    render(<TableDrill family={TIMES} table={3} keep={keep} facts={facts} only={['3 × 1', '3 × 2', '3 × 3']} alone onDone={() => undefined} />);
+    await screen.findByRole('list', { name: 'Drill the 3 times table' });
+    return { keep, facts };
   };
   const answer = async (label: string, digits: string): Promise<void> => {
     await act(async () => void fireEvent.click(within(screen.getByTestId(`row-${label}`)).getByRole('button')));
@@ -417,7 +626,7 @@ describe('mw-r3lxnc9.8: Drill from the cards’ end holds only the three', () =>
     await act(async () => void fireEvent.click(within(form).getByText('Check', { selector: 'button' })));
   };
 
-  it('AC1: after "Try them for real" on ×3 with no marks there are three rows and no other answer, in text or label', async () => {
+  it('AC1: of three rows of ×3 with no marks there are three rows and no other answer, in text or label', async () => {
     await toDrill();
     expect(drillRows().map((row) => row.dataset.testid)).toEqual(['row-3 × 1', 'row-3 × 2', 'row-3 × 3']);
     expect(screen.queryByRole('img', { name: /right/i })).toBeNull();
@@ -458,23 +667,6 @@ describe('mw-r3lxnc9.8: Drill from the cards’ end holds only the three', () =>
 });
 
 describe('mw-r3lxnc9.9: the cards teach the facts he does not know, look-alikes apart', () => {
-  const YES = Array.from({ length: 5 }, () => true);
-  /** ×3 open with ×1, ×2, ×5 and ×10 solid. */
-  const solidKeep = () => memoryKeep({ placement: null, tries: {}, tables: [1, 2, 3, 5, 10], tableTries: { '1': YES, '2': YES, '5': YES, '10': YES } });
-
-  it('opens on 3 × 3, not 3 × 0, and its next cards begin with 3 × 9', async () => {
-    await learn(undefined, solidKeep());
-    expect(factOn()).toBe('3 × 3');
-    const met: string[] = [];
-    for (let i = 0; i < 6; i += 1) {
-      met.push(factOn());
-      await getIt();
-    }
-    expect(met.slice(0, 3)).toEqual(['3 × 3', '3 × 4', '3 × 6']);
-    await tap('2 more');
-    expect(factOn()).toBe('3 × 9');
-  });
-
   it('opens the chart when every fact of the table is at know it', async () => {
     const facts = memoryFactStore({ facts: Object.fromEntries(factsOfTable(TIMES, 3).map((key) => [key, { last: [true], review: nextReview(undefined, true, 0) }])), times: {} });
     await learn(undefined, solidKeep(), facts);
@@ -484,7 +676,7 @@ describe('mw-r3lxnc9.9: the cards teach the facts he does not know, look-alikes 
 });
 
 describe('AC6: the cards on a family that is not times', () => {
-  it('run from the first card to Drill, in its own words, with no picture and no error', async () => {
+  it('run from the first card to the end, in its own words, with no picture and no error', async () => {
     const errors = vi.spyOn(console, 'error');
     const keep = memoryKeep({ placement: null, tries: {}, families: { take: { tables: [1, 2] } } });
     render(<TableFamilyScreen family={TAKE} keep={keep} facts={memoryFactStore()} speak={speak} />);
@@ -492,134 +684,10 @@ describe('AC6: the cards on a family that is not times', () => {
     expect(screen.getByTestId('learn-fact')).toHaveTextContent('2 − 2 = 0');
     expect(said[0]).toBe('2 take away 2 is 0');
     expect(screen.queryByRole('img')).toBeNull();
-    for (let i = 0; i < 6; i += 1) await getIt();
-    expect(screen.getByText('You worked on 3 facts.')).toBeInTheDocument();
-    await tap('Try them for real');
-    expect(screen.getByRole('list', { name: 'Drill the take 2 table' })).toBeInTheDocument();
+    const cards = await play();
+    expect(cards.filter((shown) => shown.startsWith('look'))).toEqual(['look 2 − 2', 'look 3 − 2']);
+    expect(screen.getByText('You worked on 2 facts.')).toBeInTheDocument();
     expect(errors).not.toHaveBeenCalled();
     errors.mockRestore();
-  });
-});
-
-describe('mw-r3lxnc9.11: after the flip the phone checks', () => {
-  const DIGITS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0'];
-  /** The page's text and every attribute in it, with the ten digit tiles taken out. */
-  const allButTheTiles = (): string => {
-    const page = document.body.cloneNode(true) as HTMLElement;
-    for (const button of page.querySelectorAll('button')) if (DIGITS.includes(button.textContent ?? '')) button.remove();
-    const attributes = [...page.querySelectorAll('*')].flatMap((el) => [...el.attributes].map((a) => `${a.name}=${a.value}`));
-    return [page.textContent, ...attributes].join(' ');
-  };
-  const flipAll = async (): Promise<void> => {
-    for (let i = 0; i < 3; i += 1) await getIt();
-  };
-
-  it('the flip card says "Say it. Then flip.", aloud as "Say it out loud. Then flip."', async () => {
-    await learn(allBut(7, 8, 9));
-    said = [];
-    await tap('My turn');
-    expect(screen.getByText('Say it. Then flip.')).toBeInTheDocument();
-    expect(said).toEqual(['Say it out loud. Then flip.']);
-    await tap('Flip');
-    expect(screen.queryByText('Say it. Then flip.')).toBeNull();
-  });
-
-  it('AC1: each fact is asked on the number pad, in another order, and only the digit tiles show or name its answer', async () => {
-    await learn(allBut(4, 6, 9));
-    await flipAll();
-    const asked: string[] = [];
-    for (let i = 0; i < 3; i += 1) {
-      const fact = factOn();
-      asked.push(fact);
-      const product = new RegExp(`\\b${answerTo(fact)}\\b`);
-      expect(screen.getByText(`${fact} = ?`)).toBeInTheDocument();
-      expect(screen.getByRole('group', { name: 'Number pad' })).toBeInTheDocument();
-      expect(screen.getByLabelText('Your answer')).toBeEmptyDOMElement();
-      expect(allButTheTiles()).not.toMatch(product);
-      expect(said.at(-1)).toBe(`${fact.replace('×', 'times')}?`);
-      await rightOnThePad();
-    }
-    expect([...asked].sort()).toEqual(['3 × 4', '3 × 6', '3 × 9']);
-    expect(asked).not.toEqual(['3 × 4', '3 × 6', '3 × 9']);
-  });
-
-  it('AC2: a miss on the pad draws "Tap it in." with the fact and its answer, and the fact is asked again after the next card', async () => {
-    await learn(allBut(4, 5, 6));
-    await flipAll();
-    const missed = factOn();
-    await typeIn('99');
-    said = [];
-    await tap('Check');
-    expect(screen.getByText('Tap it in.')).toBeInTheDocument();
-    expect(screen.getByText(`${missed} = ${answerTo(missed)}`)).toBeInTheDocument();
-    expect(said).toEqual([`${missed.replace('×', 'times')} is ${answerTo(missed)}. Tap it in.`]);
-    await tapItIn();
-    const next = factOn();
-    expect(next).not.toBe(missed);
-    await getIt();
-    expect(screen.getByText(`${missed} = ?`)).toBeInTheDocument();
-    await getIt();
-    expect(screen.queryByText(/You worked on/)).toBeNull();
-    await getIt();
-    expect(screen.getByText('You worked on 3 facts.')).toBeInTheDocument();
-  });
-
-  it('AC2: "Not yet" after a flip draws the same, and the fact is still asked on the pad', async () => {
-    await learn(allBut(4, 5, 6));
-    await tap('My turn');
-    await tap('Flip');
-    await tap('Not yet');
-    expect(screen.getByText('3 × 4 = 12')).toBeInTheDocument();
-    expect(screen.getByText('Tap it in.')).toBeInTheDocument();
-    await tapItIn();
-    await getIt();
-    await getIt();
-    const asked: string[] = [];
-    while (onThePad()) {
-      asked.push(factOn());
-      await getIt();
-    }
-    expect([...asked].sort()).toEqual(['3 × 4', '3 × 5', '3 × 6']);
-    expect(screen.getByText('You worked on 3 facts.')).toBeInTheDocument();
-  });
-
-  it('AC3: no card draws the words wrong or missed, and a whole run leaves the keep and the facts as they were', async () => {
-    const keep = memoryKeep(kept({ '0': 'known', '2': 'missed' }));
-    const facts = memoryFactStore();
-    const saved = [vi.spyOn(keep, 'save'), vi.spyOn(facts, 'save')];
-    const before = JSON.stringify([await keep.load(), await facts.load()]);
-    const noBlame = (): void => expect(document.body.innerHTML).not.toMatch(/wrong|missed/i);
-    await learn(undefined, keep, facts);
-    for (let i = 0; i < 3; i += 1) {
-      noBlame();
-      await tap('My turn');
-      noBlame();
-      await tap('Flip');
-      noBlame();
-      await tap('Not yet');
-      noBlame();
-      await tapItIn();
-    }
-    await tap('Show me');
-    noBlame();
-    await tapItIn();
-    while (onThePad()) {
-      noBlame();
-      await getIt();
-    }
-    noBlame();
-    expect(screen.getByText('You worked on 3 facts.')).toBeInTheDocument();
-    expect(JSON.stringify([await keep.load(), await facts.load()])).toBe(before);
-    for (const save of saved) expect(save).not.toHaveBeenCalled();
-  });
-
-  it('a look at the whole table from the pad keeps his place', async () => {
-    await learn(allBut(4, 5, 6));
-    await flipAll();
-    const fact = factOn();
-    await tap('See the whole table');
-    await tap('Back to the cards');
-    expect(onThePad()).toBe(true);
-    expect(screen.getByText(`${fact} = ?`)).toBeInTheDocument();
   });
 });

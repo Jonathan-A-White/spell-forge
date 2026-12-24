@@ -1,26 +1,31 @@
-// src/worlds/maths/learn-cards.tsx — Learn's cards (docs/times-tables-path.md, "2. Learn"; mw-r3lxnc9.1): one big card on the screen at a time. It is shown with its answer and said by itself,
-// then asked with the answer hidden ("My turn"), then turned over ("Flip", or a tap on the card) and marked by himself ("I got it", "Not yet"). Hidden is not drawn: the answer is nowhere in the
-// page until the flip. After the last flip the phone asks each on the number pad, and a miss or a "Not yet" is shown and tapped in (learn-do-card.tsx; mw-r3lxnc9.11). The rules and the words are
-// learn-cards.ts's; the run is held by whoever draws this, so a look at the whole table loses nothing. It writes nothing and pays nothing.
+// src/worlds/maths/learn-cards.tsx — Learn's cards (docs/make-it-stick.md, screens 1 to 4 and 6; mw-r3lxnc9.15): a sitting of new facts, one big card on the screen at a time. A new fact is shown
+// with its answer and said by itself, then asked with the answer hidden ("My turn"), then turned over ("Flip", or a tap on the card) and marked by himself ("I got it", "Not yet"). Hidden is not
+// drawn: the answer is nowhere in the page until the flip. A card or two later the phone asks it on the number pad, among facts he knows, and a miss or a "Not yet" is shown and tapped in
+// (learn-do-card.tsx). The rules and the words are learn-cards.ts's; the run is held by whoever draws this, so a look at the whole table loses nothing. It writes nothing and pays nothing.
 // It takes any family: the words said are the family's, and the picture (gold coins, on the array board's own pegs) is drawn for a family whose picture is the array.
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, type CSSProperties } from 'react';
-import type { RoundsFamily } from '../../learn/table-family';
+import { nextCard, type RoundsFamily } from '../../learn/table-family';
 import { DURATION, EASING, reducedMotion } from '../../look/motion';
 import { swallowTaps } from '../../shell/tap-guard';
 import {
   DONE_LABEL,
   FLIP_LABEL,
   GOT_IT_LABEL,
+  IN_LABEL,
+  MORE_FACTS_LABEL,
   MY_TURN_LABEL,
   NOT_YET_LABEL,
   NOW_YOU_LABEL,
   SAY_IT_LABEL,
   SAY_IT_SAID,
-  TRY_LABEL,
+  TIRED_LINE,
+  TOMORROW_LINE,
+  TRICKY_LINE,
   WHOLE_TABLE_LABEL,
   askedFact,
-  cardsOver,
-  moreLabel,
+  dotsLabel,
+  metFacts,
+  placeOf,
   tapCard,
   wholeFact,
   workedOn,
@@ -29,20 +34,21 @@ import {
 } from './learn-cards.ts';
 import { LearnDoCard } from './learn-do-card.tsx';
 import { LAYOUT, pegCenter, type Fact } from './playground';
+import { rowLabel } from './times-tables-list.ts';
 
 export interface LearnCardsProps {
   family: RoundsFamily;
   table: number;
-  /** Where he is in the cards (learn-cards.ts, startCards), and the call that moves it on. */
+  /** The tables he has: a fact he knows is asked as one of them writes it. */
+  open: readonly number[];
+  /** Where he is in the sitting (learn-cards.ts, startCards), and the call that moves it on. */
   run: CardRun;
   onRun: (run: CardRun) => void;
   /** Says a line out loud, and resolves when it is over. */
   speak: (text: string) => Promise<void>;
-  /** How many rows "3 more" would bring; with none there is no such button. */
-  more: number;
+  /** Whether there are facts for "More facts" to bring; with none there is no such button. */
+  more: boolean;
   onMore: () => void;
-  /** "Try them for real": the phone asks these rows (Drill). */
-  onTry: (rows: readonly number[]) => void;
   onWholeTable: () => void;
   onDone: () => void;
 }
@@ -95,38 +101,114 @@ function lessMotion(): boolean {
 
 /** Moves the card: turned over (its face is not seen until it has come half way round), or dealt. Under less motion neither: it has already changed. */
 function moveCard(card: HTMLElement | null, face: HTMLElement | null, move: 'turn' | 'deal'): void {
-  if (!card?.animate || !face || lessMotion()) return;
+  if (!card?.animate || lessMotion()) return;
   if (move === 'deal') {
     card.animate([{ opacity: 0, transform: 'translateY(0.75rem)' }, { opacity: 1, transform: 'none' }], { duration: DURATION.base, easing: EASING.out });
     return;
   }
+  if (!face) return;
   const timing = { duration: DURATION.deliberate, easing: EASING.inOut };
   card.animate([{ transform: 'perspective(60rem) rotateY(180deg)' }, { transform: 'perspective(60rem) rotateY(0deg)' }], timing);
   face.animate([{ opacity: 0 }, { opacity: 0, offset: 0.5 }, { opacity: 1, offset: 0.5 }, { opacity: 1 }], timing);
 }
 
-export function LearnCards({ family, table, run, onRun, speak, more, onMore, onTry, onWholeTable, onDone }: LearnCardsProps) {
+export function LearnCards({ family, table, open, run, onRun, speak, more, onMore, onWholeTable, onDone }: LearnCardsProps) {
   const { say, hush } = useLines(speak);
-  const card = useRef<HTMLButtonElement>(null);
+  /** What is dealt: the card he flips, the pad's or the end's. */
+  const moved = useRef<HTMLElement | null>(null);
   const face = useRef<HTMLSpanElement>(null);
   const primary = useRef<HTMLButtonElement>(null);
-  const over = cardsOver(run);
-  const row = run.queue[0];
-  const said = over ? '' : family.words.said(table, row);
+  /** The fact whose tricky line has been said: it is said once, and the speaker says the fact again without it. */
+  const tricky = useRef<string | null>(null);
+  const now = nextCard(run.sitting);
+  const kind = now.kind;
+  const met = metFacts(run);
+  const place = now.kind === 'end' ? null : placeOf(family, table, open, now.fact);
+  const said = place ? family.words.said(place.table, place.row) : '';
+  const tired = run.sitting.tired;
+  // "still there?" is asked only of a fact that is in for today: of one he never got it would be untrue
+  const tomorrow = !tired && met.some((fact) => fact.in);
 
   // each step says its own line by itself; the pad's card and the mend say theirs
   useEffect(() => {
-    if (over) say([workedOn(run.rows.length)]);
-    else if (run.step === 'ask') say([SAY_IT_SAID]);
-    else if (run.step === 'flipped') say([said]);
-    else if (run.step === 'show') say([said, NOW_YOU_LABEL]);
+    if (kind === 'end') say(tired ? [TIRED_LINE] : tomorrow ? [workedOn(met.length), TOMORROW_LINE] : [workedOn(met.length)]);
+    else if (kind === 'look') say(run.step === 'ask' ? [SAY_IT_SAID] : run.step === 'flipped' ? [said] : [said, NOW_YOU_LABEL]);
     return hush;
-  }, [run, over, said, say, hush]);
+  }, [run, kind, tired, tomorrow, met.length, said, say, hush]);
 
   // before the first paint, so that a card never shows its new face and then begins to turn
   useLayoutEffect(() => {
-    moveCard(card.current, face.current, run.dealt ? 'deal' : 'turn');
+    moveCard(moved.current, face.current, run.dealt ? 'deal' : 'turn');
   }, [run]);
+
+  const wholeTable = (
+    <button type="button" onClick={onWholeTable} style={TAP} className={`${QUIET} self-center`}>
+      {WHOLE_TABLE_LABEL}
+    </button>
+  );
+
+  if (now.kind === 'end' || place === null) {
+    return (
+      <div ref={(el) => void (moved.current = el)} className="flex flex-col gap-3">
+        <div role="status" data-testid="learn-over" style={CARD_SIZE} className={`${CARD} text-center text-balance`}>
+          <p className="text-3xl font-bold">{tired ? TIRED_LINE : workedOn(met.length)}</p>
+          <div className="flex flex-wrap justify-center gap-2">
+            {met.map(({ fact, in: inToday }) => {
+              const at = placeOf(family, table, open, fact);
+              return (
+                <span key={fact} data-testid="learn-met" data-in={inToday} className="min-w-24 flex flex-col items-center gap-1 px-2 py-2 rounded-lg bg-sf-bg border-2 border-sf-border">
+                  <span className="text-xl font-bold whitespace-nowrap">{rowLabel(family, at.table, at.row)}</span>
+                  {/* beside a ticked one a fact put down keeps the tick's place, and has no other sign; with none ticked no place is left empty */}
+                  {met.some((one) => one.in) && <span className="h-8">{inToday && <Tick />}</span>}
+                </span>
+              );
+            })}
+          </div>
+          {tomorrow && <p className="text-xl text-sf-text">{TOMORROW_LINE}</p>}
+        </div>
+        <button type="button" onClick={onDone} style={BIG_TAP} className={PRIMARY}>
+          {DONE_LABEL}
+        </button>
+        <div className="flex justify-center gap-2">
+          {more && !tired && (
+            <button type="button" onClick={onMore} style={TAP} className={QUIET}>
+              {MORE_FACTS_LABEL}
+            </button>
+          )}
+          {wholeTable}
+        </div>
+      </div>
+    );
+  }
+
+  if (now.kind !== 'look') {
+    const asking = now.kind === 'ask';
+    // a fact is put down at a miss, so the mend of a fact that is down is its last card of the day
+    const putDown = !asking && met.some((fact) => fact.fact === now.fact && fact.down);
+    const sayMend = async (line: string): Promise<void> => {
+      const first = putDown && tricky.current !== now.fact;
+      tricky.current = putDown ? now.fact : tricky.current;
+      say(first ? [TRICKY_LINE, line] : [line]);
+    };
+    return (
+      <div ref={(el) => void (moved.current = el)} className="flex flex-col gap-3">
+        {putDown && <p className="text-xl font-bold text-center text-balance text-sf-heading">{TRICKY_LINE}</p>}
+        {/* a card of its own at every turn, the same fact twice running too */}
+        <LearnDoCard
+          key={`${run.sitting.turn}/${now.kind}`}
+          family={family}
+          table={place.table}
+          row={place.row}
+          mode={asking ? 'ask' : 'mend'}
+          known={asking && now.cold}
+          speak={asking ? speak : sayMend}
+          onDone={(right) => onRun(tapCard(run, !asking ? 'mended' : right ? 'right' : 'miss'))}
+        />
+        {/* the line of a fact put down takes this button's room, so that the card still fits */}
+        {!putDown && wholeTable}
+      </div>
+    );
+  }
 
   const tap = (what: CardTap) => {
     // the second tap of a double tap must not answer the card the first one brought (tap-guard.ts)
@@ -135,65 +217,25 @@ export function LearnCards({ family, table, run, onRun, speak, more, onMore, onT
     primary.current?.focus({ preventScroll: true });
     onRun(tapCard(run, what));
   };
-
-  if (over) {
-    return (
-      <div className="flex flex-col gap-3">
-        <p role="status" data-testid="learn-over" style={CARD_SIZE} className={`${CARD} text-3xl font-bold text-center text-balance`}>
-          {workedOn(run.rows.length)}
-        </p>
-        <button type="button" onClick={() => onTry(run.rows)} style={BIG_TAP} className={PRIMARY}>
-          {TRY_LABEL}
-        </button>
-        <div className="flex justify-center gap-2">
-          {more > 0 && (
-            <button type="button" onClick={onMore} style={TAP} className={QUIET}>
-              {moreLabel(more)}
-            </button>
-          )}
-          <button type="button" onClick={onDone} style={TAP} className={QUIET}>
-            {DONE_LABEL}
-          </button>
-        </div>
-      </div>
-    );
-  }
-
-  const wholeTable = (
-    <button type="button" onClick={onWholeTable} style={TAP} className={`${QUIET} self-center`}>
-      {WHOLE_TABLE_LABEL}
-    </button>
-  );
-
-  if (run.step === 'pad' || run.step === 'mend') {
-    const asking = run.step === 'pad';
-    return (
-      <div className="flex flex-col gap-3">
-        <LearnDoCard
-          family={family}
-          table={table}
-          row={row}
-          mode={asking ? 'ask' : 'mend'}
-          known={false}
-          speak={speak}
-          onDone={(right) => onRun(tapCard(run, !asking ? 'mended' : right ? 'right' : 'miss'))}
-        />
-        {wholeTable}
-      </div>
-    );
-  }
-
   const asked = run.step === 'ask';
   const flipped = run.step === 'flipped';
-  const whole = wholeFact(family, table, row);
-  const { left, right } = family.fact(table, row);
+  const whole = wholeFact(family, place.table, place.row);
+  const { left, right } = family.fact(place.table, place.row);
   const [label, next]: [string, CardTap] = asked ? [FLIP_LABEL, 'flip'] : flipped ? [GOT_IT_LABEL, 'got-it'] : [MY_TURN_LABEL, 'my-turn'];
   return (
     <div className="flex flex-col gap-3">
-      <button ref={card} type="button" data-testid="learn-card" data-step={run.step} onClick={() => (asked ? tap('flip') : say([said]))} style={CARD_SIZE} className={CARD}>
+      <button
+        ref={(el) => void (moved.current = el)}
+        type="button"
+        data-testid="learn-card"
+        data-step={run.step}
+        onClick={() => (asked ? tap('flip') : say([said]))}
+        style={CARD_SIZE}
+        className={CARD}
+      >
         <span ref={face} className="w-full min-h-0 flex flex-col items-center justify-center gap-4">
           <span data-testid="learn-fact" style={factSize(whole)} className="font-bold leading-none whitespace-nowrap">
-            {asked ? askedFact(family, table, row) : whole}
+            {asked ? askedFact(family, place.table, place.row) : whole}
           </span>
           {!asked && family.picture === 'array' && <Coins fact={{ rows: left, cols: right }} />}
           {/* the line's place is kept on the flipped card, so that nothing moves as it turns */}
@@ -212,6 +254,32 @@ export function LearnCards({ family, table, run, onRun, speak, more, onMore, onT
       </div>
       {wholeTable}
     </div>
+  );
+}
+
+/** The dots of a sitting, in the heading's row: one for each fact it teaches, a ring until the fact is in for today and full from then. At the end the facts' own ticks stand for them. */
+export function LearnDots({ run }: { run: CardRun }) {
+  const { taught } = run.sitting;
+  if (nextCard(run.sitting).kind === 'end') return null;
+  return (
+    <div role="group" aria-label={dotsLabel(taught.filter((fact) => fact.in).length, taught.length)} className="flex items-center gap-2">
+      {taught.map(({ fact, in: inToday }) => (
+        <span
+          key={fact}
+          data-testid="learn-dot"
+          data-in={inToday}
+          className={`w-4 h-4 rounded-full border-2 ${inToday ? 'border-sf-primary bg-sf-primary animate-sf-arrive' : 'border-sf-text'}`}
+        />
+      ))}
+    </div>
+  );
+}
+
+function Tick() {
+  return (
+    <svg role="img" aria-label={IN_LABEL} viewBox="0 0 24 24" width="32" height="32" fill="none" stroke="currentColor" strokeWidth="3">
+      <path d="M5 13l4 4L19 7" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
   );
 }
 
