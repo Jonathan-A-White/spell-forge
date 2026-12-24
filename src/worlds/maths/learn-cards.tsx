@@ -129,6 +129,8 @@ export function LearnCards({ family, table, open, run, onRun, speak, more, onMor
   const tricky = useRef<string | null>(null);
   /** The card of the check whose opening line has been said: the speaker says its fact again without it. */
   const introduced = useRef<object | null>(null);
+  /** The run whose card on the pad has been answered right and has not moved on yet. */
+  const answeredRight = useRef<CardRun | null>(null);
   const now = cardOf(run);
   const { check } = run;
   const owedCard = check?.cards[0].owed === true;
@@ -155,8 +157,13 @@ export function LearnCards({ family, table, open, run, onRun, speak, more, onMor
     moveCard(moved.current, face.current, run.dealt ? 'deal' : 'turn');
   }, [run]);
 
+  // the chart takes the card away, so a right answer whose line is not over goes to the run first
+  const toWholeTable = () => {
+    if (answeredRight.current === run) onRun(tapCard(run, 'right'));
+    onWholeTable();
+  };
   const wholeTable = (
-    <button type="button" onClick={onWholeTable} style={TAP} className={`${QUIET} self-center`}>
+    <button type="button" onClick={toWholeTable} style={TAP} className={`${QUIET} self-center`}>
       {WHOLE_TABLE_LABEL}
     </button>
   );
@@ -244,6 +251,7 @@ export function LearnCards({ family, table, open, run, onRun, speak, more, onMor
           yes={owedCard ? STILL_THERE_LINE : undefined}
           speak={check ? sayCheck : asking ? speak : sayMend}
           onDone={(right) => onRun(tapCard(run, !asking ? 'mended' : right ? 'right' : 'miss'))}
+          onRight={() => void (answeredRight.current = run)}
         />
         {/* the line of a fact put down takes this button's room, so that the card still fits; and in the check nothing of a fact is shown before it is asked */}
         {!putDown && !check && wholeTable}
