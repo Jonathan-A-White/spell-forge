@@ -5,6 +5,59 @@ import type { ExportPayload, ImportStrategy, ImportResult } from '../contracts/t
 
 const EXPORT_VERSION = '1.0.0';
 
+// A child's values outside Dexie are every localStorage key 'sf-…:<profileId>': found by that shape and not by a list, so the
+// next store is in the backup with no change here. These, of that shape, are not kept:
+const NOT_KEPT = [
+  'sf-tutor-note-draft', // a note still being typed: a draft, not part of the child's record
+];
+
+function isChildKey(key: string, profileId: string): boolean {
+  const end = `:${profileId}`;
+  return key.startsWith('sf-') && key.endsWith(end) && !NOT_KEPT.includes(key.slice(0, -end.length));
+}
+
+function childKeys(profileId: string): string[] {
+  return Array.from({ length: localStorage.length }, (_, i) => localStorage.key(i) ?? '').filter((key) => isChildKey(key, profileId));
+}
+
+/** The raw strings as they are kept: parsed, a date inside one would not come back the same. */
+function readLocalValues(profileId: string): Record<string, string> {
+  return Object.fromEntries(childKeys(profileId).map((key) => [key, localStorage.getItem(key) ?? '']));
+}
+
+/**
+ * Writes a backup's values for its own child and answers with an undo. The file is somebody's file: anything that is not a
+ * string under one of this child's keys is passed over. 'replace' also takes away the child's keys the backup does not hold.
+ * A backup with no values (an older one) touches nothing. A full or blocked storage puts back what was there and throws.
+ */
+function writeLocalValues(values: unknown, profileId: string, strategy: ImportStrategy): () => void {
+  if (typeof values !== 'object' || values === null || Array.isArray(values)) return () => {};
+  const held = Object.entries(values).filter(
+    (entry): entry is [string, string] => isChildKey(entry[0], profileId) && typeof entry[1] === 'string',
+  );
+  const taken = strategy === 'replace' ? childKeys(profileId).filter((key) => !Object.hasOwn(values, key)) : [];
+  const before = [...taken, ...held.map(([key]) => key)].map((key) => [key, localStorage.getItem(key)] as const);
+
+  const undo = () => {
+    // Every key first goes, to make room, then what was there comes back. A blocked storage must not hide the first error.
+    for (const [key] of before) {
+      try { localStorage.removeItem(key); } catch { /* nothing was written there either */ }
+    }
+    for (const [key, value] of before) {
+      try { if (value !== null) localStorage.setItem(key, value); } catch { /* as above */ }
+    }
+  };
+
+  try {
+    for (const key of taken) localStorage.removeItem(key);
+    for (const [key, value] of held) localStorage.setItem(key, value);
+  } catch (error) {
+    undo();
+    throw error;
+  }
+  return undo;
+}
+
 /** A backup's words as they are kept: an older backup may hold a curly apostrophe (mw-tsuonxz). */
 function cleanWords(words: ExportPayload['words']): ExportPayload['words'] {
   return words.map((w) => ({ ...w, text: cleanWordText(w.text) }));
@@ -18,7 +71,9 @@ const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z?$/;
  * Without this, dates round-tripped through JSON become strings and
  * break any code that calls Date methods on them.
  */
-function dateReviver(_key: string, value: unknown): unknown {
+function dateReviver(key: string, value: unknown): unknown {
+  // A value of localValues is a raw string and stays one; no other field's name has this shape.
+  if (key.startsWith('sf-') && key.includes(':')) return value;
   if (typeof value === 'string' && ISO_DATE_RE.test(value)) {
     return new Date(value);
   }
@@ -66,6 +121,7 @@ export async function exportProfile(profileId: string): Promise<ExportPayload> {
     learningProgress,
     coinBalance,
     testResults,
+    localValues: readLocalValues(profileId),
   };
 }
 
@@ -82,6 +138,7 @@ export async function importProfile(
 async function importReplace(payload: ExportPayload): Promise<ImportResult> {
   payload = { ...payload, words: cleanWords(payload.words) };
   const profileId = payload.profile.id;
+  let undoLocalValues = () => {};
 
   await db.transaction('rw', [db.profiles, db.wordLists, db.words, db.wordStats, db.sessionLogs, db.streaks, db.activityProgress, db.learningProgress, db.coinBalances, db.testResults], async () => {
     // Clear all existing data for this profile
@@ -108,6 +165,12 @@ async function importReplace(payload: ExportPayload): Promise<ImportResult> {
     if (payload.coinBalance) await db.coinBalances.put(payload.coinBalance);
     const testResults = payload.testResults ?? [];
     if (testResults.length) await db.testResults.bulkAdd(testResults);
+
+    // Last, so a refused write above leaves the storage alone, and one here takes the rows back with it.
+    undoLocalValues = writeLocalValues(payload.localValues, profileId, 'replace');
+  }).catch((error: unknown) => {
+    undoLocalValues();
+    throw error;
   });
 
   return {
@@ -127,6 +190,7 @@ async function importMerge(payload: ExportPayload): Promise<ImportResult> {
   let wordsUpdated = 0;
   let wordsPreserved = 0;
   let listsAdded = 0;
+  let undoLocalValues = () => {};
 
   await db.transaction('rw', [db.profiles, db.wordLists, db.words, db.wordStats, db.sessionLogs, db.streaks, db.activityProgress, db.learningProgress, db.coinBalances, db.testResults], async () => {
     // Profile: import wins
@@ -218,6 +282,12 @@ async function importMerge(payload: ExportPayload): Promise<ImportResult> {
         await db.testResults.add(tr);
       }
     }
+
+    // Local values: import wins (last, as in importReplace)
+    undoLocalValues = writeLocalValues(payload.localValues, profileId, 'merge');
+  }).catch((error: unknown) => {
+    undoLocalValues();
+    throw error;
   });
 
   return {
