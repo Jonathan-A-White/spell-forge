@@ -141,10 +141,11 @@ const TRICKY = 'This one is tricky. It comes back another day.';
 const TOMORROW = 'See if they are still there tomorrow.';
 const TIRED = 'Good work. More tomorrow.';
 
-beforeEach(() => {
+beforeEach(async () => {
   cleanup();
   clearPlace();
-  // Learn keeps its meetings on the phone when a test gives no store of its own
+  // Learn keeps its meetings on the phone when a test gives no store of its own; a sitting the unmount left is written a moment later, so wait before wiping
+  await new Promise((done) => setTimeout(done, 0));
   localStorage.clear();
   said = [];
 });

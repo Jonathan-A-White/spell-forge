@@ -25,9 +25,11 @@ const MEETS_KEY = `sf-maths-meets:${ID}`;
 const raw = (key: string): string => localStorage.getItem(key) as string;
 const parsed = <T,>(key: string): T => JSON.parse(raw(key)) as T;
 
-beforeEach(() => {
+beforeEach(async () => {
   cleanup();
   clearPlace();
+  // a sitting the unmount left is written a moment later: let it land before the phone is wiped
+  await new Promise((done) => setTimeout(done, 0));
   localStorage.clear();
   for (const [key, value] of Object.entries(FIXTURE.values)) localStorage.setItem(key, JSON.stringify(value));
 });
