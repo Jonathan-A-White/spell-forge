@@ -1,5 +1,12 @@
 [
   {
+    "version": "0.2.112",
+    "date": "2026-12-24",
+    "story": "mw-r3lxnc9.31",
+    "kind": "fixed",
+    "text": "A right answer on the number pad now still counts if you open the whole table right away."
+  },
+  {
     "version": "0.2.111",
     "date": "2026-12-24",
     "story": "mw-r3lxnc9.33",
