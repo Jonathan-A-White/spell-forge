@@ -1,5 +1,19 @@
 [
   {
+    "version": "0.2.117",
+    "date": "2026-12-24",
+    "story": "mw-g2cslw4.39",
+    "kind": "fixed",
+    "text": "In All math, a question you got wrong is still asked once more after you leave to practice the table and come back."
+  },
+  {
+    "version": "0.2.117",
+    "date": "2026-12-24",
+    "story": "mw-mr4xgrw.131",
+    "kind": "fixed",
+    "text": "The phone can now read a photo of a word list with no signal, once it has read one itself with signal."
+  },
+  {
     "version": "0.2.116",
     "date": "2026-12-24",
     "story": "mw-r3lxnc9.49",
