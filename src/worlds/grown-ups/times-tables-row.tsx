@@ -8,8 +8,9 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import { TIMES, type MathsFamily, type SetPool } from '../../learn/maths';
-import type { Meets } from '../../learn/table-family';
+import { settle, type Meets } from '../../learn/table-family';
 import {
+  dayOf as phoneDayOf,
   focusOf,
   setFocus,
   setOpenTables,
@@ -108,7 +109,9 @@ export function FamilyRow({ family, profileId, keep: givenKeep, facts: givenFact
     void Promise.all([keep.load(), facts.load(), meets.load()]).then(([loaded, all, met]) => {
       if (!alive) return;
       setKept(loaded);
-      setRecord({ kept: all, meets: met, at: now() });
+      const at = now();
+      // an answer given on another screen settles its check here as it does when Learn opens (mw-r3lxnc9.41); this screen only reads, so it is never saved
+      setRecord({ kept: all, meets: settle(met, all.facts, at, phoneDayOf), at });
     });
     return () => {
       alive = false;

@@ -148,3 +148,43 @@ describe('New facts, under the times tables report', () => {
     expect(screen.queryByRole('heading', { name: 'New facts' })).toBeNull();
   });
 });
+
+// mw-r3lxnc9.41: an answer given on another screen is only in the fact's record until Learn next opens; the row reads it from there, and writes nothing.
+describe('New facts, when the next day was answered on another screen', () => {
+  async function openUnsettled(answer: boolean, answeredAt: number): Promise<void> {
+    const meets = noteMeeting(emptyMeets(), '7x8', { at: TAUGHT, way: 'coins', asks: 3, misses: 0, in: true });
+    await storageMeetStore('p1', TIMES).save(meets);
+    const facts: FactsKept = { facts: { '7x8': { ...known(answeredAt), last: [answer] } }, times: {} };
+    render(<TimesTablesRow profileId="p1" keep={memoryKeep()} facts={memoryFactStore(facts)} now={() => TAUGHT + 2 * DAY} />);
+    fireEvent.click(screen.getByRole('button', { name: /Times tables/ }));
+    await screen.findByTestId('times-report');
+  }
+
+  it('counts a fact answered right the next day as still there', async () => {
+    await openUnsettled(true, TAUGHT + DAY);
+    expect(said()).toEqual(['1 met. 1 was still there the next day.', SIT]);
+  });
+
+  it('counts a fact missed the next day as not there', async () => {
+    await openUnsettled(false, TAUGHT + DAY);
+    expect(said()).toEqual(['1 met. 0 were still there the next day.', SIT]);
+  });
+
+  it('says nothing of the next day when the last answer was on the day of the meeting', async () => {
+    await openUnsettled(true, TAUGHT + 60_000);
+    expect(said()).toEqual(['1 met.', SIT]);
+  });
+
+  it('writes nothing to the meetings when the row is opened', async () => {
+    const stored = () => Object.entries({ ...localStorage }).filter(([key]) => key.startsWith('sf-maths-meets'));
+    const meets = noteMeeting(emptyMeets(), '7x8', { at: TAUGHT, way: 'coins', asks: 3, misses: 0, in: true });
+    await storageMeetStore('p1', TIMES).save(meets);
+    const before = stored();
+    expect(before).toHaveLength(1);
+    render(<TimesTablesRow profileId="p1" keep={memoryKeep()} facts={memoryFactStore({ facts: { '7x8': known(TAUGHT + DAY) }, times: {} })} now={() => TAUGHT + 2 * DAY} />);
+    fireEvent.click(screen.getByRole('button', { name: /Times tables/ }));
+    await screen.findByTestId('times-report');
+    await new Promise((done) => setTimeout(done, 0));
+    expect(stored()).toEqual(before);
+  });
+});
