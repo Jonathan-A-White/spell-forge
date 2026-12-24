@@ -112,6 +112,7 @@ Built for children like Paul — a 3rd grader with double vision who loves creat
 
 - Snap a photo of a spelling list and import words automatically
 - Local processing via Tesseract.js — no data leaves the device
+- The reader is served by the app itself and kept on the phone when first used: a photo is read with no signal after the first photo read with signal
 - Remote fallback when local OCR confidence is low
 - Post-OCR spell checking and word extraction
 - Configurable word filters to exclude common non-spelling words
@@ -283,7 +284,7 @@ Add or remove a source — a library, a font, a data file, a service — and cha
 - [React Router](https://reactrouter.com) — Installed for routing; screens are switched by hand today. Licence: [MIT](https://github.com/remix-run/react-router/blob/main/LICENSE.md). Changes: None; used as published.
 - [Dexie.js](https://dexie.org) — Keeps every profile, word list and score in the browser’s IndexedDB, so Kestrel works offline. Licence: [Apache-2.0](https://github.com/dexie/Dexie.js/blob/master/LICENSE). Changes: None; used as published.
 - [Tesseract.js](https://github.com/naptha/tesseract.js) — Reads a photo of a spelling list on the device, so the picture never has to leave it. Licence: [Apache-2.0](https://github.com/naptha/tesseract.js/blob/master/LICENSE.md). Changes: None; used as published.
-- [Tesseract OCR English language data](https://github.com/tesseract-ocr/tessdata) — The English model (eng.traineddata) Tesseract.js reads with, bundled so photo import works offline. Licence: [Apache-2.0](https://github.com/tesseract-ocr/tessdata/blob/main/LICENSE). Changes: None; the file is bundled as downloaded.
+- [Tesseract OCR English language data](https://github.com/tesseract-ocr/tessdata) — The English model (eng.traineddata) Tesseract.js reads with, served by the app and kept on the phone, so a photo is read with no signal after the first photo read with signal. Licence: [Apache-2.0](https://github.com/tesseract-ocr/tessdata/blob/main/LICENSE). Changes: None; the file is bundled as downloaded.
 - [html5-qrcode](https://github.com/mebjas/html5-qrcode) — Scans a QR code with the camera to import a shared word list. Licence: [Apache-2.0](https://github.com/mebjas/html5-qrcode/blob/master/LICENSE). Changes: None; used as published.
 - [node-qrcode](https://github.com/soldair/node-qrcode) — Draws the QR codes that share a word list and show this device’s public key. Licence: [MIT](https://github.com/soldair/node-qrcode/blob/master/license). Changes: None; used as published.
 - [jsPDF](https://github.com/parallax/jsPDF) — Makes the printable word-list and practice sheets. Licence: [MIT](https://github.com/parallax/jsPDF/blob/master/LICENSE). Changes: None; used as published.
