@@ -290,7 +290,9 @@ describe('AC7: the mark, and no known facts', () => {
   });
 
   it('still ends when nothing can stand between the askings', () => {
-    const { cards, sitting } = sit(['A'], []);
+    // no run of right answers is long enough here (mw-r3lxnc9.30 puts a lone fact in after inARowAlone of them), so the cap is what ends it
+    const rules = { ...MEET_RULES, inARowAlone: MEET_RULES.asksMost + 1 };
+    const { cards, sitting } = play(startSitting({ teach: ['A'], known: [], rules }));
     expect(askings(cards)).toHaveLength(MEET_RULES.asksMost);
     expect(sittingResult(sitting).facts[0]).toMatchObject({ in: false, down: false });
   });
@@ -302,5 +304,48 @@ describe('AC7: the mark, and no known facts', () => {
   it('never asks cold a fact it teaches', () => {
     const { cards } = sit(['A', 'B'], [{ fact: 'A', sure: true }, ...knownFacts(3)]);
     for (const card of cards) if (card.kind === 'ask' && card.cold) expect(card.fact).not.toBe('A');
+  });
+});
+
+describe('mw-r3lxnc9.30: no known fact and none in for today, so nothing can stand between two askings', () => {
+  const fewerThanAll = (cards: readonly SittingCard[]): void => expect(askings(cards).length).toBeLessThan(MEET_RULES.asksMost);
+  const facts = (sitting: Sitting) => sittingResult(sitting).facts.map(({ fact, in: isIn }) => [fact, isIn]);
+  const bothIn = [
+    ['A', true],
+    ['B', true],
+  ];
+
+  it('AC1: two new facts are both in for today', () => {
+    const { cards, shown, sitting } = sit(['A', 'B'], []);
+    fewerThanAll(cards);
+    expect(facts(sitting)).toEqual(bothIn);
+    // A is in after its third asking; it can stand between then, so B waits for two right answers with 2 or more other cards since
+    expect(shown).toEqual(['A look', 'B look', 'A', 'B', 'A', 'B', 'A', 'A', 'A', 'B', 'A', 'A', 'A', 'B']);
+  });
+
+  it('AC2: one new fact is in for today after three right answers', () => {
+    const { shown, sitting } = sit(['A'], []);
+    expect(shown).toEqual(['A look', 'A', 'A', 'A']);
+    expect(facts(sitting)).toEqual([['A', true]]);
+  });
+
+  it('AC3: a miss starts the count of three again', () => {
+    const { shown, sitting } = sit(['A'], [], missesA(3));
+    expect(shown).toEqual(['A look', 'A', 'A', 'A', 'mend A', 'A', 'A', 'A']);
+    expect(sittingResult(sitting).facts).toEqual([{ fact: 'A', asks: 6, misses: 1, in: true, down: false }]);
+  });
+
+  it('AC4: the only known fact missed', () => {
+    const { cards, sitting } = sit(['A', 'B'], [{ fact: 'K', sure: false }], missesKnown('K'));
+    fewerThanAll(cards);
+    expect(sittingResult(sitting).known).toEqual([{ fact: 'K', right: false }]);
+    expect(facts(sitting)).toEqual(bothIn);
+  });
+
+  it('every known fact missed', () => {
+    const { cards, sitting } = sit(['A', 'B'], knownFacts(2, false), missesKnown('k1', 'k2'));
+    fewerThanAll(cards);
+    expect(sittingResult(sitting).known.map(({ right }) => right)).toEqual([false, false]);
+    expect(facts(sitting)).toEqual(bothIn);
   });
 });
