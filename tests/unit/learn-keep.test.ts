@@ -188,6 +188,35 @@ describe('AC2: the facts he knows, and the pay', () => {
   });
 });
 
+describe('mw-r3lxnc9.39: the write on hiding and the end’s write', () => {
+  const asked = { fact: '3x3', asks: 1, misses: 0, in: false, down: false };
+  const ended = { fact: '3x3', asks: 3, misses: 0, in: true, down: false };
+
+  it('called at once, the end’s values stand: one meeting, one sitting in the day, paid once', async () => {
+    const keeper = sittingKeeper(stores());
+    keeper.answered({ fact: '3x3', cold: false, right: true }, NOW);
+    keeper.hidden({ tired: false, known: [], facts: [asked], left: true }, NOW);
+    await keeper.over({ tired: false, known: [], facts: [ended] }, NOW + 1000);
+    expect((await meetingsOf())['3x3']!.meetings).toEqual([{ at: NOW + 1000, way: 'coins', asks: 3, misses: 0, in: true }]);
+    expect((await meets.load()).sittings).toEqual([NOW + 1000]);
+    expect(sittings()).toHaveLength(1);
+  });
+
+  it('keeps the meetings of earlier sittings, and the next sitting’s write adds to this one’s', async () => {
+    const old = { at: NOW - DAY, way: 'coins' as const, asks: 3, misses: 0, in: false };
+    const full = Array.from({ length: 12 }, (_, i) => ({ ...old, at: NOW - DAY + i }));
+    meets = memoryMeetStore({ ...emptyMeets(), facts: { '3x3': { meetings: full, before: 0 } } });
+    const keeper = sittingKeeper(stores());
+    keeper.hidden({ tired: false, known: [], facts: [asked], left: true }, NOW);
+    keeper.hidden({ tired: false, known: [], facts: [asked], left: true }, NOW + 1);
+    await keeper.over({ tired: false, known: [], facts: [ended] }, NOW + 2);
+    expect((await meetingsOf())['3x3']).toMatchObject({ before: 1 });
+    expect((await meetingsOf())['3x3']!.meetings.map((one) => one.at)).toEqual([...full.slice(1).map((one) => one.at), NOW + 2]);
+    await keeper.over({ tired: false, known: [], facts: [ended] }, NOW + 3);
+    expect((await meetingsOf())['3x3']!.meetings.slice(-2).map((one) => one.at)).toEqual([NOW + 2, NOW + 3]);
+  });
+});
+
 describe('which facts a sitting teaches, with what is kept of the ones before', () => {
   const meeting = (over: Partial<Meets['facts'][string] extends infer F ? (F extends { meetings: readonly (infer M)[] } ? M : never) : never> = {}) => ({
     at: NOW - DAY,

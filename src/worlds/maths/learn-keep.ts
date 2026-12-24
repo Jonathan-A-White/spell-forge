@@ -4,7 +4,8 @@
 // says what was answered and when the sitting ended or was left.
 // The check of a fact owed one (screen 5; mw-r3lxnc9.17) is kept as it is answered: its meeting held or lost, and one still there is also written, paid and marked known. A
 // lost one's miss waits for the sitting's end with the known facts'.
-import { noteMeeting, settled, standing, type Meeting, type Meets, type RoundsFamily, type RowMark, type SittingResult } from '../../learn/table-family';
+// A page that is hidden or closed unmounts nothing, so the meetings (only they) are also written as they stand then; the sitting's later write replaces them (mw-r3lxnc9.39).
+import { noteMeeting, settled, standing, type FactMeets, type Meeting, type Meets, type RoundsFamily, type RowMark, type SittingResult } from '../../learn/table-family';
 import type { MathsFamily } from '../../learn/maths';
 import { noteAnswers, type FactStore } from './fact-store';
 import { placeOf } from './learn-cards.ts';
@@ -42,6 +43,22 @@ export function meetsAfter(meets: Meets, family: Pick<RoundsFamily, 'picture'>, 
   return left && after !== meets ? { ...after, sittings: meets.sittings } : after;
 }
 
+/** Each fact a sitting has written meetings for, as it was before the sitting's first write. */
+type Before = Map<string, FactMeets | undefined>;
+
+/** Writes a sitting's meetings. What the same sitting wrote before (`before` remembers it) is taken back first, so one sitting leaves one meeting a fact at most. */
+async function keepMeetings({ family, meets }: LearnStores, result: KeptSitting, now: number, before: Before): Promise<void> {
+  if (result.facts.length === 0) return;
+  await changeMeets(meets, (kept) => {
+    const facts = { ...kept.facts };
+    for (const { fact } of result.facts) {
+      if (before.has(fact)) facts[fact] = before.get(fact);
+      else before.set(fact, facts[fact]);
+    }
+    return meetsAfter({ ...kept, facts }, family, result, now);
+  });
+}
+
 /** A known fact asked cold and right: written at once, a recalled right, and paid as any answer is. */
 export async function keepRight({ family, facts, earn }: LearnStores, fact: string, now: number): Promise<void> {
   const [change] = await noteAnswers(facts, [{ fact, right: true, how: 'recalled' }], now, family);
@@ -65,9 +82,9 @@ export async function keepCheck(stores: LearnStores, fact: string, right: boolea
  * What a sitting leaves when it ends or he leaves it: its meetings, the mark of each fact in for today raised to nearly, and, unless he was worn out, a recalled miss for each known
  * fact he missed, and each that slipped in its check, whose record holds a right for it.
  */
-export async function keepSitting(stores: LearnStores, result: KeptSitting, now: number, slipped: readonly string[] = []): Promise<void> {
-  const { family, table, open, keep, facts, meets } = stores;
-  if (result.facts.length > 0) await changeMeets(meets, (kept) => meetsAfter(kept, family, result, now));
+export async function keepSitting(stores: LearnStores, result: KeptSitting, now: number, slipped: readonly string[] = [], before: Before = new Map()): Promise<void> {
+  const { family, table, open, keep, facts } = stores;
+  await keepMeetings(stores, result, now, before);
 
   const marks = new Map<number, Record<string, RowMark>>();
   for (const { fact, in: inToday } of result.facts) {
@@ -85,16 +102,19 @@ export async function keepSitting(stores: LearnStores, result: KeptSitting, now:
 }
 
 /**
- * The keeper of a screen's sittings, one after another: each answer the phone checked (`checked` for a fact owed a check), then the sitting's end (or his leaving it). Its writes wait their turn, and the sitting is
+ * The keeper of a screen's sittings, one after another: each answer the phone checked (`checked` for a fact owed a check), then the sitting's end (or his leaving it). `hidden` writes the meetings of a
+ * sitting still running, for a page that may never come back. Its writes wait their turn, and the sitting is
  * paid after them, so that nothing of a sitting is paid after its own earning. A write that fails loses that write, never the screen.
  */
 export function sittingKeeper(stores: LearnStores): {
   answered: (answer: { fact: string; cold: boolean; right: boolean }, now: number) => void;
   checked: (answer: { fact: string; right: boolean }, now: number) => void;
+  hidden: (result: KeptSitting, now: number) => void;
   over: (result: KeptSitting, now: number) => Promise<void>;
 } {
   let held = heldNow();
   let slipped: string[] = [];
+  let before: Before = new Map();
   let turn: Promise<void> = Promise.resolve();
   const inTurn = (run: () => Promise<void> | void): Promise<void> => (turn = turn.then(run).catch(() => undefined));
   return {
@@ -107,12 +127,18 @@ export function sittingKeeper(stores: LearnStores): {
       if (!right) slipped.push(fact);
       void inTurn(() => keepCheck(stores, fact, right, now));
     },
+    hidden: (result, now) => {
+      const was = before;
+      void inTurn(() => keepMeetings(stores, result, now, was));
+    },
     over: (result, now) => {
+      const was = before;
+      before = new Map();
       const sitting = held;
       held = heldNow();
       const lost = slipped;
       slipped = [];
-      void inTurn(() => keepSitting(stores, result, now, lost));
+      void inTurn(() => keepSitting(stores, result, now, lost, was));
       return inTurn(() => endSitting(sitting, stores.earn, now));
     },
   };
