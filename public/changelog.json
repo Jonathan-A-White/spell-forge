@@ -1,5 +1,12 @@
 [
   {
+    "version": "0.2.101",
+    "date": "2026-12-24",
+    "story": "mw-r3lxnc9.6",
+    "kind": "fixed",
+    "text": "a backup now keeps a child's math and spelling progress, so a restore on a new phone brings back their tables, facts and best times."
+  },
+  {
     "version": "0.2.100",
     "date": "2026-12-24",
     "story": "mw-r3lxnc9.11",
