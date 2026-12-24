@@ -163,7 +163,8 @@ export function TableDrill({ family = TIMES, table, keep, language = 'en', ringe
       <p className="text-sf-muted text-sm">Tap a row, then give the answer with the number tiles or say it.</p>
 
       {asked && drill.open !== null && (
-        <form ref={formRef} onSubmit={submit} className="sf-turn flex flex-col gap-3 p-3 rounded-xl bg-sf-surface border border-sf-border">
+        /* Narrow sides and close gaps (mw-r3lxnc9.27): at 360 wide, Check and Not sure share a line and the tiles go five across, so "Hold to say it" ends above Ask at 360x740. */
+        <form ref={formRef} onSubmit={submit} className="sf-turn flex flex-col gap-2 px-1.5! py-2! rounded-xl bg-sf-surface border border-sf-border">
           <DoForm
             key={drill.open}
             item={drillItem(table, family.rows[places.indexOf(drill.open)], family)}
