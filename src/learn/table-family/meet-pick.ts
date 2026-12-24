@@ -121,11 +121,11 @@ export interface BetweenOptions {
 
 /**
  * The known facts to ask between the new ones of `table`, in order (decision 2, "Known facts mixed in"), each once: first this table's probably-known
- * facts, so that none is left as a hole, then its rows marked known or nearly that have no record (no new facts, so never taught), neither sure since
- * nothing is kept of them; then the facts at know it or fast of every open table, those due for review first and after them the ones answered longest
- * ago, sure. When those are fewer than a sitting of the most facts asks for, the probably-known facts of the other tables he has follow (0 × 1,
- * 0 × 2 …), not sure, so that one fact is not asked again and again. A marked row whose fact Learn has met is passed by: with no record it is still
- * being taught, and the meeting is what raised its row to nearly.
+ * facts, so that none is left as a hole, not sure since nothing is kept of them; then the facts at know it or fast of every open table, those due for
+ * review first and after them the ones answered longest ago, sure. This table's rows marked known or nearly that have no record (no new facts, so never
+ * taught) come in after the first `tiredAt` of those sure ones, not sure either. When all these are fewer than a sitting of the most facts asks for,
+ * the probably-known facts of the other tables he has follow (0 × 1, 0 × 2 …), not sure, so that one fact is not asked again and again. A marked row
+ * whose fact Learn has met is passed by: with no record it is still being taught, and the meeting is what raised its row to nearly.
  */
 export function knownBetween(family: TableFamily, table: number, { records, marks, solid, open, now, meets }: BetweenOptions): KnownAsk[] {
   // by key, so that a fact missed on this table is not let in again as its twin of another table
@@ -135,12 +135,12 @@ export function knownBetween(family: TableFamily, table: number, { records, mark
       .filter((row) => probablyKnown(family, t, row, { records, solid }))
       .map((row) => factKey(family, t, row))
       .filter((fact) => !missed.has(fact));
+  const unmet = [...new Set(unmetOf(table))];
   const marked = family.rows
     .filter((row) => (marks?.[String(row)] ?? 'missed') !== 'missed')
     .map((row) => factKey(family, table, row))
-    .filter((fact) => !records[fact] && !meets?.facts[fact]);
-  // a fact both probably known and marked keeps its place among the probably known
-  const unkept = [...new Set([...unmetOf(table), ...marked])];
+    // a fact both probably known and marked keeps its place among the probably known
+    .filter((fact) => !records[fact] && !meets?.facts[fact] && !unmet.includes(fact));
   const had = [...new Set(open.flatMap((t) => factsOfTable(family, t)))]
     .flatMap((fact) => {
       const known = records[fact];
@@ -148,9 +148,13 @@ export function knownBetween(family: TableFamily, table: number, { records, mark
       return known && (level === 'know-it' || level === 'fast') ? [{ fact, review: known.review }] : [];
     })
     .sort((a, b) => Number(isDue(b.review, now)) - Number(isDue(a.review, now)) || a.review.lastWhen - b.review.lastWhen);
-  const own: KnownAsk[] = [...unkept.map((fact) => ({ fact, sure: false })), ...had.map(({ fact }) => ({ fact, sure: true }))];
+  const unsure = (facts: readonly string[]): KnownAsk[] => facts.map((fact) => ({ fact, sure: false }));
+  const sure: KnownAsk[] = had.map(({ fact }) => ({ fact, sure: true }));
+  // the marked rows wait for the sure ones that can find him worn out: an unsure one between them would start the count of misses again
+  const { tiredAt } = MEET_RULES;
+  const own: KnownAsk[] = [...unsure(unmet), ...sure.slice(0, tiredAt), ...unsure(marked), ...sure.slice(tiredAt)];
   if (own.length >= MEET_RULES.knownToNew * MEET_RULES.atOnce.most) return own;
   // a fact with a record is never probably known, so none of these is in `had`
-  const more = [...new Set(open.flatMap(unmetOf))].filter((fact) => !unkept.includes(fact));
-  return [...own, ...more.map((fact) => ({ fact, sure: false }))];
+  const more = [...new Set(open.flatMap(unmetOf))].filter((fact) => !unmet.includes(fact) && !marked.includes(fact));
+  return [...own, ...unsure(more)];
 }

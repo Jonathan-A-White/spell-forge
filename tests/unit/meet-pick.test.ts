@@ -138,6 +138,18 @@ describe('mw-r3lxnc9.36: a row marked known or nearly with no record is asked be
     expect(between()).toEqual(unsure(...keys(0, 1, 2, 5, 10, 4, 7)));
   });
 
+  it('comes after the two sure facts that can find him worn out, and before the rest', () => {
+    // two sure misses running end a sitting, and an unsure one between them starts the count again
+    const had = (last: number): FactKnown => ({ last: [true], review: { step: 1, due: 1, lastWhen: last, lapses: 0, rights: 1 } });
+    const facts = between({ '1x1': had(-3), '2x2': had(-2), '5x5': had(-1) });
+    expect(facts.slice(5)).toEqual([
+      { fact: '1x1', sure: true },
+      { fact: '2x2', sure: true },
+      ...unsure('3x4', '3x7'),
+      { fact: '5x5', sure: true },
+    ]);
+  });
+
   it('is not taught', () => {
     const picked = pick({ marks, count: 13 });
     for (const row of [4, 7]) expect(picked).not.toContain(row);
