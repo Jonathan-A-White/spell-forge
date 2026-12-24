@@ -42,14 +42,6 @@ const SIDES = Array.from({ length: MAX_SIDE }, (_, i) => i + 1);
 /** The gap between one row's arrival and the next, so that 12 rows and then the product are in no longer than `second`. */
 const ARRIVAL_STEP = Math.floor((DURATION.second - DURATION.quick) / (MAX_SIDE + 1));
 
-/** True when the phone asks for less motion or the app's own switch (--sf-reduced-motion) is on. */
-function lessMotion(): boolean {
-  if (reducedMotion()) return true;
-  const root = document.documentElement;
-  const own = root.style.getPropertyValue('--sf-reduced-motion') || getComputedStyle(root).getPropertyValue('--sf-reduced-motion');
-  return own.trim() === 'reduce';
-}
-
 /** The arrival's whole CSS: the screen rises, then each row of dots, its band and its count arrive one after the other, then the product. */
 function arrivalCss(): string {
   const rows = SIDES.map((n) => {
@@ -70,7 +62,7 @@ export function Playground({ fact: given, onClose, speak, doneLabel = 'Done', on
   const [resting, setResting] = useState<Fact>(given);
   const [turned, setTurned] = useState(false);
   const [pitch, setPitch] = useState(() => boardPitch(window.innerWidth, window.innerHeight));
-  const [arrival, setArrival] = useState<Arrival>(() => (lessMotion() ? 'done' : 'before'));
+  const [arrival, setArrival] = useState<Arrival>(() => (reducedMotion() ? 'done' : 'before'));
   const dialog = useRef<HTMLDialogElement>(null);
   const asked = useRef(false);
   const leaving = useRef(false);

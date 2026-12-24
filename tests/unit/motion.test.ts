@@ -4,6 +4,7 @@ import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { DURATION, EASING, reducedMotion } from '../../src/look';
+import { sceneAllowed } from '../../src/look/scene/webgl-support';
 
 const root = join(__dirname, '..', '..');
 const css = readFileSync(join(root, 'src/index.css'), 'utf8');
@@ -56,6 +57,39 @@ describe('reducedMotion()', () => {
     expect(reducedMotion()).toBe(false);
     vi.stubGlobal('matchMedia', undefined);
     expect(reducedMotion()).toBe(false);
+  });
+
+  it("is true for the phone's setting or the app's own switch (--sf-reduced-motion), either one alone (mw-r3lxnc9.5)", () => {
+    const root = document.documentElement;
+    const phone = (asks: boolean) => vi.stubGlobal('matchMedia', () => ({ matches: asks }));
+    try {
+      for (const [asks, own, less] of [
+        [false, 'no-preference', false],
+        [true, 'no-preference', true],
+        [false, 'reduce', true],
+        [true, 'reduce', true],
+      ] as const) {
+        phone(asks);
+        root.style.setProperty('--sf-reduced-motion', own);
+        expect(reducedMotion(), `phone ${asks}, switch ${own}`).toBe(less);
+      }
+      vi.stubGlobal('matchMedia', undefined);
+      root.style.setProperty('--sf-reduced-motion', 'reduce');
+      expect(reducedMotion(), 'the switch alone, on a browser with no matchMedia').toBe(true);
+    } finally {
+      root.style.removeProperty('--sf-reduced-motion');
+    }
+  });
+
+  it("the front door's scene asks the phone alone: the app's switch is on by default and would take the scene from every new child", () => {
+    vi.stubGlobal('WebGLRenderingContext', class {});
+    vi.stubGlobal('matchMedia', () => ({ matches: false }));
+    document.documentElement.style.setProperty('--sf-reduced-motion', 'reduce');
+    try {
+      expect(sceneAllowed()).toBe(true);
+    } finally {
+      document.documentElement.style.removeProperty('--sf-reduced-motion');
+    }
   });
 });
 

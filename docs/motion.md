@@ -1,7 +1,7 @@
 # Motion
 
 The rules for anything that moves in SpellForge (Kestrel look, story A, mw-79en7t.76). The code is `src/look/motion.ts`
-(`DURATION`, `EASING`, `reducedMotion()`, exported from `src/look`); the same numbers are the `@theme static` block of `src/index.css`;
+(`DURATION`, `EASING`, `reducedMotion()`, `phoneReducedMotion()`, exported from `src/look`); the same numbers are the `@theme static` block of `src/index.css`;
 `tests/unit/motion.test.ts` holds the two equal and fails on a raw duration anywhere else under `src/`.
 
 <!-- toc -->
@@ -52,9 +52,12 @@ A new number is a new token in both files, and a row here.
 
 ## Reduced motion
 
-`index.css` sets every animation and transition to `reduced` under `prefers-reduced-motion: reduce`, so CSS needs nothing more. Code that
+`index.css` sets every animation and transition to `reduced` under `prefers-reduced-motion: reduce`, so CSS needs nothing more for that. Code that
 moves with script (a canvas loop, a JS-driven tween, an SVG `<animate>`) asks `reducedMotion()` and stops or jumps to the end. The
-accessibility settings' `--sf-reduced-motion` is the app's own switch; a screen that offers one must honour both.
+accessibility settings' `--sf-reduced-motion` is the app's own switch, and `reducedMotion()` is true for it or for the phone's setting,
+either one alone: ask it, never read the switch yourself. The CSS rule above reads the phone's setting only, so an `animate-sf-*` class that
+must stop under the app's switch is left off in code. The one exception is the front door's scene, which asks `phoneReducedMotion()`: the
+switch is on by default, and would take the scene from every new child.
 
 ## Pause when hidden
 
@@ -72,7 +75,7 @@ particles still move under reduced motion; both are for a later look story.
 Behind the front door is a slow WebGL picture: the theme's colours drifting like ink through paper, with a still paper grain
 (`src/look/scene/FrontDoorScene.tsx`, drawn with OGL, one triangle and one fragment shader). It is a lazy chunk: `fallback.tsx`'s
 `SceneOrFallback` fetches it only when `sceneAllowed()` (`webgl-support.ts`) says WebGL is known and the phone does not ask for less
-motion; otherwise, while the chunk loads, and when WebGL will not start or the context is lost, the still fallback is drawn in CSS from
+motion (the phone's setting only, see Reduced motion); otherwise, while the chunk loads, and when WebGL will not start or the context is lost, the still fallback is drawn in CSS from
 the same colours (`scene.css`), and no canvas is made. The live picture draws at most every 33 ms at one pixel per CSS pixel, fades in
 over the still one (`slow`, `ease-sf-out`), and stops when the page hides. It sits behind the whole shell (`.sf-shell:has(.sf-scene)`
 is isolated, the scene fixed at `z-index: -1`), so it never takes a tap. The first paint of either sets the performance mark

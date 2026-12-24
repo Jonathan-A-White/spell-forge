@@ -40,7 +40,15 @@ export const EASING = {
 export type EasingName = keyof typeof EASING;
 
 /** True when the phone asks for less motion. False when it does not, or cannot say (no matchMedia). */
-export function reducedMotion(): boolean {
+export function phoneReducedMotion(): boolean {
   if (typeof matchMedia !== 'function') return false;
   return matchMedia('(prefers-reduced-motion: reduce)').matches;
+}
+
+/** True when the phone asks for less motion or the app's own switch (--sf-reduced-motion, set on the root by applySettings) is on. */
+export function reducedMotion(): boolean {
+  if (phoneReducedMotion()) return true;
+  const root = document.documentElement;
+  const own = root.style.getPropertyValue('--sf-reduced-motion') || getComputedStyle(root).getPropertyValue('--sf-reduced-motion');
+  return own.trim() === 'reduce';
 }

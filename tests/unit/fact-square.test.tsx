@@ -202,4 +202,19 @@ describe('the cells that changed', () => {
       vi.unstubAllGlobals();
     }
   });
+
+  it("are marked but do not move when only the app's own switch asks for less motion (mw-r3lxnc9.5)", () => {
+    document.documentElement.style.setProperty('--sf-reduced-motion', 'reduce');
+    try {
+      const view = draw({ '1x2': know, '3x4': know }, { changed: ['1x2', '3x4'] });
+      const marked = cells(view).filter((cell) => cell.dataset.changed === 'true');
+      expect(marked.length).toBe(4);
+      for (const cell of marked) {
+        expect(cell.style.animationDelay).toBe('');
+        expect(cell.className).not.toMatch(/animate-/);
+      }
+    } finally {
+      document.documentElement.style.removeProperty('--sf-reduced-motion');
+    }
+  });
 });
