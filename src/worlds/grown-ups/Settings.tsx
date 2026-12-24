@@ -43,8 +43,10 @@ export interface SettingsProps {
   onPresetApply: (preset: NamedPreset) => void;
   onGradeGoalChange?: (goal: number) => void;
   onLearningStrategyChange?: (strategy: LearningStrategy) => void;
-  onExportProfile?: () => void;
-  onImportProfile?: (file: File) => void;
+  /** Rejects when no backup file was made. */
+  onExportProfile?: () => void | Promise<void>;
+  /** Rejects when nothing was restored. */
+  onImportProfile?: (file: File) => void | Promise<void>;
   onShare?: () => void;
   onOpenRequests?: () => void;
   onOpenConversations?: () => void;
@@ -130,10 +132,36 @@ function isPresetActive(preset: NamedPreset, current: AccessibilitySettings): bo
 
 const presetEmoji = (name: string): string => (name.toLowerCase() === 'dyslexia friendly' ? 'Dy' : name.toLowerCase() === 'minimal' ? 'Mi' : 'Aa');
 
+/** How the last backup or restore went, said under the button that asked for it: a parent's words, never the error's own. */
+interface Notice {
+  row: 'action.export' | 'action.import';
+  text: string;
+  failed: boolean;
+}
+
 export function Settings(props: SettingsProps) {
   const { profile, settings, importFilterWords, onImportProfile } = props;
   const [query, setQuery] = useState('');
+  const [notice, setNotice] = useState<Notice | null>(null);
   const importInputRef = useRef<HTMLInputElement>(null);
+
+  // A backup that is made says nothing here: the phone shows the download itself.
+  const tell = async (row: Notice['row'], work: () => void | Promise<void>, failed: string, done?: string) => {
+    setNotice(null);
+    try {
+      await work();
+      if (done) setNotice({ row, text: done, failed: false });
+    } catch (error) {
+      console.error(failed, error);
+      setNotice({ row, text: failed, failed: true });
+    }
+  };
+  const said = (row: Notice['row']) =>
+    notice?.row === row && (
+      <p role={notice.failed ? 'alert' : 'status'} className="text-sf-heading font-medium break-words">
+        {notice.text}
+      </p>
+    );
 
   const has: Capability[] = [];
   const offers: [Capability, unknown][] = [
@@ -216,7 +244,12 @@ export function Settings(props: SettingsProps) {
       case 'link.share':
         return <RowButton title="Share Kestrel" description="Send the app link, show QR code" lead={<ShareSettingsIcon />} onClick={() => props.onShare?.()} />;
       case 'action.export':
-        return <RowButton title="Export Profile" description="Download a backup of all your data" lead={<ExportIcon />} onClick={() => props.onExportProfile?.()} />;
+        return (
+          <>
+            <RowButton title="Export Profile" description="Download a backup of all your data" lead={<ExportIcon />} onClick={() => void tell('action.export', () => props.onExportProfile?.(), 'The backup could not be saved, and nothing was changed.')} />
+            {said('action.export')}
+          </>
+        );
       case 'action.import':
         return (
           <>
@@ -227,11 +260,12 @@ export function Settings(props: SettingsProps) {
               accept=".json"
               onChange={(e) => {
                 const file = e.target.files?.[0];
-                if (file) onImportProfile?.(file);
+                if (file) void tell('action.import', () => onImportProfile?.(file), 'The backup could not be read or saved, so nothing was changed.', 'The backup was restored.');
                 if (importInputRef.current) importInputRef.current.value = '';
               }}
               className="hidden"
             />
+            {said('action.import')}
           </>
         );
       case 'deviceKey':

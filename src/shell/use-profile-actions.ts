@@ -78,20 +78,25 @@ export function useProfileActions(learner: Learner, setView: (view: ViewId) => v
     const payload = await exportProfile(activeProfile.id);
     const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `kestrel-${activeProfile.name.toLowerCase().replace(/\s+/g, '-')}-backup.json`;
-    a.click();
-    URL.revokeObjectURL(url);
+    try {
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `kestrel-${activeProfile.name.toLowerCase().replace(/\s+/g, '-')}-backup.json`;
+      a.click();
+    } finally {
+      URL.revokeObjectURL(url);
+    }
   }, [activeProfile]);
 
+  // Rejects only when nothing was restored (the import undoes itself): the screen says so (mw-r3lxnc9.33).
   const handleImportProfile = useCallback(async (file: File) => {
-    try {
-      const text = await file.text();
-      const payload = parseExportJson(text);
-      const strategy: ImportStrategy = 'merge';
-      await importProfile(payload, strategy);
+    const text = await file.text();
+    const payload = parseExportJson(text);
+    const strategy: ImportStrategy = 'merge';
+    await importProfile(payload, strategy);
 
+    // The restore is in. A failure from here is not a failed restore, so it must not be told as one.
+    try {
       // Refresh the profile list so the imported profile appears
       const updatedProfiles = await profileRepo.getActive();
       setProfiles(updatedProfiles);
@@ -111,7 +116,7 @@ export function useProfileActions(learner: Learner, setView: (view: ViewId) => v
         }
       }
     } catch (err) {
-      console.error('Profile import failed:', err);
+      console.error('The restored profiles could not be shown yet:', err);
     }
   }, [activeProfile, selectProfile, setProfiles, setArchivedProfiles, setView]);
 
