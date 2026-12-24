@@ -199,4 +199,18 @@ describe('HatchMoment and motion', () => {
     expect(dialog.className).not.toMatch(/animate-/);
     expect(within(dialog).getAllByRole('button', { name: /^Reveal card \d$/ })).toHaveLength(3);
   });
+
+  it("draws the pack with no animation when only the app's own switch asks for less motion (mw-r3lxnc9.5)", () => {
+    lessMotion(false);
+    document.documentElement.style.setProperty('--sf-reduced-motion', 'reduce');
+    try {
+      render(<HatchMoment view="home" bus={bus} />);
+      say(done());
+      const dialog = pack() as HTMLElement;
+      expect(dialog).toHaveAttribute('data-motion', 'none');
+      expect(dialog.className).not.toMatch(/animate-/);
+    } finally {
+      document.documentElement.style.removeProperty('--sf-reduced-motion');
+    }
+  });
 });

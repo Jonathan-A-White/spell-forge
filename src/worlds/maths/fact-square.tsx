@@ -164,7 +164,7 @@ export function FactSquare({ family = TIMES, facts, openTables = [], onLook, cha
                   data-changed={arriving ? 'true' : undefined}
                   data-cursor={here ? 'true' : undefined}
                   aria-hidden="true"
-                  className={`${CELL} ${BOX[level]} ${arriving ? 'ring-2 ring-sf-primary animate-sf-arrive' : ''} ${here ? 'relative z-10 outline outline-2 outline-offset-1 outline-sf-text' : ''}`}
+                  className={`${CELL} ${BOX[level]} ${arriving ? `ring-2 ring-sf-primary${quiet ? '' : ' animate-sf-arrive'}` : ''} ${here ? 'relative z-10 outline outline-2 outline-offset-1 outline-sf-text' : ''}`}
                   style={arriving && !quiet ? { animationDelay: `${index * step}ms` } : undefined}
                 >
                   {GLYPH[level]}

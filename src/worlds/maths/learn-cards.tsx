@@ -106,17 +106,9 @@ function useLines(speak: (text: string) => Promise<void>): { say: (lines: readon
   return { say, hush };
 }
 
-/** True when the phone asks for less motion or the app's own switch (--sf-reduced-motion) is on. */
-function lessMotion(): boolean {
-  if (reducedMotion()) return true;
-  const root = document.documentElement;
-  const own = root.style.getPropertyValue('--sf-reduced-motion') || getComputedStyle(root).getPropertyValue('--sf-reduced-motion');
-  return own.trim() === 'reduce';
-}
-
 /** Moves the card: turned over (its face is not seen until it has come half way round), or dealt. Under less motion neither: it has already changed. */
 function moveCard(card: HTMLElement | null, face: HTMLElement | null, move: 'turn' | 'deal'): void {
-  if (!card?.animate || lessMotion()) return;
+  if (!card?.animate || reducedMotion()) return;
   if (move === 'deal') {
     card.animate([{ opacity: 0, transform: 'translateY(0.75rem)' }, { opacity: 1, transform: 'none' }], { duration: DURATION.base, easing: EASING.out });
     return;
