@@ -3,7 +3,23 @@
 import { nextReview } from 'learn-kit/graph';
 import { describe, expect, it } from 'vitest';
 import { TIMES } from '../../src/learn/maths/families';
-import { FAST_RULES, alike, knownBetween, pickNew, probablyKnown, type FactKnown, type FactRecords, type RowMarks, type TableFamily } from '../../src/learn/table-family';
+import {
+  FAST_RULES,
+  alike,
+  factKey,
+  knownBetween,
+  marked,
+  nextCard,
+  pickNew,
+  probablyKnown,
+  sittingAnswered,
+  startSitting,
+  type FactKnown,
+  type FactRecords,
+  type KnownAsk,
+  type RowMarks,
+  type TableFamily,
+} from '../../src/learn/table-family';
 
 /** The division family of table-family.test.ts, as far as a pick reads it: it does not commute. */
 const DIVIDE: TableFamily = {
@@ -157,5 +173,48 @@ describe('mw-r3lxnc9.13 AC6: the known facts in the order to ask them', () => {
   it('gives nothing of a family that does not commute but what its records hold', () => {
     const records = { '6d3': had(1, 1) };
     expect(knownBetween(DIVIDE, 3, { records, solid: [1, 2], open: [1, 2, 3], now: NOW })).toEqual([{ fact: '6d3', sure: true }]);
+  });
+});
+
+/** The cards of a sitting in which every answer is right: the fact of each, a look card among them. */
+function cardsOf(teach: readonly string[], known: readonly KnownAsk[]): string[] {
+  let sitting = startSitting({ teach, known });
+  const shown: string[] = [];
+  for (let card = nextCard(sitting); card.kind !== 'end'; card = nextCard(sitting)) {
+    shown.push(card.fact);
+    expect(shown.length).toBeLessThan(100);
+    sitting = card.kind === 'look' ? marked(sitting, true) : sittingAnswered(sitting, true);
+  }
+  return shown;
+}
+
+/** How often each of some facts is among the cards. */
+const times = (shown: readonly string[], facts: readonly KnownAsk[]): number[] => facts.map(({ fact }) => shown.filter((s) => s === fact).length);
+
+describe('mw-r3lxnc9.34 AC1: a child with no solid table and no answers kept is not asked one known fact again and again', () => {
+  const open = [1, 2, 3, 4];
+  const teach = pickNew(TIMES, 4, { records: {}, marks: {}, solid: [], learning: [], count: 2, alikeMost: 2 }).map((row) => factKey(TIMES, 4, row));
+  const known = knownBetween(TIMES, 4, { records: {}, solid: [], open, now: 0 });
+
+  it('asks no known fact more than twice in a sitting of x4 with tables 1 to 4 open', () => {
+    const shown = cardsOf(teach, known);
+    for (const count of times(shown, known)) expect(count).toBeLessThanOrEqual(2);
+  });
+
+  it('asks 4 x 0 first, then the other x0 facts of the tables he has, none as sure', () => {
+    expect(known).toEqual(['0x4', '0x1', '0x2', '0x3'].map((fact) => ({ fact, sure: false })));
+  });
+});
+
+describe('mw-r3lxnc9.34: when the known facts are used up', () => {
+  const one: KnownAsk[] = [{ fact: 'k', sure: false }];
+
+  it('asks the only known one twice running only to make the gap of a lone new fact, never three times', () => {
+    expect(cardsOf(['A'], one)).toEqual(['A', 'k', 'A', 'k', 'k', 'A', 'k', 'k', 'A']);
+  });
+
+  it('puts a fact in for today between before it asks a known one again', () => {
+    // three new facts and one known: A is in for today at card 11, so at card 15, when nothing is due, it stands between and k does not
+    expect(cardsOf(['A', 'B', 'C'], one)).toEqual(['A', 'k', 'A', 'B', 'k', 'B', 'A', 'C', 'B', 'C', 'A', 'k', 'C', 'B', 'A', 'B', 'C']);
   });
 });

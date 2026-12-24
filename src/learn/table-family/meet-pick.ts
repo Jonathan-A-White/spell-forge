@@ -7,6 +7,7 @@
 import { isDue } from 'learn-kit/graph';
 import { factKey, factLevel, factsOfTable, tablesOfFact, type FactRecords } from './facts.ts';
 import type { TableFamily } from './family.ts';
+import { MEET_RULES } from './meet.ts';
 import type { KnownAsk } from './meet-sitting.ts';
 import type { RowMark } from './path.ts';
 
@@ -113,10 +114,13 @@ export interface BetweenOptions {
 /**
  * The known facts to ask between the new ones of `table`, in order (decision 2, "Known facts mixed in"), each once: first this table's probably-known
  * facts, so that none is left as a hole, not sure since nothing is kept of them; then the facts at know it or fast of every open table, those due for
- * review first and after them the ones answered longest ago, sure.
+ * review first and after them the ones answered longest ago, sure. When those are fewer than a sitting of the most facts asks for, the probably-known
+ * facts of the other tables he has follow (0 × 1, 0 × 2 …), not sure, so that one fact is not asked again and again.
  */
 export function knownBetween(family: TableFamily, table: number, { records, solid, open, now }: BetweenOptions): KnownAsk[] {
-  const unmet = family.rows.filter((row) => probablyKnown(family, table, row, { records, solid })).map((row) => factKey(family, table, row));
+  const unmetOf = (t: number): string[] =>
+    family.rows.filter((row) => probablyKnown(family, t, row, { records, solid })).map((row) => factKey(family, t, row));
+  const unmet = [...new Set(unmetOf(table))];
   const had = [...new Set(open.flatMap((t) => factsOfTable(family, t)))]
     .flatMap((fact) => {
       const known = records[fact];
@@ -124,5 +128,9 @@ export function knownBetween(family: TableFamily, table: number, { records, soli
       return known && (level === 'know-it' || level === 'fast') ? [{ fact, review: known.review }] : [];
     })
     .sort((a, b) => Number(isDue(b.review, now)) - Number(isDue(a.review, now)) || a.review.lastWhen - b.review.lastWhen);
-  return [...[...new Set(unmet)].map((fact) => ({ fact, sure: false })), ...had.map(({ fact }) => ({ fact, sure: true }))];
+  const own: KnownAsk[] = [...unmet.map((fact) => ({ fact, sure: false })), ...had.map(({ fact }) => ({ fact, sure: true }))];
+  if (own.length >= MEET_RULES.knownToNew * MEET_RULES.atOnce.most) return own;
+  // a fact with a record is never probably known, so none of these is in `had`
+  const more = [...new Set(open.flatMap(unmetOf))].filter((fact) => !unmet.includes(fact));
+  return [...own, ...more.map((fact) => ({ fact, sure: false }))];
 }

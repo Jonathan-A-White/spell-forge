@@ -118,9 +118,17 @@ function next(sitting: Sitting): Sitting {
   const soonest = [...pending].sort((a, b) => dueAt(a) - dueAt(b) || a.gap - b.gap);
   if (soonest[0] && dueAt(soonest[0]) <= sitting.turn + 1) return ask(sitting, soonest[0].fact, false);
   if (waiting && !pending.some((t) => !t.asks.length)) return look(sitting, waiting.fact);
-  if (cold) return ask(sitting, cold.fact, true);
+  // a known fact each once, then a fact in for today, then a known one again. One asked goes to the back, so while the first has not been asked
+  // there is one still owed
+  if (cold && !sitting.knownAsked.some((k) => k.fact === cold.fact)) return ask(sitting, cold.fact, true);
+  // never the same known one twice running, unless no other card can stand here: an asking `apart` cards after its answer counts before its time
+  const justAsked = sitting.card.kind === 'ask' && sitting.card.fact === cold?.fact;
+  const another = waiting || (soonest[0] && sitting.turn - soonest[0].seen >= rules.apart);
+  const again = justAsked && another ? undefined : cold;
   const filler = taught.filter((t) => t.in).sort((a, b) => a.seen - b.seen)[0];
-  if (filler) return ask(sitting, filler.fact, false);
+  // the fact in for today that was just on the screen gives way to a known one
+  if (filler && !(again && filler.seen === sitting.turn)) return ask(sitting, filler.fact, false);
+  if (again) return ask(sitting, again.fact, true);
   // nothing can stand between: the next new fact, else an asking before its time
   return waiting ? look(sitting, waiting.fact) : ask(sitting, soonest[0].fact, false);
 }
