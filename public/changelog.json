@@ -1,5 +1,19 @@
 [
   {
+    "version": "0.2.110",
+    "date": "2026-12-24",
+    "story": "mw-r3lxnc9.5",
+    "kind": "fixed",
+    "text": "With less motion switched on in the app, the pack opening and the square of facts now stay still too."
+  },
+  {
+    "version": "0.2.110",
+    "date": "2026-12-24",
+    "story": "mw-r3lxnc9.39",
+    "kind": "fixed",
+    "text": "Kestrel now remembers the new facts you were practicing even if you close the app in the middle of Learn."
+  },
+  {
     "version": "0.2.109",
     "date": "2026-12-24",
     "story": "mw-r3lxnc9.38",
