@@ -23,12 +23,24 @@ export class OcrEngineLoadError extends Error {
 /** The tesseract.js module shape, for injecting a fake loader in tests. */
 type TesseractModule = typeof import('tesseract.js');
 
+/** Which photo reader this build ships: the build puts its worker and core under tesseract/<id>/ (vite.config.ts). */
+declare const __OCR_ENGINE_ID__: string;
+
 /**
- * Resolve the base URL for language data bundled in public/tessdata/.
- * Vite serves public/ assets under the configured `base` path.
+ * Where the engine's files are: all on the app's own origin, never tesseract.js's default CDN. The service worker keeps each the first time it is
+ * fetched (engine-files.ts), so no second copy of the language data is kept in IndexedDB (cacheMethod 'none'). The worker is made from its URL,
+ * not from a blob, so that the service worker controls it and sees what it fetches.
  */
-function getLangPath(): string {
-  return `${import.meta.env.BASE_URL}tessdata`;
+function engineOptions(): Partial<Tesseract.WorkerOptions> {
+  const base = import.meta.env.BASE_URL;
+  return {
+    workerPath: `${base}tesseract/${__OCR_ENGINE_ID__}/worker.min.js`,
+    corePath: `${base}tesseract/${__OCR_ENGINE_ID__}`,
+    langPath: `${base}tessdata`,
+    workerBlobURL: false,
+    cacheMethod: 'none',
+    gzip: false,
+  };
 }
 
 /**
@@ -36,8 +48,9 @@ function getLangPath(): string {
  * The worker is reused for subsequent calls and can be terminated when no longer needed.
  * Uses multi-orientation detection (0°/90°/180°/270°) to handle rotated photos.
  *
- * Language data (eng.traineddata) is loaded from the app's own public/tessdata/
- * directory rather than fetched from a CDN, ensuring reliable offline operation.
+ * The worker, core and language data (eng.traineddata) come from the app itself,
+ * never a CDN: a photo is read with no signal after the first photo read with signal
+ * by this reader (a photo the factory read did not fetch it).
  */
 export function createTesseractRecognizer(
   loadTesseract: () => Promise<TesseractModule> = () => import('tesseract.js'),
@@ -51,9 +64,9 @@ export function createTesseractRecognizer(
           const Tesseract = await loadTesseract();
           // createWorker fetches worker scripts and traineddata, which fail
           // in the same ways the module chunk does (stale deploy, offline).
-          return await Tesseract.createWorker('eng', undefined, {
-            langPath: getLangPath(),
-            gzip: false,
+          // A language file that cannot be fetched leaves createWorker's promise unsettled: only errorHandler says so.
+          return await new Promise<Tesseract.Worker>((resolve, reject) => {
+            Tesseract.createWorker('eng', undefined, { ...engineOptions(), errorHandler: reject }).then(resolve, reject);
           });
         } catch {
           throw new OcrEngineLoadError();

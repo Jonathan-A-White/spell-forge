@@ -74,7 +74,7 @@ export const CREDITS: readonly Credit[] = [
     name: 'Tesseract OCR English language data',
     url: 'https://github.com/tesseract-ocr/tessdata',
     files: ['public/tessdata/eng.traineddata'],
-    use: 'The English model (eng.traineddata) Tesseract.js reads with, bundled so photo import works offline.',
+    use: 'The English model (eng.traineddata) Tesseract.js reads with, served by the app and kept on the phone, so a photo is read with no signal after the first photo read with signal on the phone itself.',
     licence: { name: 'Apache-2.0', url: 'https://github.com/tesseract-ocr/tessdata/blob/main/LICENSE' },
     changes: 'None; the file is bundled as downloaded.',
   },
