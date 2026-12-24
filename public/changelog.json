@@ -1,5 +1,19 @@
 [
   {
+    "version": "0.2.108",
+    "date": "2026-12-24",
+    "story": "mw-r3lxnc9.18",
+    "kind": "new",
+    "text": "The day after learning new times facts, the Math screen says they are waiting and that table has a Still there? button."
+  },
+  {
+    "version": "0.2.108",
+    "date": "2026-12-24",
+    "story": "mw-r3lxnc9.28",
+    "kind": "fixed",
+    "text": "Learn now teaches a times fact that was missed, even when the matching fact in another table counts as solid."
+  },
+  {
     "version": "0.2.107",
     "date": "2026-12-24",
     "story": "mw-r3lxnc9.27",
