@@ -661,7 +661,7 @@ Changed from this page on the way, as built:
 - **The tick stays at least a second**, also where the phone's line ends at once (no speech, sound off).
 - **The dots sit in the heading's row.** The line of a fact put down takes the place of "See the whole table" on that one card. The tomorrow line is shown only when a fact is in for today. "Try them for real" and "3 more" are gone.
 - **A row marked missed is not "probably known"**, though its twin table is solid (mw-r3lxnc9.28).
-- **A row marked known or nearly with no record** is not taught, and is asked between, not sure, after this table's probably-known ones (mw-r3lxnc9.36).
+- **A row marked known or nearly with no record** is not taught, and is asked between, not sure, after this table's probably-known ones; one Learn has met and keeps no record of is still being taught, and is not (mw-r3lxnc9.36).
 - **Known facts that run out** are followed by the other open tables' probably-known facts; between askings each known fact comes once, then a fact already in for today, then a known one again, never twice running (mw-r3lxnc9.34).
 - **In the check** there are no dots and no "See the whole table". After the day's two sittings no check is asked: it waits for another day. A sitting he leaves puts no fact down and is not one of the two.
 - **The check is found by "Still there?" on the list.** The Math door says it too, but Home's Math tile opens Math itself and nothing links to the door yet (`docs/kestrel-home.md`, "not linked yet").

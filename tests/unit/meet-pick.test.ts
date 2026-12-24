@@ -6,10 +6,12 @@ import { TIMES } from '../../src/learn/maths/families';
 import {
   FAST_RULES,
   alike,
+  emptyMeets,
   factKey,
   knownBetween,
   marked,
   nextCard,
+  noteMeeting,
   pickNew,
   probablyKnown,
   sittingAnswered,
@@ -20,6 +22,7 @@ import {
   type RowMarks,
   type TableFamily,
 } from '../../src/learn/table-family';
+import { startCards } from '../../src/worlds/maths/learn-cards';
 
 /** The division family of table-family.test.ts, as far as a pick reads it: it does not commute. */
 const DIVIDE: TableFamily = {
@@ -148,6 +151,16 @@ describe('mw-r3lxnc9.36: a row marked known or nearly with no record is asked be
     // 3 x 4 marked known on ×3, with ×3 solid and ×4 not, is probably known on ×4 too. 3 x 3 was missed, so this table's own are too few and ×4 is read
     const facts = knownBetween(TIMES, 3, { records: { '3x3': record(false) }, marks: { '4': 'known' }, solid: [3], open: [3, 4], now: 0 });
     expect(facts).toEqual(unsure('0x3', '3x4', '0x4'));
+  });
+
+  it('is passed by while Learn teaches it: met, its row raised to nearly, and no record yet', () => {
+    // 3 x 7 was in for today an hour ago and waits for its check the next day
+    const now = 100 * 86_400_000;
+    const meets = noteMeeting(emptyMeets(), '3x7', { at: now - 3_600_000, way: 'plain', asks: 3, misses: 0, in: true });
+    const knows = { table: 3, records: {}, marks, solid: SOLID, open: [1, 2, 3, 5, 10], meets };
+    expect(knownBetween(TIMES, 3, { ...knows, now })).toEqual(unsure(...keys(0, 1, 2, 5, 10, 4)));
+    // and so in the sitting the cards start
+    expect(startCards(TIMES, knows, now)!.sitting.known).toEqual(unsure(...keys(0, 1, 2, 5, 10, 4)));
   });
 
   it('is among the known facts in a family that does not commute too', () => {
