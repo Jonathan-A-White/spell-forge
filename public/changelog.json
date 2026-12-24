@@ -1,5 +1,12 @@
 [
   {
+    "version": "0.2.102",
+    "date": "2026-12-24",
+    "story": "mw-r3lxnc9.15",
+    "kind": "new",
+    "text": "Learn teaches two new facts at a time, asks each one three times in between facts you know, and ends with a tick on the ones you got."
+  },
+  {
     "version": "0.2.101",
     "date": "2026-12-24",
     "story": "mw-r3lxnc9.6",
