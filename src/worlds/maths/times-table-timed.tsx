@@ -21,6 +21,7 @@ import type { MathsKeep } from './maths-store';
 import { markRows } from './table-path-store';
 import { MarkIcon } from './table-marks';
 import { drillMissedLabel } from './table-round';
+import { TABLE_FORM_LOOK } from './times-table-drill';
 import { TIME_ME_LABEL, TIME_ME_RULE, clockAway, otherFactor, roundWords, rowOf, secondsWords, yourBest, type TimedWords } from './times-tables-list';
 
 export interface TableTimedProps {
@@ -304,7 +305,7 @@ export function TableTimed({ family = TIMES, table, keep, facts, clock = () => p
         <span>{`${number} of ${round?.asks.length ?? 0}`}</span>
       </p>
       {phase === 'asking' && item && (
-        <form onSubmit={submit} className="sf-turn flex flex-col gap-3 p-3 rounded-xl bg-sf-surface border border-sf-border">
+        <form onSubmit={submit} className={TABLE_FORM_LOOK}>
           <DoForm
             key={drawn}
             item={item}

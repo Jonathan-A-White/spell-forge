@@ -54,6 +54,12 @@ export interface TableDrillProps {
 const TAP = { minHeight: 'var(--sf-tap-target-size)' } as const;
 const BUTTON = 'px-5 sf-control font-bold active:scale-[0.97] transition-transform disabled:opacity-50';
 
+/**
+ * The look of a times table's open question, Drill's and Time me's: narrow sides and close gaps (mw-r3lxnc9.27, mw-r3lxnc9.42). At 360 wide, Check and Not sure share a line and the tiles go
+ * five across, so what is under the tiles ends above Ask at 360x740. The paddings are important: .sf-turn's own is unlayered and would win.
+ */
+export const TABLE_FORM_LOOK = 'sf-turn flex flex-col gap-2 px-1.5! py-2! rounded-xl bg-sf-surface border border-sf-border';
+
 /** What the status line says: the answer just given, or why a tapped row does not open. `look` is the fact of a missed row: "Visualize it" opens on it (the picture draws the product, so the banner does not). */
 type Note = { text: string; mark?: Mark; look?: Fact };
 
@@ -163,8 +169,7 @@ export function TableDrill({ family = TIMES, table, keep, language = 'en', ringe
       <p className="text-sf-muted text-sm">Tap a row, then give the answer with the number tiles or say it.</p>
 
       {asked && drill.open !== null && (
-        /* Narrow sides and close gaps (mw-r3lxnc9.27): at 360 wide, Check and Not sure share a line and the tiles go five across, so "Hold to say it" ends above Ask at 360x740. */
-        <form ref={formRef} onSubmit={submit} className="sf-turn flex flex-col gap-2 px-1.5! py-2! rounded-xl bg-sf-surface border border-sf-border">
+        <form ref={formRef} onSubmit={submit} className={TABLE_FORM_LOOK}>
           <DoForm
             key={drill.open}
             item={drillItem(table, family.rows[places.indexOf(drill.open)], family)}
