@@ -330,3 +330,39 @@ for (const size of [
     expect(pageErrors).toEqual([]);
   });
 }
+
+/**
+ * A row open in Drill at 360x740 (mw-r3lxnc9.27): the form is brought to the top of the screen and the voice bar at its foot, "Hold to say it", is wholly in the window and above the Ask
+ * button, with no scroll of his own, on the first row of the ×12 table and on its longest question, 12 × 12.
+ */
+test('a Drill row open at 360x740 shows "Hold to say it" above the Ask button', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 740 });
+  await noTapGuard(page);
+  await page.goto('/spell-forge/');
+  await page.getByPlaceholder('Enter your name').fill('Rowan');
+  await page.getByRole('button', { name: 'Next' }).click();
+  await page.getByRole('button', { name: 'Start Forging!' }).click();
+  await leaveTheDoor(page);
+  await expect(page.getByRole('heading', { name: 'Hey, Rowan!' })).toBeVisible();
+  await keepTheTables(page);
+  await fromHome(page, 'times-tables');
+  await page.getByRole('button', { name: 'Drill the ×12 table' }).click();
+
+  // the second row in the young child's look too, whose hold bar is the tallest
+  for (const [label, age] of [['12 × 1', 'unknown'], ['12 × 12', 'young']]) {
+    await page.locator('[data-shell]').evaluate((shell, look) => shell.setAttribute('data-sf-age', look), age);
+    await page.getByTestId(`row-${label}`).getByRole('button').click();
+    const form = page.locator('form', { has: page.getByTestId('answer-zone') });
+    await expect(form).toContainText(`${label} = ?`);
+    const hold = form.getByRole('button', { name: 'Hold to say it' });
+    const ask = page.getByRole('button', { name: 'Ask the tutor' });
+    // the scroll to the form may still be moving: look until it holds
+    await expect(async () => {
+      const bar = (await hold.boundingBox())!;
+      const top = (await ask.boundingBox())!.y;
+      expect((await form.getByText(`${label} = ?`).boundingBox())!.y, `${label}: the question in the window`).toBeGreaterThanOrEqual(0);
+      expect(bar.y + bar.height, `${label}: "Hold to say it" ends above the Ask button`).toBeLessThanOrEqual(top);
+    }).toPass({ timeout: 10_000 });
+    await shot(page, `drill-open-360-${label === '12 × 1' ? 'first' : 'last'}`);
+  }
+});
