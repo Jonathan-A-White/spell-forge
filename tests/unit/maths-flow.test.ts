@@ -361,6 +361,70 @@ describe('proving on a fresh problem', () => {
   });
 });
 
+describe('the second asking a flow leaves owed (mw-g2cslw4.39)', () => {
+  /** A child placed at the times tables with ×4 open: a plain sitting asks ×4 facts. */
+  const atFours = async () => {
+    await placeAt({ store, keep, now: () => NOW }, 'times-tables');
+    await setOpenTables(keep, [4]);
+  };
+  const missOne = async (flow: MathsFlow): Promise<MathsQuestion> => {
+    const q = (await flow.question())!;
+    await flow.answer(wrongAnswerFor(q.item));
+    return q;
+  };
+
+  it('a flow made again asks it first, and counts nothing for it even when the seen ledger no longer holds it', async () => {
+    await atFours();
+    const missed = await missOne(flowOver());
+    const tries = (await keep.load()).tableTries;
+    const next = flowOver({ seed: 99 });
+    const again = (await next.question())!;
+    expect([again.nodeId, again.item.problem, again.repeat]).toEqual([missed.nodeId, missed.item.problem, true]);
+    await next.answer(rightOf(again));
+    expect((await keep.load()).tableTries).toEqual(tries);
+    expect((await keep.load()).again).toBeUndefined();
+  });
+
+  it('a second asking answered wrong is not owed a third time', async () => {
+    await atFours();
+    await missOne(flowOver());
+    await missOne(flowOver());
+    expect((await keep.load()).again).toBeUndefined();
+  });
+
+  it('a miss in the aimed round, left there, is asked first in the plain sitting', async () => {
+    await atFours();
+    const missed = await missOne(flowOver({ aim: { table: 4 } }));
+    const again = (await flowOver().question())!;
+    expect([again.item.problem, again.repeat]).toEqual([missed.item.problem, true]);
+  });
+
+  it('a miss that ends the aimed round is not owed', async () => {
+    await atFours();
+    const flow = flowOver({ aim: { table: 4 } });
+    await missOne(flow);
+    expect((await keep.load()).again).toBeDefined();
+    await flow.answer(rightOf((await flow.question())!)); // the second asking
+    await missOne(flow); // two misses of five: four right of five cannot be reached
+    expect(await flow.question()).toBeNull();
+    expect((await keep.load()).again).toBeUndefined();
+  });
+
+  it('a set ends when it is left: its miss is not owed', async () => {
+    await atFours();
+    await missOne(flowOver({ aim: { set: 'solid+frontier' } }));
+    expect((await keep.load()).again).toBeUndefined();
+  });
+
+  it('a table a grown-up has closed since is not asked', async () => {
+    await atFours();
+    await missOne(flowOver());
+    await setOpenTables(keep, [2]);
+    const q = (await flowOver().question())!;
+    expect([q.item.table, q.repeat]).toEqual([2, undefined]);
+  });
+});
+
 describe('due reviews', () => {
   it('comes back to a solid node when its review falls due', async () => {
     const flow = flowOver();
