@@ -1,0 +1,95 @@
+// src/worlds/maths/learn-keep.ts — What a sitting of Learn keeps and pays (docs/make-it-stick.md, decisions 2, 5 and 7; mw-r3lxnc9.16), every write in one place: a meeting for each
+// taught fact that was asked (meet-store.ts), the mark of a fact in for today raised to nearly (table-path-store.ts), a known fact asked cold written and paid as any answer is
+// (fact-store.ts, maths-earnings.ts) and the sitting itself. Teaching lowers nothing: no mark missed, no try for the table, and no record for a fact being taught. No React: the screen
+// says what was answered and when the sitting ended or was left.
+import { noteMeeting, standing, type Meeting, type Meets, type RoundsFamily, type RowMark, type SittingResult } from '../../learn/table-family';
+import type { MathsFamily } from '../../learn/maths';
+import { noteAnswers, type FactStore } from './fact-store';
+import { placeOf } from './learn-cards.ts';
+import { answerEarnings, endSitting, factChanged, heldNow, noteAnswered, payEarnings, type MathsEarn } from './maths-earnings';
+import type { MathsKeep } from './maths-store';
+import { changeMeets, type MeetStore } from './meet-store';
+import { markRows } from './table-path-store';
+
+/** Where a sitting of one table is kept, and who it pays. */
+export interface LearnStores {
+  family: MathsFamily;
+  /** The table the cards are of, and the tables he has: a fact's mark is on the row it was drawn as. */
+  table: number;
+  open: readonly number[];
+  keep: MathsKeep;
+  facts: FactStore;
+  meets: MeetStore;
+  earn?: MathsEarn;
+}
+
+/** A sitting as it ended, or, with `left`, as it stood when he left it. */
+export type KeptSitting = SittingResult & { left?: true };
+
+/**
+ * The meetings after a sitting at `now`: one for each taught fact that had an asking. A sitting he left counts against nothing: no fact of it is put down, and it is not one of
+ * the day's.
+ */
+export function meetsAfter(meets: Meets, family: Pick<RoundsFamily, 'picture'>, { facts, tired, left }: KeptSitting, now: number): Meets {
+  const way: Meeting['way'] = family.picture === 'array' ? 'coins' : 'plain';
+  const after = facts.reduce(
+    (kept, { fact, asks, misses, in: inToday, down }) =>
+      noteMeeting(kept, fact, { at: now, way, asks, misses, in: inToday, ...(down && !left ? { down: true } : {}), ...(tired ? { tired: true } : {}) }),
+    meets,
+  );
+  return left && after !== meets ? { ...after, sittings: meets.sittings } : after;
+}
+
+/** A known fact asked cold and right: written at once, a recalled right, and paid as any answer is. */
+export async function keepRight({ family, facts, earn }: LearnStores, fact: string, now: number): Promise<void> {
+  const [change] = await noteAnswers(facts, [{ fact, right: true, how: 'recalled' }], now, family);
+  if (change) payEarnings(earn, answerEarnings({ right: true, how: 'recalled', family, fact: factChanged(change) }));
+}
+
+/**
+ * What a sitting leaves when it ends or he leaves it: its meetings, the mark of each fact in for today raised to nearly, and, unless he was worn out, a recalled miss for each known
+ * fact he missed whose record holds a right for it.
+ */
+export async function keepSitting(stores: LearnStores, result: KeptSitting, now: number): Promise<void> {
+  const { family, table, open, keep, facts, meets } = stores;
+  if (result.facts.length > 0) await changeMeets(meets, (kept) => meetsAfter(kept, family, result, now));
+
+  const marks = new Map<number, Record<string, RowMark>>();
+  for (const { fact, in: inToday } of result.facts) {
+    if (!inToday) continue;
+    const place = placeOf(family, table, open, fact);
+    marks.set(place.table, { ...marks.get(place.table), [String(place.row)]: 'nearly' });
+  }
+  for (const [at, rows] of marks) await markRows(keep, at, rows, family);
+
+  const missed = result.tired ? [] : result.known.filter(({ right }) => !right);
+  if (missed.length === 0) return;
+  const records = (await facts.load()).facts;
+  const had = missed.filter(({ fact }) => standing(records[fact]) !== 'new');
+  if (had.length > 0) await noteAnswers(facts, had.map(({ fact }) => ({ fact, right: false, how: 'recalled' as const })), now, family);
+}
+
+/**
+ * The keeper of a screen's sittings, one after another: each answer the phone checked, then the sitting's end (or his leaving it). Its writes wait their turn, and the sitting is
+ * paid after them, so that nothing of a sitting is paid after its own earning. A write that fails loses that write, never the screen.
+ */
+export function sittingKeeper(stores: LearnStores): {
+  answered: (answer: { fact: string; cold: boolean; right: boolean }, now: number) => void;
+  over: (result: KeptSitting, now: number) => Promise<void>;
+} {
+  let held = heldNow();
+  let turn: Promise<void> = Promise.resolve();
+  const inTurn = (run: () => Promise<void> | void): Promise<void> => (turn = turn.then(run).catch(() => undefined));
+  return {
+    answered: ({ fact, cold, right }, now) => {
+      noteAnswered(held, right, now);
+      if (cold && right) void inTurn(() => keepRight(stores, fact, now));
+    },
+    over: (result, now) => {
+      const sitting = held;
+      held = heldNow();
+      void inTurn(() => keepSitting(stores, result, now));
+      return inTurn(() => endSitting(sitting, stores.earn, now));
+    },
+  };
+}
