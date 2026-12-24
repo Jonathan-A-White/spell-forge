@@ -1,6 +1,7 @@
 // features/steps/grown-ups.steps.ts: runs features/grown-ups.feature, the Grown-ups world. The PIN gate and the Licence section are
 // rendered on their own (the licence check and the device key are fakes: nothing here reaches the chain); Who is learning and Settings
-// are reached through the whole app in jsdom, as a child's phone reaches them; How is it going is drawn from progress it is handed.
+// are reached through the whole app in jsdom, as a child's phone reaches them; How is it going is drawn from progress it is handed, and the
+// times tables row from a fact store in memory and the meetings it reads off the phone.
 import '@testing-library/react/dont-cleanup-after-each';
 import { createElement } from 'react';
 import { afterAll, expect, vi } from 'vitest';
@@ -21,6 +22,10 @@ import { HowIsItGoing } from '../../src/worlds/grown-ups/HowIsItGoing';
 import { Licence } from '../../src/worlds/grown-ups/Licence';
 import { NOTHING_YET } from '../../src/worlds/grown-ups/describe-learner';
 import { spellingGraph } from '../../src/learn/spelling';
+import { TIMES } from '../../src/learn/maths';
+import { allFacts, emptyMeets, noteMeeting } from '../../src/learn/table-family';
+import { TimesTablesRow } from '../../src/worlds/grown-ups/times-tables-row';
+import { memoryFactStore, memoryKeep, storageMeetStore, type FactsKept } from '../../src/worlds/maths';
 import { storageGraphStore } from '../../src/worlds/spelling';
 import { leaveTheDoor } from '../../tests/support/leave-the-door';
 import { fromHome, homePlaceOf } from '../../tests/support/from-home';
@@ -139,8 +144,46 @@ const noLink = async (_ctx: unknown, line: string): Promise<void> => {
   expect(screen.queryByText(line)).toBeNull();
 };
 
+// --- the new facts Learn has taught ---
+
+const DAY = 86_400_000;
+let learnt: FactsKept = { facts: {}, times: {} };
+
+const learnHasTaught = async (_ctx: unknown, met: number, held: number, stuck: number): Promise<void> => {
+  const taughtAt = Date.now() - 10 * DAY;
+  let meets = emptyMeets();
+  learnt = { facts: {}, times: {} };
+  for (const [index, fact] of allFacts(TIMES).slice(0, Number(met)).entries()) {
+    const there = index < Number(held);
+    meets = noteMeeting(meets, fact, { at: taughtAt, way: 'coins', asks: 3, misses: 0, in: true, next: there ? 'held' : 'lost' });
+    const lastWhen = taughtAt + (index < Number(stuck) ? 8 : 1) * DAY;
+    learnt.facts[fact] = { last: [there], review: { step: 1, due: lastWhen + DAY, lastWhen, lapses: 0, rights: 1 } };
+  }
+  await storageMeetStore('p1', TIMES).save(meets);
+};
+
+const opensRow = async (_ctx: unknown, name: string): Promise<void> => {
+  render(createElement(TimesTablesRow, { profileId: 'p1', keep: memoryKeep(), facts: memoryFactStore(learnt) }));
+  fireEvent.click(screen.getByRole('button', { name: new RegExp(`^${name}`) }));
+};
+
+const sectionSays = async (_ctx: unknown, name: string, line: string): Promise<void> => {
+  const section = within(await screen.findByRole('region', { name }));
+  expect(section.getByText(line)).toBeInTheDocument();
+};
+
 describeFeature(feature, ({ Scenario, BeforeEachScenario }) => {
   BeforeEachScenario(freshPhone);
+
+  Scenario('AC1: Math: Times tables says how the new facts are going (mw-r3lxnc9.19)', ({ Given, When, Then, And }) => {
+    Given('a phone where Learn has taught {number} facts, {number} there the next day and {number} stuck', learnHasTaught);
+    When('the grown-up opens the row {string}', opensRow);
+    Then('the section {string} says {string}', sectionSays);
+    And('the section {string} also says {string}', sectionSays);
+    And('the section {string} ends with {string}', (_ctx, name: string, line: string) => {
+      expect(screen.getByRole('region', { name }).lastElementChild?.textContent).toBe(line);
+    });
+  });
 
   Scenario('AC1: The Grown-ups screen asks for a PIN the first time', ({ Given, When, Then }) => {
     Given('a phone that holds the profile {string}', holdProfile);

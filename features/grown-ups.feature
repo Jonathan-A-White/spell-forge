@@ -107,3 +107,10 @@ Feature: The Grown-ups world
     And "Settings" is tapped on Home
     And "About & Credits" is tapped in Settings
     Then the screen "About & Credits" is shown
+
+  Scenario: AC1: Math: Times tables says how the new facts are going (mw-r3lxnc9.19)
+    Given a phone where Learn has taught 14 facts, 11 there the next day and 6 stuck
+    When the grown-up opens the row "Math: Times tables"
+    Then the section "New facts" says "14 met. 11 were still there the next day."
+    And the section "New facts" also says "6 have stuck: right a week after he was last shown them."
+    And the section "New facts" ends with "He says each fact out loud and the phone does not listen. Sit by him for a sitting now and then."

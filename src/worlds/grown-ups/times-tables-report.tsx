@@ -3,14 +3,15 @@
 // time, the day), newest first, and how many of its 13 facts are fast. One line says how many facts are due for a check (a count a child never sees: it would be a debt).
 // "All the facts" opens the square of Story 23, and under it each fact to look at with its last five answers and its usual time. With Time me off no time is drawn (no best,
 // no round, no usual time) and the facts still are. It shows no product, and it reads what it is given: it loads and writes nothing. It is the report of any table family (its
-// `family`, the times tables when absent): its tables, rows and facts, named in its own words.
+// `family`, the times tables when absent): its tables, rows and facts, named in its own words. Under it all, once Learn has taught a fact, 'New facts' (new-facts.tsx).
 import { useState } from 'react';
 import { FACT_KEEP, TIMES, factLevel, type MathsFamily } from '../../learn/maths';
-import { allFacts, dueCount, tableFastCount } from '../../learn/table-family';
+import { allFacts, dueCount, tableFastCount, type Meets } from '../../learn/table-family';
 import { FactSquare, MAX_LOOK_AT } from '../maths/fact-square';
 import { LOOK_AGAIN_LABEL } from '../maths/fact-square-words';
 import { factLabel, lowerFirst, secondsWords } from '../maths/times-tables-list';
 import type { FactsKept, TimedRun } from '../maths';
+import { NewFacts } from './new-facts';
 
 export interface TimesTablesReportProps {
   /** The child's facts and the times of Time me (the fact store's value). */
@@ -23,6 +24,8 @@ export interface TimesTablesReportProps {
   now: number;
   /** The table family whose facts these are; the times tables when absent. */
   family?: MathsFamily;
+  /** The meetings with the facts Learn has taught; no 'New facts' when absent. */
+  meets?: Meets;
 }
 
 const TAP = { minHeight: 'var(--sf-tap-target-size)' } as const;
@@ -76,7 +79,7 @@ function TableTimes({ table, kept, family }: { table: number; kept: FactsKept; f
   );
 }
 
-export function TimesTablesReport({ kept, ticked, timing, now, family = TIMES }: TimesTablesReportProps) {
+export function TimesTablesReport({ kept, ticked, timing, now, family = TIMES, meets }: TimesTablesReportProps) {
   const [square, setSquare] = useState(false);
   const timed = timing ? ticked.filter((table) => kept.times[String(table)]?.best) : [];
   const looking = allFacts(family).filter((key) => factLevel(kept.facts[key]) === 'look-again').slice(0, MAX_LOOK_AT);
@@ -125,6 +128,7 @@ export function TimesTablesReport({ kept, ticked, timing, now, family = TIMES }:
           )}
         </div>
       )}
+      {meets && <NewFacts family={family} meets={meets} facts={kept.facts} />}
     </div>
   );
 }

@@ -8,6 +8,7 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import { TIMES, type MathsFamily, type SetPool } from '../../learn/maths';
+import type { Meets } from '../../learn/table-family';
 import {
   focusOf,
   setFocus,
@@ -16,6 +17,7 @@ import {
   setSetPool,
   setTiming,
   storageKeep,
+  storageMeetStore,
   timingOn,
   type FactStore,
   type FactsKept,
@@ -94,24 +96,25 @@ const idsOf = (family: MathsFamily) => (name: string): string => (family.id === 
 export function FamilyRow({ family, profileId, keep: givenKeep, facts: givenFacts, now = Date.now }: FamilyRowProps) {
   const keep = useMemo(() => givenKeep ?? storageKeep(profileId), [givenKeep, profileId]);
   const facts = useMemo(() => givenFacts ?? familyFactStore(family, profileId), [givenFacts, family, profileId]);
+  const meets = useMemo(() => storageMeetStore(profileId, family), [profileId, family]);
   const idOf = idsOf(family);
   const [open, setOpen] = useState(false);
   const [kept, setKept] = useState<MathsKept | null>(null);
-  const [record, setRecord] = useState<{ kept: FactsKept; at: number } | null>(null);
+  const [record, setRecord] = useState<{ kept: FactsKept; meets: Meets; at: number } | null>(null);
 
   useEffect(() => {
     if (!open) return undefined;
     let alive = true;
-    void Promise.all([keep.load(), facts.load()]).then(([loaded, all]) => {
+    void Promise.all([keep.load(), facts.load(), meets.load()]).then(([loaded, all, met]) => {
       if (!alive) return;
       setKept(loaded);
-      setRecord({ kept: all, at: now() });
+      setRecord({ kept: all, meets: met, at: now() });
     });
     return () => {
       alive = false;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the clock is read once when the row opens
-  }, [open, keep, facts]);
+  }, [open, keep, facts, meets]);
 
   const toggle = async (table: number) => {
     const now = (kept === null ? undefined : familyPartOf(kept, family).tables) ?? [];
@@ -210,7 +213,7 @@ export function FamilyRow({ family, profileId, keep: givenKeep, facts: givenFact
               />
             </div>
           )}
-          {kept !== null && record !== null && <TimesTablesReport family={family} kept={record.kept} ticked={ticked} timing={timingOn(kept)} now={record.at} />}
+          {kept !== null && record !== null && <TimesTablesReport family={family} kept={record.kept} ticked={ticked} timing={timingOn(kept)} now={record.at} meets={record.meets} />}
         </div>
       )}
     </section>

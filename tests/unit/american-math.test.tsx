@@ -122,6 +122,8 @@ describe('the shown text is American', () => {
     'src/worlds/grown-ups/where-to-start.tsx',
     'src/worlds/grown-ups/times-tables-row.tsx',
     'src/worlds/grown-ups/times-tables-report.tsx',
+    'src/worlds/grown-ups/new-facts.tsx',
+    'src/worlds/grown-ups/new-facts-words.ts',
     'src/worlds/maths/TimesTables.tsx',
     'src/worlds/maths/learn-cards.tsx',
     'src/worlds/maths/learn-cards.ts',
