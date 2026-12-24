@@ -14,6 +14,15 @@ the same story (CLAUDE.md, "Grind examples"). The vault sheet is pwa-best-practi
 | `maker-request` | a request to the makers | `src/features/requests` |
 | `spelling-items` | fresh words for a spelling pattern whose words he has all seen | `src/grist/spelling-items.ts`, `src/learn/fresh-store.ts` |
 
+<!-- toc -->
+
+- [tutor-talk: a times table from talk (mw-g2cslw4.7)](#tutor-talk-a-times-table-from-talk-mw-g2cslw47)
+- [spelling-items (Kestrel 20b)](#spelling-items-kestrel-20b)
+- [word-list: the sheet's heading and only its spelling words (mw-coyi5b9)](#word-list-the-sheets-heading-and-only-its-spelling-words-mw-coyi5b9)
+- [The shape of `expect`](#the-shape-of-expect)
+
+<!-- /toc -->
+
 ## tutor-talk: a times table from talk (mw-g2cslw4.7)
 
 The answer field `times_table` (an integer, 0 to 12) asks the front door to open that times table. It is set when he chooses a table or a times
