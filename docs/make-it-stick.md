@@ -36,6 +36,7 @@ His words (Postern general, 2026-12-23 14:13Z to 14:22Z, six messages), cut to t
 - [Lego pieces: learn-kit and Kestrel](#lego-pieces-learn-kit-and-kestrel)
 - [The numbers, in one constant](#the-numbers-in-one-constant)
 - [Build stories](#build-stories)
+  - [What has landed, and what changed on the way](#what-has-landed-and-what-changed-on-the-way)
 - [The team, and the argument against](#the-team-and-the-argument-against)
   - [The argument against, and what it changed](#the-argument-against-and-what-it-changed)
 - [What was challenged](#what-was-challenged)
@@ -647,6 +648,29 @@ The plan is `docs/make-it-stick.plan.json`: seventeen stories and a second demo,
 | 18 | `demo-make-it-stick` | the second demo: the tray, the second way, a fact that will not stick | S | 17 |
 
 Step 1 alone, already better: on ×3 he meets 3 × 3, 3 × 4 and 3 × 6 in place of 3 × 0, 3 × 1 and 3 × 2. It is a small gain, and the same three greet him at each visit until he tries them for real or step 8 lands. Step 3 is the first he will feel.
+
+### What has landed, and what changed on the way
+
+As of mw-r3lxnc9.20 (2026-12-24). **Steps 1 to 12 have landed**: steps 1 to 11 are mw-r3lxnc9.9 to mw-r3lxnc9.19, and step 12 is the walk, `tests/e2e/phone/make-it-stick.spec.ts`. **Steps 13 to 18 are not built** (the tray of coppers, build it, the comparison, rusty facts asked first, the ladder and the second demo). The demo that step 12 opens (mw-r3lxnc9.4) has not been held.
+
+Changed from this page on the way, as built:
+
+- **The mend has no picture.** Screen 4 draws the tray; the card shows the fact, the speaker, "Tap it in." and the pad. Each digit is checked as it is tapped, and a wrong one clears the box. A second miss is not drawn another way, since there is one way.
+- **The first look is still gold coins**, all there at once: no count-along, no turn of the tray, until step 13.
+- **The tick stays at least a second**, also where the phone's line ends at once (no speech, sound off).
+- **The dots sit in the heading's row.** The line of a fact put down takes the place of "See the whole table" on that one card. The tomorrow line is shown only when a fact is in for today. "Try them for real" and "3 more" are gone.
+- **A row marked missed is not "probably known"**, though its twin table is solid (mw-r3lxnc9.28).
+- **Known facts that run out** are followed by the other open tables' probably-known facts; between askings each known fact comes once, then a fact already in for today, then a known one again, never twice running (mw-r3lxnc9.34).
+- **In the check** there are no dots and no "See the whole table". After the day's two sittings no check is asked: it waits for another day. A sitting he leaves puts no fact down and is not one of the two.
+- **The check is found by "Still there?" on the list.** The Math door says it too, but Home's Math tile opens Math itself and nothing links to the door yet (`docs/kestrel-home.md`, "not linked yet").
+- **Grown-ups** says only "N met." until one of them has had its next day.
+- **`MEET_RULES`** holds five numbers the table below does not list: `apart`, `lostBack`, `putDownBack`, `meetingsKept`, `hourMs`.
+
+Not yet as this page says, found by the walk (reported on mw-r3lxnc9.20, not changed here):
+
+- The look card and the flipped card have no speaker button (screens 1 and 2, and decision 10's "the speaker is always in sight"): a tap on the card says it.
+- The line he earned at a sitting's end is shown and not spoken (decision 10: every line drawn is also spoken).
+- The heading's ‹ is narrower than the tap target (the walk holds it to the height alone).
 
 Later stories, not in the plan, each waiting on a word:
 
