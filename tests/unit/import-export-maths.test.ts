@@ -1,10 +1,10 @@
 // A backup of a child holds what the app keeps for them in localStorage (maths and spelling path), and a restore on a new
-// phone gives it back (mw-r3lxnc9.6).
+// phone gives it back (mw-r3lxnc9.6). The same for the Dexie rows of what a child has earned (mw-r3lxnc9.32).
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { db } from '../../src/data/db';
-import { exportProfile, importProfile, parseExportJson } from '../../src/data/import-export';
+import { BACKED_UP_TABLES, LEFT_OUT_TABLES, exportProfile, importProfile, parseExportJson } from '../../src/data/import-export';
 import { profileRepo, wordListRepo } from '../../src/data/repositories';
-import type { ExportPayload, ImportStrategy } from '../../src/contracts/types';
+import type { CoinTransaction, CompletedCreature, ExportPayload, ImportStrategy, ThemeProgress } from '../../src/contracts/types';
 
 const STRATEGIES: ImportStrategy[] = ['merge', 'replace'];
 
@@ -178,5 +178,129 @@ describe('a backup of a child holds their maths and their spelling path', () => 
     });
 
     await expect(importProfile(file, 'merge')).rejects.toThrow('blocked');
+  });
+});
+
+const EARNED = ['completedCreatures', 'themeProgress', 'coinTransactions'] as const;
+
+const AT = new Date('2026-12-01T10:00:00.000Z');
+
+/** One row of each earned table for a child, as the app keeps them; `tag` tells two sets apart. */
+async function earn(profileId: string, tag: string): Promise<void> {
+  await db.completedCreatures.add({
+    id: `creature-${tag}`, profileId, themeId: 'dragon-forge', name: 'Ember', completedAt: AT, totalBlocksUsed: 20, level: 3, rarity: 'rare',
+    appearance: { bodyShape: 1, primaryColor: 2, accentColor: 3, eyes: 4, mouth: 1, extra: 2 }, packId: 'pack-1',
+  });
+  await db.themeProgress.add({ id: `${profileId}:${tag}`, profileId, themeId: tag, totalProgress: 7, updatedAt: AT });
+  await db.coinTransactions.add({
+    id: `coin-${tag}`, profileId, amount: 5, reason: 'mastered', description: 'cat', createdAt: AT, subject: 'spelling', source: `word:${tag}`,
+  });
+}
+
+const earned = async (): Promise<Record<string, unknown[]>> =>
+  Object.fromEntries(await Promise.all(EARNED.map(async (name) => [name, await db.table(name).orderBy('id').toArray()] as const)));
+
+describe('a backup of a child holds what they have earned', () => {
+  it.each(STRATEGIES)('a restore on an empty database reads back the same rows, dates as dates (%s)', async (strategy) => {
+    await earn(id, 'one');
+    const before = await earned();
+    const file = asFile(await exportProfile(id));
+    await newPhone();
+
+    await importProfile(file, strategy);
+
+    expect(await earned()).toEqual(before);
+    expect((await db.completedCreatures.get('creature-one'))?.completedAt).toBeInstanceOf(Date);
+    expect((await db.themeProgress.get(`${id}:one`))?.updatedAt).toBeInstanceOf(Date);
+    expect((await db.coinTransactions.get('coin-one'))?.createdAt).toBeInstanceOf(Date);
+  });
+
+  it('merge adds no second copy of a row on the phone, and leaves the phone’s other rows', async () => {
+    await earn(id, 'one');
+    const file = asFile(await exportProfile(id));
+    await earn(id, 'since');
+    await earn('another-child', 'theirs');
+    const onPhone = await earned();
+
+    await importProfile(file, 'merge');
+    await importProfile(file, 'merge');
+
+    expect(await earned()).toEqual(onPhone);
+  });
+
+  it('replace takes away this child’s rows the backup does not hold, and no other child’s', async () => {
+    await earn('another-child', 'theirs');
+    await earn(id, 'one');
+    const file = asFile(await exportProfile(id));
+    const inBackup = await earned();
+    await earn(id, 'since');
+
+    await importProfile(file, 'replace');
+
+    expect(await earned()).toEqual(inBackup);
+  });
+
+  it('replace with a backup of a child who had earned nothing takes away what was earned since', async () => {
+    const file = asFile(await exportProfile(id));
+    await earn(id, 'since');
+
+    await importProfile(file, 'replace');
+
+    expect(await earned()).toEqual({ completedCreatures: [], themeProgress: [], coinTransactions: [] });
+  });
+
+  it.each(STRATEGIES)('writes no row of another child from the file (%s)', async (strategy) => {
+    await earn('another-child', 'theirs');
+    const theirs = await earned();
+    const file = asFile(await exportProfile(id));
+    file.completedCreatures = theirs.completedCreatures.map((row) => ({ ...(row as CompletedCreature), name: 'from the file' }));
+    file.themeProgress = theirs.themeProgress.map((row) => ({ ...(row as ThemeProgress), totalProgress: 99 }));
+    file.coinTransactions = theirs.coinTransactions.map((row) => ({ ...(row as CoinTransaction), amount: 99 }));
+
+    await importProfile(file, strategy);
+
+    expect(await earned()).toEqual(theirs);
+  });
+
+  it.each(STRATEGIES)('a backup made before this touches none of these tables (%s)', async (strategy) => {
+    await wordListRepo.create({
+      profileId: id, name: 'L', language: 'en', testDate: null, createdAt: new Date(), source: 'manual', active: true, archived: false,
+    });
+    const file = asFile(await exportProfile(id));
+    for (const name of EARNED) delete file[name];
+    await earn(id, 'one');
+    await earn('another-child', 'theirs');
+    const onPhone = await earned();
+
+    const result = await importProfile(file, strategy);
+
+    expect(result.profileId).toBe(id);
+    expect(await wordListRepo.getByProfileId(id)).toHaveLength(1);
+    expect(await earned()).toEqual(onPhone);
+  });
+});
+
+describe('no table is forgotten by the backup', () => {
+  // db.tables is Dexie's own reading of the stores map in src/data/db.ts.
+  const tables = db.tables.map((table) => table.name).sort();
+
+  it('every table is in the backup or in the list of those left out, each with its reason', () => {
+    expect([...Object.keys(BACKED_UP_TABLES), ...Object.keys(LEFT_OUT_TABLES)].sort()).toEqual(tables);
+    for (const reason of Object.values(LEFT_OUT_TABLES)) expect(reason.trim()).not.toBe('');
+  });
+
+  it('a child’s row in every table named as backed up comes back from a backup file', async () => {
+    const kept = Object.keys(BACKED_UP_TABLES).filter((name) => name !== 'profiles');
+    for (const name of kept) {
+      // One row with every date and word field the export or the restore reads; each table keeps it under its own key.
+      await db.table(name).put({ id: `row-${name}`, profileId: id, text: 'cat', createdAt: AT, startedAt: AT, testDate: AT });
+    }
+    const file = asFile(await exportProfile(id));
+    await newPhone();
+
+    await importProfile(file, 'replace');
+
+    expect(await db.profiles.get(id)).toBeDefined();
+    for (const name of kept) expect(await db.table(name).where('profileId').equals(id).count(), name).toBe(1);
   });
 });
