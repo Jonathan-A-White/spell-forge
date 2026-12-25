@@ -418,20 +418,22 @@ export function MathsWorld({ flow: given, profileId, report, language = 'en', pi
   return (
     <div className="min-h-screen bg-sf-bg p-4">
       <div className="max-w-lg mx-auto">
-        {/* in a set the place joins the row, and the gaps close up so that the selector still fits one line at a phone's width; the arrow's
-            tap target then lies a little over the heading's start (relative keeps those taps the arrow's), so it takes no more of the row (mw-r3lxnc9.62) */}
+        {/* in a set the place stands on a small line under the heading, so it takes no width from the selector; the gaps close up too, so that the selector still ends inside a 360 px
+            window: the arrow's tap target then lies a little over the heading's start (relative keeps those taps the arrow's) (mw-r3lxnc9.62, mw-r3lxnc9.68) */}
         <div className={`flex items-center ${place === null ? 'gap-2' : 'gap-1'} mb-4`}>
           {onBack && (
             <button onClick={onBack} className={`sf-tap-both px-3 -ml-3 ${place === null ? '' : 'relative -mr-3'} rounded-lg text-sf-muted hover:text-sf-secondary`} aria-label="Go back">
               &larr;
             </button>
           )}
-          <h1 className="text-sf-heading text-xl font-bold">{tableAim ? makeSolidLabel(tableAim.table, family) : redAim ? REDS_TITLE : MATHS_SCREEN_NAME}</h1>
-          {place !== null && setNow !== null && (
-            <span data-testid="set-place" className="text-sf-muted text-xs whitespace-nowrap">
-              {placeLabel(place, setNow.size)}
-            </span>
-          )}
+          <div>
+            <h1 className="text-sf-heading text-xl font-bold">{tableAim ? makeSolidLabel(tableAim.table, family) : redAim ? REDS_TITLE : MATHS_SCREEN_NAME}</h1>
+            {place !== null && setNow !== null && (
+              <span data-testid="set-place" className="block text-sf-muted text-xs whitespace-nowrap">
+                {placeLabel(place, setNow.size)}
+              </span>
+            )}
+          </div>
           {action && <div className="ml-auto">{action}</div>}
         </div>
 

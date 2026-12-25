@@ -28,7 +28,7 @@ async function fitsThePhone(page: Page): Promise<void> {
  * selector's two buttons share one band, a tap target tall. Math's first question is a random one and a tall one (a number pad, a voice bar) scrolls inside the Shell's scroll box,
  * so that box having nothing to scroll is not the claim.
  */
-async function selectorIsInTheHeadingRow(page: Page): Promise<void> {
+async function selectorIsInTheHeadingRow(page: Page, width = 390): Promise<void> {
   const heights = await page.evaluate(() => ({ window: window.innerHeight, page: document.documentElement.scrollHeight, body: document.body.scrollHeight }));
   expect(heights.page).toBe(heights.window);
   expect(heights.body).toBe(heights.window);
@@ -43,7 +43,7 @@ async function selectorIsInTheHeadingRow(page: Page): Promise<void> {
   expect(Math.abs(buttons[0] - buttons[1])).toBeLessThanOrEqual(1);
   expect(group.height).toBeLessThanOrEqual(64);
   // inside the page's own padding (16px each side), not over its edge
-  expect(group.x + group.width).toBeLessThanOrEqual(390 - 16);
+  expect(group.x + group.width).toBeLessThanOrEqual(width - 16);
 }
 
 /** A table's strip is inside its row's box and one line high: every cell and the end marks sit in one band, a cell tall. */
@@ -591,4 +591,63 @@ test('a Time me question at 360x740 shows Undo and Clear above the Ask button', 
   await page.locator('[data-shell]').evaluate((shell) => shell.setAttribute('data-sf-age', 'young'));
   await timedFormIsAboveAsk(page, 'a three-digit answer, young');
   await shot(page, 'times-tables-time-me-360-three-digits');
+});
+
+/** Nothing runs sideways, neither the page nor the Shell's scroll box (which would hide it from the page's own width), and the arrow and the selector's buttons are each a tap target both ways. */
+async function headingRowFits360(page: Page): Promise<void> {
+  await selectorIsInTheHeadingRow(page, 360);
+  const widths = await page.evaluate(() => {
+    const box = document.querySelector('[data-scroll-box]')!;
+    return { window: window.innerWidth, page: document.documentElement.scrollWidth, body: document.body.scrollWidth, over: box.scrollWidth - box.clientWidth };
+  });
+  expect(widths.window).toBe(360);
+  expect(widths.page).toBeLessThanOrEqual(360);
+  expect(widths.body).toBeLessThanOrEqual(360);
+  expect(widths.over).toBeLessThanOrEqual(0);
+  const tap = await page.evaluate(() => parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--sf-tap-target-size')) || 48);
+  const controls = [page.getByRole('button', { name: 'Go back' }), page.getByRole('button', { name: 'All math' }), page.getByRole('button', { name: 'Times tables' })];
+  for (const control of controls) {
+    const box = (await control.boundingBox())!;
+    expect(box.width).toBeGreaterThanOrEqual(tap);
+    expect(box.height).toBeGreaterThanOrEqual(tap);
+  }
+}
+
+test('a set at 360x740: the focus selector is inside the page on the start card, at "1 of 10" and at "10 of 10"', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 740 });
+  const pageErrors: string[] = [];
+  page.on('pageerror', (error) => pageErrors.push(error.message));
+  await noTapGuard(page);
+
+  await page.goto('/spell-forge/');
+  await expect(page.getByRole('heading', { name: 'Welcome to Kestrel!' })).toBeVisible();
+  await page.getByPlaceholder('Enter your name').fill('Rowan');
+  await page.getByRole('button', { name: 'Next' }).click();
+  await page.getByRole('button', { name: 'Start Forging!' }).click();
+  await leaveTheDoor(page);
+  await expect(page.getByRole('heading', { name: 'Hey, Rowan!' })).toBeVisible();
+  await keepTheAimedTables(page);
+
+  // --- The start card ---
+  await fromHome(page, 'math');
+  await page.getByRole('button', { name: 'Times tables' }).click();
+  await expect(page.getByText('10 questions')).toBeVisible();
+  await headingRowFits360(page);
+
+  // --- The set: "1 of 10", then "Not sure" up to "10 of 10", the widest the place gets ---
+  await page.getByRole('button', { name: 'Start' }).click();
+  const place = page.getByTestId('set-place');
+  await expect(place).toHaveText('1 of 10');
+  await headingRowFits360(page);
+  await shot(page, 'times-tables-set-360');
+  for (let i = 0; i < 40 && (await place.innerText()) !== '10 of 10'; i += 1) {
+    await page.getByRole('button', { name: 'Not sure' }).click();
+    await page.getByRole('button', { name: 'Next' }).click();
+    await expect(page.getByRole('button', { name: 'Not sure' })).toBeVisible();
+  }
+  await expect(place).toHaveText('10 of 10');
+  await headingRowFits360(page);
+  await shot(page, 'times-tables-set-360-last');
+
+  expect(pageErrors).toEqual([]);
 });
