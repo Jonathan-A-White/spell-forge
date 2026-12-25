@@ -227,6 +227,31 @@ describe('mw-r3lxnc9.36: a row marked known or nearly with no record is asked be
   });
 });
 
+describe('mw-r3lxnc9.60: a met fact with no record is not asked between as a probably-known one', () => {
+  const now = 100 * 86_400_000;
+  /** Met an hour ago and waiting for its check the next day: no record yet. */
+  const met = (fact: string) => noteMeeting(emptyMeets(), fact, { at: now - 3_600_000, way: 'plain', asks: 3, misses: 0, in: true });
+
+  it('is not among the known facts though its twin table is solid', () => {
+    // 2 x 3 was met, and ×2 turned solid before its check: its row on ×3 is unmarked, or raised to nearly by the sitting
+    for (const marks of [{}, { '2': 'nearly' }] as RowMarks[]) {
+      const knows = { table: 3, records: {}, marks, solid: SOLID, open: [1, 2, 3, 5, 10], meets: met('2x3') };
+      const facts = knownBetween(TIMES, 3, { ...knows, now }).map(({ fact }) => fact);
+      expect(facts).not.toContain('2x3');
+      expect(facts).toContain('1x3');
+    }
+  });
+
+  it('is not among the facts of other tables that fill in', () => {
+    // ×1 alone solid: ×3 has too few of its own, so 1 x 4 of the ×4 table fills in unless it is being taught
+    const knows = { table: 3, records: {}, solid: [1], open: [1, 2, 3, 4], now };
+    expect(knownBetween(TIMES, 3, knows).map(({ fact }) => fact)).toContain('1x4');
+    const facts = knownBetween(TIMES, 3, { ...knows, meets: met('1x4') }).map(({ fact }) => fact);
+    expect(facts).not.toContain('1x4');
+    expect(facts).toContain('0x4');
+  });
+});
+
 describe('AC3: all too alike', () => {
   it('takes the lowest score alone when every candidate is passed over', () => {
     expect(pick({ marks: allBut(7, 8), learning: keys(4), count: 2 })).toEqual([7]);

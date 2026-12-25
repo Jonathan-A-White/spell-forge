@@ -130,7 +130,7 @@ export interface BetweenOptions {
   /** The tables he has. */
   open: readonly number[];
   now: number;
-  /** What is kept of the sittings of new facts; none when absent. A fact it has met and that has no record is still being taught. */
+  /** What is kept of the sittings of new facts; none when absent. A fact it has met and that has no record is still being taught, and is not asked as known. */
   meets?: Meets;
 }
 
@@ -139,8 +139,9 @@ export interface BetweenOptions {
  * facts, so that none is left as a hole, not sure since nothing is kept of them; then the facts at know it or fast of every open table, those due for
  * review first and after them the ones answered longest ago, sure. This table's rows marked known or nearly that have no record (no new facts, so never
  * taught) come in after the first `tiredAt` of those sure ones, not sure either. When all these are fewer than a sitting of the most facts asks for,
- * the probably-known facts of the other tables he has follow (0 × 1, 0 × 2 …), not sure, so that one fact is not asked again and again. A marked row
- * whose fact Learn has met is passed by: with no record it is still being taught, and the meeting is what raised its row to nearly.
+ * the probably-known facts of the other tables he has follow (0 × 1, 0 × 2 …), not sure, so that one fact is not asked again and again. A fact Learn
+ * has met and keeps no record of is still being taught, so it is passed by wherever it would come from: probably known, or marked (the meeting is what
+ * raised its row to nearly).
  */
 export function knownBetween(family: TableFamily, table: number, { records, marks, tableMarks, solid, open, now, meets }: BetweenOptions): KnownAsk[] {
   // by key, so that a fact missed on this table is not let in again as its twin of another table
@@ -151,7 +152,8 @@ export function knownBetween(family: TableFamily, table: number, { records, mark
     family.rows
       .filter((row) => probablyKnown(family, t, row, { records, solid, marks: tableMarks?.[String(t)], tableMarks }))
       .map((row) => factKey(family, t, row))
-      .filter((fact) => !missed.has(fact));
+      // nor one Learn has met: probably known means no record, so it is still being taught
+      .filter((fact) => !missed.has(fact) && !meets?.facts[fact]);
   const unmet = [...new Set(unmetOf(table))];
   const marked = family.rows
     .filter((row) => (marks?.[String(row)] ?? 'missed') !== 'missed')
