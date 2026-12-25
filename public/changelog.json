@@ -1,5 +1,12 @@
 [
   {
+    "version": "0.2.127",
+    "date": "2026-12-25",
+    "story": "mw-r3lxnc9.65",
+    "kind": "fixed",
+    "text": "On phones with three buttons at the bottom, screens no longer leave an empty strip above them."
+  },
+  {
     "version": "0.2.125",
     "date": "2026-12-25",
     "story": "mw-r3lxnc9.62",
