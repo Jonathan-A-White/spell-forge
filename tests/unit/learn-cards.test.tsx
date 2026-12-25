@@ -51,12 +51,29 @@ const kept = (rows?: Record<string, RowMark>): MathsKept => ({ placement: null, 
 let said: string[];
 const speak = async (line: string): Promise<void> => void said.push(line);
 
+/**
+ * The button of that name, by its label or else its words, or null; two of a name are an error, as with getByRole. The taps of a sitting go through here:
+ * getByRole works out the roles and styles of the whole page at each call, which was nearly all of this file's time (mw-r3lxnc9.43). An assertion about
+ * what a screen offers still asks by role.
+ */
+const buttonNamed = (name: string, root: ParentNode = document.body): HTMLElement | null => {
+  const found = [...root.querySelectorAll<HTMLElement>('button, [role="button"]')].filter(
+    (button) => (button.getAttribute('aria-label') ?? button.textContent?.trim()) === name && !button.closest('[hidden], [inert], [aria-hidden="true"]'),
+  );
+  if (found.length > 1) throw new Error(`${found.length} buttons named ${name}`);
+  return found[0] ?? null;
+};
+const theButton = (name: string, root?: ParentNode): HTMLElement => {
+  const found = buttonNamed(name, root);
+  if (!found) throw new Error(`no button named ${name}`);
+  return found;
+};
 const tap = async (name: string): Promise<void> => {
-  await act(async () => void fireEvent.click(screen.getByRole('button', { name })));
+  await act(async () => void fireEvent.click(theButton(name)));
 };
 /** Taps a Learn button once the list is drawn. The wait is outside act(), which would hold the draw back. */
 const openLearn = async (name: string): Promise<void> => {
-  await screen.findByRole('button', { name });
+  await waitFor(() => theButton(name));
   await tap(name);
 };
 const card = (): HTMLElement => screen.getByTestId('learn-card');
@@ -76,7 +93,7 @@ const answerTo = (fact: string): string => {
   return String(sign === '×' ? Number(a) * Number(b) : Number(a) - Number(b));
 };
 const typeIn = async (digits: string): Promise<void> => {
-  for (const name of digits) await act(async () => void fireEvent.click(within(screen.getByRole('group', { name: 'Number pad' })).getByRole('button', { name })));
+  for (const name of digits) await act(async () => void fireEvent.click(theButton(name, document.querySelector('[role="group"][aria-label="Number pad"]')!)));
 };
 /** A right answer on the pad, and the tap on the card that moves on at once. */
 const rightOnThePad = async (): Promise<void> => {
@@ -100,8 +117,8 @@ const learn = async (rows?: Record<string, RowMark>, keep = memoryKeep(kept(rows
 const getIt = async (): Promise<void> => {
   if (screen.queryByText('Tap it in.')) return tapItIn();
   if (onThePad()) return rightOnThePad();
-  if (screen.queryByRole('button', { name: 'My turn' })) await tap('My turn');
-  if (screen.queryByRole('button', { name: 'Flip' })) await tap('Flip');
+  if (buttonNamed('My turn')) await tap('My turn');
+  if (buttonNamed('Flip')) await tap('Flip');
   await tap('I got it');
 };
 const isOver = (): boolean => screen.queryByTestId('learn-over') !== null;
