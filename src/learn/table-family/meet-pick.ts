@@ -29,18 +29,29 @@ export function alike(family: TableFamily, a: string, b: string): number {
   return (shared * (shared - 1)) / 2;
 }
 
+/** Every table's marks, by the table's number as text and then the row's: none for a table or a row never answered. */
+export type TableMarks = Readonly<Record<string, Readonly<Record<string, RowMark | undefined>> | undefined>>;
+
+/**
+ * Is a row of a table red on the other table of its fact (there the table is the row), in a family that commutes? 3 × 2 and 2 × 3 are one fact,
+ * so a red square on either table is red for both.
+ */
+function redOnTwin(family: TableFamily, table: number, row: number, tableMarks?: TableMarks): boolean {
+  return family.commutes && tableMarks?.[String(row)]?.[String(table)] === 'missed';
+}
+
 /**
  * Is a row of a table a fact he probably knows, though nothing is kept of it? It has no record, its row is not marked 'missed' (in the table's
- * `marks`), and its other table (the row's, in a family that commutes) is solid, or is not in the order tables open in (3 × 0: a rule, not a
- * memory). A family that does not commute has no other table.
+ * `marks`, or on its other table in `tableMarks`), and its other table (the row's, in a family that commutes) is solid, or is not in the order
+ * tables open in (3 × 0: a rule, not a memory). A family that does not commute has no other table.
  */
 export function probablyKnown(
   family: TableFamily,
   table: number,
   row: number,
-  { records, solid, marks }: { records: FactRecords; solid: readonly number[]; marks?: Readonly<Record<string, RowMark | undefined>> },
+  { records, solid, marks, tableMarks }: { records: FactRecords; solid: readonly number[]; marks?: Readonly<Record<string, RowMark | undefined>>; tableMarks?: TableMarks },
 ): boolean {
-  if (!family.commutes || records[factKey(family, table, row)] || marks?.[String(row)] === 'missed') return false;
+  if (!family.commutes || records[factKey(family, table, row)] || marks?.[String(row)] === 'missed' || redOnTwin(family, table, row, tableMarks)) return false;
   return solid.includes(row) || !family.order.includes(row);
 }
 
@@ -49,6 +60,8 @@ export interface PickOptions {
   records: FactRecords;
   /** The table's marks, by the row's number as text: none for a row never answered. */
   marks: Readonly<Record<string, RowMark | undefined>>;
+  /** Every table's marks, for the other table of each fact; none when absent. */
+  tableMarks?: TableMarks;
   /** The tables that are solid. */
   solid: readonly number[];
   /** The keys of the facts still being learned: none of them is picked, and a pick is kept unlike them. */
@@ -71,15 +84,15 @@ interface Scored {
 
 /**
  * The rows of a table to teach, in the order picked. The candidates are its facts that are new or to be looked at again, whose row has no mark or
- * 'missed', and that are not probably known. One at a time: a fact to look at again before a new one, then the lowest score, then the earlier row. A
+ * 'missed' (or is red on the other table, whatever its mark here), and that are not probably known. One at a time: a fact to look at again before a new one, then the lowest score, then the earlier row. A
  * pick may hold fewer than `count`; only when every candidate is too alike is the best of them taken, alone.
  */
-export function pickNew(family: TableFamily, table: number, { records, marks, solid, learning, count, alikeMost }: PickOptions): number[] {
+export function pickNew(family: TableFamily, table: number, { records, marks, tableMarks, solid, learning, count, alikeMost }: PickOptions): number[] {
   const candidates = family.rows.flatMap((row) => {
     const key = factKey(family, table, row);
     const level = factLevel(records[key]);
-    const open = (level === 'new' || level === 'look-again') && (marks[String(row)] ?? 'missed') === 'missed';
-    if (!open || learning.includes(key) || probablyKnown(family, table, row, { records, solid, marks })) return [];
+    const open = (level === 'new' || level === 'look-again') && ((marks[String(row)] ?? 'missed') === 'missed' || redOnTwin(family, table, row, tableMarks));
+    if (!open || learning.includes(key) || probablyKnown(family, table, row, { records, solid, marks, tableMarks })) return [];
     return [{ row, key, rank: level === 'look-again' ? 0 : 1 }];
   });
   const picked: number[] = [];
@@ -110,6 +123,8 @@ export interface BetweenOptions {
    * record is, though not sure, unless `meets` says it is being taught.
    */
   marks?: Readonly<Record<string, RowMark | undefined>>;
+  /** Every table's marks: a fact red on either of its tables is not asked as one he knows unless it has a record. None when absent. */
+  tableMarks?: TableMarks;
   /** The tables that are solid. */
   solid: readonly number[];
   /** The tables he has. */
@@ -127,12 +142,14 @@ export interface BetweenOptions {
  * the probably-known facts of the other tables he has follow (0 × 1, 0 × 2 …), not sure, so that one fact is not asked again and again. A marked row
  * whose fact Learn has met is passed by: with no record it is still being taught, and the meeting is what raised its row to nearly.
  */
-export function knownBetween(family: TableFamily, table: number, { records, marks, solid, open, now, meets }: BetweenOptions): KnownAsk[] {
+export function knownBetween(family: TableFamily, table: number, { records, marks, tableMarks, solid, open, now, meets }: BetweenOptions): KnownAsk[] {
   // by key, so that a fact missed on this table is not let in again as its twin of another table
-  const missed = new Set(family.rows.filter((row) => marks?.[String(row)] === 'missed').map((row) => factKey(family, table, row)));
+  const missed = new Set(
+    family.rows.filter((row) => marks?.[String(row)] === 'missed' || redOnTwin(family, table, row, tableMarks)).map((row) => factKey(family, table, row)),
+  );
   const unmetOf = (t: number): string[] =>
     family.rows
-      .filter((row) => probablyKnown(family, t, row, { records, solid }))
+      .filter((row) => probablyKnown(family, t, row, { records, solid, marks: tableMarks?.[String(t)], tableMarks }))
       .map((row) => factKey(family, t, row))
       .filter((fact) => !missed.has(fact));
   const unmet = [...new Set(unmetOf(table))];
@@ -140,7 +157,7 @@ export function knownBetween(family: TableFamily, table: number, { records, mark
     .filter((row) => (marks?.[String(row)] ?? 'missed') !== 'missed')
     .map((row) => factKey(family, table, row))
     // a fact both probably known and marked keeps its place among the probably known
-    .filter((fact) => !records[fact] && !meets?.facts[fact] && !unmet.includes(fact));
+    .filter((fact) => !records[fact] && !meets?.facts[fact] && !unmet.includes(fact) && !missed.has(fact));
   const had = [...new Set(open.flatMap((t) => factsOfTable(family, t)))]
     .flatMap((fact) => {
       const known = records[fact];
