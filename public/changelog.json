@@ -1,5 +1,12 @@
 [
   {
+    "version": "0.2.125",
+    "date": "2026-12-25",
+    "story": "mw-r3lxnc9.62",
+    "kind": "fixed",
+    "text": "The back arrow is now big enough to tap easily on every screen."
+  },
+  {
     "version": "0.2.124",
     "date": "2026-12-25",
     "story": "mw-r3lxnc9.60",
