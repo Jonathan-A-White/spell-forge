@@ -479,6 +479,12 @@ describe('AC2: which facts', () => {
     expect(factOn()).toBe('3 × 2');
   });
 
+  it('a row red on the other table of its fact is one of them, though that table is solid (mw-r3lxnc9.43)', async () => {
+    const keep = memoryKeep({ placement: null, tries: {}, tables: [1, 2, 3], tableTries: { '2': YES }, tablePath: { '2': { rows: { '3': 'missed' } }, '3': { rows: allBut(2) } } });
+    await learn(undefined, keep);
+    expect(factOn()).toBe('3 × 2');
+  });
+
   it('none left opens the whole table, with no way to cards there are none of', async () => {
     await learn(allBut());
     expect(within(screen.getByRole('list', { name: 'The 3 times table' })).getAllByRole('listitem')).toHaveLength(13);

@@ -273,7 +273,7 @@ export function TableFamilyScreen({ family, profileId, keep: givenKeep, facts: g
           <Learn
             family={family}
             table={at.table}
-            path={paths[tableKey(family, at.table)] ?? {}}
+            paths={paths}
             records={records}
             levels={levels}
             lit={at.lit}
@@ -490,8 +490,8 @@ function TableList({ family, rule, levels, tries, paths, extent, onExtent, onLea
 interface LearnProps {
   family: MathsFamily;
   table: number;
-  /** The table's marks: the cards are of the rows with none, or to be looked at again. */
-  path: NonNullable<FamilyPart['tablePath']>[string];
+  /** Every table's marks: the cards are of the rows with none, or to be looked at again, on the table or on the fact's other one. */
+  paths: NonNullable<FamilyPart['tablePath']>;
   /** What he has shown of each fact, and each table's level: the cards are of facts he does not know. */
   records: FactsKept['facts'];
   levels: Levels;
@@ -516,7 +516,7 @@ interface LearnProps {
  * Learn: a sitting of facts still to learn, and the whole table one tap away. Lit rows, a table with none left to learn, or the day's sittings already had, open on the whole table.
  * A sitting is kept and paid when it ends and when he leaves it in the middle; a page hidden or closed in the middle keeps its meetings alone (learn-keep.ts).
  */
-function Learn({ family, table, path, records, levels, lit = [], need, speak, aside, onDone, keep, facts, meetStore, meets: keptMeets, earn: givenEarn, onKept }: LearnProps) {
+function Learn({ family, table, paths, records, levels, lit = [], need, speak, aside, onDone, keep, facts, meetStore, meets: keptMeets, earn: givenEarn, onKept }: LearnProps) {
   const open = openTablesIn(levels, family);
   const { earn, paid } = useSittingPaid(givenEarn);
   // the time of the last sitting's end, or of the opening
@@ -529,7 +529,8 @@ function Learn({ family, table, path, records, levels, lit = [], need, speak, as
   }, [meetStore, settleAt]);
   // the meetings as this screen will have written them, so that the end and "More facts" know them at once
   const [meets, setMeets] = useState(() => settleAt(keptMeets));
-  const knows: Knows = { table, marks: path.rows ?? {}, records, solid: family.tables.filter((t) => levels.get(needOf(family, t)) === 'solid'), open, meets };
+  const tableMarks = Object.fromEntries(Object.entries(paths).map(([key, path]) => [key, path.rows]));
+  const knows: Knows = { table, marks: tableMarks[tableKey(family, table)] ?? {}, tableMarks, records, solid: family.tables.filter((t) => levels.get(needOf(family, t)) === 'solid'), open, meets };
   const [run, setRun] = useState<CardRun | null>(() => (lit.length > 0 ? null : startCards(family, knows, now)));
   const [keeper] = useState(() => sittingKeeper({ family, table, open, keep, facts, meets: meetStore, earn }));
   // a look at the whole table keeps his place in the cards

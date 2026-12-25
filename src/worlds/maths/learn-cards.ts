@@ -36,6 +36,7 @@ import {
   type Sitting,
   type SittingCard,
   type SittingResult,
+  type TableMarks,
   type TaughtFact,
 } from '../../learn/table-family';
 import { rowLabel } from './times-tables-list.ts';
@@ -146,6 +147,8 @@ export interface Knows {
   readonly table: number;
   /** By the row's number as text: none for a row never answered. */
   readonly marks: Readonly<Record<string, RowMark | undefined>>;
+  /** Every table's marks, so that a fact red on its other table is not one he knows; none when absent. */
+  readonly tableMarks?: TableMarks;
   readonly records: FactRecords;
   readonly solid: readonly number[];
   readonly open: readonly number[];
@@ -176,7 +179,7 @@ function stillLearning({ facts }: Meets, now: number): string[] {
  */
 export function factsToLearn(
   family: RoundsFamily,
-  { table, marks, records, solid, meets = emptyMeets() }: Knows,
+  { table, marks, tableMarks, records, solid, meets = emptyMeets() }: Knows,
   before: readonly string[] = [],
   now = 0,
   slipped: readonly string[] = [],
@@ -187,7 +190,7 @@ export function factsToLearn(
   // one that slipped in this sitting's check comes before an older one begun
   const again = [...waiting.filter((fact) => slipped.includes(fact)), ...waiting.filter((fact) => !slipped.includes(fact))].slice(0, count);
   const learning = [...new Set([...before, ...stillLearning(meets, now), ...again])];
-  const fresh = pickNew(family, table, { records, marks, solid, learning, count: count - again.length, alikeMost }).map((row) => factKey(family, table, row));
+  const fresh = pickNew(family, table, { records, marks, tableMarks, solid, learning, count: count - again.length, alikeMost }).map((row) => factKey(family, table, row));
   // pickNew takes a look-alike alone rather than nothing: with a fact begun there is something, and the look-alike waits
   return [...again, ...fresh.filter((fact) => again.every((other) => alike(family, fact, other) <= alikeMost))];
 }

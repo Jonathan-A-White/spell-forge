@@ -63,6 +63,6 @@ export {
 } from './meet.ts';
 export type { Ask, DayOf, FactMeets, MeetRules, Meeting, Meets, Standing, Way } from './meet.ts';
 export { alike, knownBetween, pickNew, probablyKnown } from './meet-pick.ts';
-export type { BetweenOptions, PickOptions } from './meet-pick.ts';
+export type { BetweenOptions, PickOptions, TableMarks } from './meet-pick.ts';
 export { answered as sittingAnswered, marked, nextCard, sittingResult, startSitting } from './meet-sitting.ts';
 export type { KnownAsk, Sitting, SittingCard, SittingResult, SittingStart, TaughtFact } from './meet-sitting.ts';

@@ -127,6 +127,53 @@ describe('mw-r3lxnc9.28: a row marked missed, red on the table, is not known, th
   });
 });
 
+describe('mw-r3lxnc9.43: a row red on the other table of its fact is not known either, and is taught', () => {
+  // 2 x 3 missed on ×2 (row 3 there), ×2 solid, nothing kept of the fact: on ×3 it is row 2
+  const tableMarks: Record<string, RowMarks> = { '2': { '3': 'missed' } };
+  const about = { records: {}, solid: SOLID, learning: [], count: 3, alikeMost: 2 };
+  const between = (over: { marks?: RowMarks; tableMarks?: Record<string, RowMarks>; open?: readonly number[] } = {}): string[] =>
+    knownBetween(TIMES, 3, { records: {}, solid: SOLID, open: [1, 2, 3, 5, 10], now: 0, tableMarks, ...over }).map(({ fact }) => fact);
+
+  it('is picked to be taught', () => {
+    expect(pickNew(TIMES, 3, { ...about, marks: allBut(2), tableMarks })).toEqual([2]);
+  });
+
+  it('is picked though its row is known or nearly on this table', () => {
+    expect(pickNew(TIMES, 3, { ...about, marks: allBut(), tableMarks })).toEqual([2]);
+    expect(pickNew(TIMES, 3, { ...about, marks: { ...allBut(), '2': 'nearly' }, tableMarks })).toEqual([2]);
+  });
+
+  it('is not asked between as a fact he knows, whatever this table has marked its row', () => {
+    for (const marks of [allBut(2), allBut()]) {
+      expect(between({ marks })).not.toContain('2x3');
+      expect(between({ marks })).toContain('1x3');
+    }
+  });
+
+  it('is not among the facts of other tables that fill in, red on that table or on its twin', () => {
+    const open = [1, 2, 3, 4];
+    // ×1 alone solid: ×3 has two probably-known facts of its own, too few, so the other tables fill in
+    const filled = (red: Record<string, RowMarks>): string[] => knownBetween(TIMES, 3, { records: {}, solid: [1], open, now: 0, tableMarks: red }).map(({ fact }) => fact);
+    expect(filled({})).toContain('1x4');
+    // red on ×4, the table that fills in, and on ×1, its twin
+    expect(filled({ '4': { '1': 'missed' } })).not.toContain('1x4');
+    expect(filled({ '1': { '4': 'missed' } })).not.toContain('1x4');
+  });
+
+  it('is nothing to a family that does not commute: the other table\'s row is another fact', () => {
+    const red: Record<string, RowMarks> = { '2': { '3': 'missed' } };
+    const picked = pickNew(DIVIDE, 3, { ...about, marks: { ...allBut(), '2': 'known' }, tableMarks: red });
+    expect(picked).toEqual([]);
+    expect(knownBetween(DIVIDE, 3, { records: {}, marks: { '2': 'known' }, solid: [], open: [3], now: 0, tableMarks: red })).toEqual([{ fact: factKey(DIVIDE, 3, 2), sure: false }]);
+  });
+
+  it('is taught in the sitting the cards start', () => {
+    const run = startCards(TIMES, { table: 3, records: {}, marks: allBut(2), tableMarks, solid: SOLID, open: [1, 2, 3, 5, 10] }, 0)!;
+    expect(run.sitting.taught.map(({ fact }) => fact)).toEqual(['2x3']);
+    expect(run.sitting.known.map(({ fact }) => fact)).not.toContain('2x3');
+  });
+});
+
 describe('mw-r3lxnc9.36: a row marked known or nearly with no record is asked between, though not sure, and is still not taught', () => {
   const marks: RowMarks = { '2': 'known', '4': 'known', '7': 'nearly', '8': 'missed' };
   const between = (records: FactRecords = {}, rowMarks: RowMarks = marks) =>
