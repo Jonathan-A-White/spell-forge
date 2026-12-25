@@ -1,5 +1,12 @@
 [
   {
+    "version": "0.2.122",
+    "date": "2026-12-25",
+    "story": "mw-r3lxnc9.51",
+    "kind": "fixed",
+    "text": "closing the app in the middle of a math round no longer loses what that sitting earns."
+  },
+  {
     "version": "0.2.121",
     "date": "2026-12-25",
     "story": "mw-r3lxnc9.43",
