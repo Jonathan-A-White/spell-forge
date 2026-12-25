@@ -85,8 +85,6 @@ export interface TimesTablesProps {
 const STILL_THERE_LABEL = 'Still there?';
 
 const TAP = { minHeight: 'var(--sf-tap-target-size)' } as const;
-// the heading's arrow is a narrow glyph, so it is held to the tap target both ways
-const TAP_BOTH = { ...TAP, minWidth: 'var(--sf-tap-target-size)' } as const;
 const BUTTON = 'px-4 sf-control font-bold active:scale-[0.97] transition-transform';
 // the two doors in the list's heading row are in smaller text; on a phone they go under the name together (mw-r3lxnc9.49)
 const QUIET_BUTTON = 'px-3 sf-control text-sm font-bold active:scale-[0.97] transition-transform';
@@ -211,7 +209,7 @@ export function TableFamilyScreen({ family, profileId, keep: givenKeep, facts: g
       {/* Fill takes the screen's height: its rows scroll in a box of their own above the tray (mw-g2cslw4.62) */}
       <div className={`max-w-lg mx-auto ${filling ? 'w-full flex-1 min-h-0 flex flex-col' : ''}`}>
         <div className={`flex items-center gap-x-2 mb-4 ${listed ? 'flex-wrap' : ''}`}>
-          <button onClick={back} style={TAP_BOTH} className="px-3 -ml-3 rounded-lg text-sf-muted hover:text-sf-secondary" aria-label="Go back">
+          <button onClick={back} className="sf-tap-both px-3 -ml-3 rounded-lg text-sf-muted hover:text-sf-secondary" aria-label="Go back">
             &larr;
           </button>
           <h1 className={`text-sf-heading text-xl font-bold ${listed ? 'whitespace-nowrap' : ''}`}>{at !== null ? family.words.table(at.table) : square ? ALL_MY_FACTS_LABEL : family.words.name}</h1>

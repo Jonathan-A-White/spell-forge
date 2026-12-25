@@ -60,7 +60,7 @@ export function SharePanel({ onBack }: SharePanelProps) {
         <div className="max-w-lg md:max-w-4xl lg:max-w-6xl mx-auto flex items-center gap-3">
           <button
             onClick={onBack}
-            className="p-2 -ml-2 rounded-lg text-sf-muted hover:text-sf-secondary hover:bg-sf-surface-hover transition-all"
+            className="sf-tap-both p-2 -ml-2 rounded-lg text-sf-muted hover:text-sf-secondary hover:bg-sf-surface-hover transition-all"
             aria-label="Go back"
           >
             <BackArrowIcon />

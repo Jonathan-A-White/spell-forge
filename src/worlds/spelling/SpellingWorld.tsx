@@ -165,7 +165,7 @@ export function SpellingWorld({ flow: given, profileId, focus, onSpeak, audioBus
       <div className="max-w-lg mx-auto">
         <div className="flex items-center gap-2 mb-4">
           {onBack && (
-            <button onClick={onBack} style={TAP} className="px-3 -ml-3 rounded-lg text-sf-muted hover:text-sf-secondary" aria-label="Go back">
+            <button onClick={onBack} className="sf-tap-both px-3 -ml-3 rounded-lg text-sf-muted hover:text-sf-secondary" aria-label="Go back">
               &larr;
             </button>
           )}

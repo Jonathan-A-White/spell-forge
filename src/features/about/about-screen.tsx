@@ -48,7 +48,7 @@ export function AboutScreen({ onBack, fetchFn, registration }: AboutScreenProps)
         <div className="max-w-lg md:max-w-4xl mx-auto flex items-center gap-3">
           <button
             onClick={onBack}
-            className="p-2 -ml-2 rounded-lg text-sf-muted hover:text-sf-secondary hover:bg-sf-surface-hover transition-all"
+            className="sf-tap-both p-2 -ml-2 rounded-lg text-sf-muted hover:text-sf-secondary hover:bg-sf-surface-hover transition-all"
             aria-label="Go back"
           >
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} className="w-6 h-6">

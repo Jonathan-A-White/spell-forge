@@ -172,6 +172,16 @@ html, body, #root {
 .sf-heading { font-weight: var(--sf-heading-weight, 700); }
 .sf-stack > * + * { margin-top: var(--sf-space-section, 1.25rem); }
 
+/* A control at least the tap target wide and high, its arrow or word in the middle: every "Go back" wears it (tests/unit/back-arrow-size.test.ts). */
+.sf-tap-both {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  min-width: var(--sf-tap-target-size, 48px);
+  min-height: var(--sf-tap-target-size, 48px);
+}
+
 /* ─── The children's worlds (Kestrel look D): the door's cards and bubbles, the hold bar and the drill cards. They move only with the
    motion tokens below (docs/motion.md); reduced motion shrinks every one of them. ──────────────────────────────────────────────── */
 

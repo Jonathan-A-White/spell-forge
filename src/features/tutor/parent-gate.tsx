@@ -69,7 +69,7 @@ export function ParentGate({ profileId, onExit, onProfileChange, deps, tutor }: 
     <div className="min-h-screen bg-sf-bg">
       <div className="bg-sf-surface border-b border-sf-border px-4 py-3">
         <div className="max-w-lg md:max-w-4xl mx-auto flex items-center gap-3">
-          <button onClick={onExit} className="p-2 -ml-2 rounded-lg text-sf-muted hover:text-sf-secondary hover:bg-sf-surface-hover" aria-label="Go back">
+          <button onClick={onExit} className="sf-tap-both p-2 -ml-2 rounded-lg text-sf-muted hover:text-sf-secondary hover:bg-sf-surface-hover" aria-label="Go back">
             <span aria-hidden="true">&larr;</span>
           </button>
           <p className="text-xl font-bold text-sf-heading">Grown-ups</p>
