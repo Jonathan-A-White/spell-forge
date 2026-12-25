@@ -139,21 +139,22 @@ export function MathsWorld({ flow: given, profileId, report, language = 'en', pi
   const [started, setStarted] = useState(false);
   const [run, setRun] = useState(0);
   const flow = useMemo((): MathsFlow | null => {
-    const own = (aimed: { table: number } | { set: SetPool } | { red: number }) =>
+    // every flow of the child's own, the plain sitting's (no aim) too, is made here: what one is given, all are
+    const own = (aimed?: { table: number } | { set: SetPool } | { red: number }) =>
       createMathsFlow({
         store: storageGraphStore(profileId ?? 'learner'),
         keep,
         facts: factStore,
         familyFacts: (other) => familyFactStore(other, profileId ?? 'learner'),
         fresh: storageFreshStore('maths', profileId ?? 'learner'),
-        aim: { ...aimed, family },
+        ...(aimed ? { aim: { ...aimed, family } } : {}),
       });
     if (inSets) {
       if (!started) return null;
       return makeFlow?.(pool) ?? (run === 1 ? given : undefined) ?? own({ set: pool });
     }
     if (redTable !== undefined) return given ?? own({ red: redTable });
-    return given ?? (aimTable === undefined ? createMathsFlow({ store: storageGraphStore(profileId ?? 'learner'), keep, facts: factStore, fresh: storageFreshStore('maths', profileId ?? 'learner') }) : own({ table: aimTable }));
+    return given ?? own(aimTable === undefined ? undefined : { table: aimTable });
   }, [given, profileId, aimTable, redTable, keep, factStore, inSets, started, run, pool, makeFlow, family]);
   const [round, setRound] = useState(0);
   const [loaded, setLoaded] = useState(false);

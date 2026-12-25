@@ -14,7 +14,7 @@ import { AppProvider } from '../../src/shell/app-context';
 import { db } from '../../src/data/db';
 import { profileRepo } from '../../src/data/repositories';
 import { DEFAULT_SETTINGS } from '../../src/accessibility/defaults';
-import { SET_RULES, factKey, problemKey, timesItem } from '../../src/learn/maths';
+import { MATHS_FAMILIES, SET_RULES, TIMES, factKey, problemKey, timesItem, type MathsFamily } from '../../src/learn/maths';
 import { memoryFactStore } from '../../src/worlds/maths/fact-store';
 import type { PracticeTable } from '../../src/worlds/maths/practice-table';
 import { installDialog } from '../support/dialog';
@@ -992,5 +992,42 @@ describe('The Math screen: the focus selector', () => {
     expect(screen.queryByRole('group', { name: 'Math asks' })).toBeNull();
     expect(screen.queryByText(`${SET_RULES.size} questions`)).toBeNull();
     expect(await screen.findByText(/see what you know/i)).toBeInTheDocument();
+  });
+});
+
+// mw-g2cslw4.115: the plain sitting's flow is given every family's fact store, as the aimed and set flows are
+describe('MathsWorld: a plain sitting and a second family', () => {
+  /** A made-up family on the graph's 'subtract-within-20': table t, row r is (t + r) − t = r, kept as '<t+r>m<t>'. */
+  const TAKE: MathsFamily = {
+    ...TIMES,
+    id: 'take',
+    sign: '−',
+    code: 'm',
+    tables: [1, 2],
+    rows: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9],
+    order: [1, 2],
+    commutes: false,
+    fact: (table, row) => ({ left: table + row, right: table, answer: row }),
+    hint: () => 'Count back.',
+    nodeId: 'subtract-within-20',
+  };
+  // the world takes its families from the registry: the test-only one is in it while these tests run
+  const registry = MATHS_FAMILIES as MathsFamily[];
+
+  beforeEach(() => {
+    localStorage.clear();
+    registry.push(TAKE);
+  });
+  afterEach(() => void registry.splice(registry.indexOf(TAKE), 1));
+
+  it('writes an answered fact of the second family to that family\'s store', async () => {
+    const keep = storageKeep('kid');
+    await placeAt({ store: storageGraphStore('kid'), keep }, TAKE.nodeId);
+    await setOpenTables(keep, TAKE.order, TAKE);
+    await act(async () => void render(<MathsWorld profileId="kid" forms={['type']} />));
+    expect(await screen.findByText(/^\d+ − [12] = \?$/)).toBeInTheDocument();
+    await tap('Not sure');
+    const kept = JSON.parse(localStorage.getItem('sf-maths-facts.take:kid') ?? '{}') as { facts?: Record<string, unknown> };
+    expect(Object.keys(kept.facts ?? {})).toEqual([expect.stringMatching(/^\d+m[12]$/)]);
   });
 });
