@@ -417,10 +417,11 @@ export function MathsWorld({ flow: given, profileId, report, language = 'en', pi
   return (
     <div className="min-h-screen bg-sf-bg p-4">
       <div className="max-w-lg mx-auto">
-        {/* in a set the place joins the row, and the gaps close up so that the selector still fits one line at a phone's width */}
+        {/* in a set the place joins the row, and the gaps close up so that the selector still fits one line at a phone's width; the arrow's
+            tap target then lies a little over the heading's start (relative keeps those taps the arrow's), so it takes no more of the row (mw-r3lxnc9.62) */}
         <div className={`flex items-center ${place === null ? 'gap-2' : 'gap-1'} mb-4`}>
           {onBack && (
-            <button onClick={onBack} style={TAP} className="px-3 -ml-3 rounded-lg text-sf-muted hover:text-sf-secondary" aria-label="Go back">
+            <button onClick={onBack} className={`sf-tap-both px-3 -ml-3 ${place === null ? '' : 'relative -mr-3'} rounded-lg text-sf-muted hover:text-sf-secondary`} aria-label="Go back">
               &larr;
             </button>
           )}

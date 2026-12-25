@@ -521,7 +521,7 @@ export function LearningScreen({
       <div className="flex items-center justify-between mb-2">
         <button
           onClick={onBack}
-          className="text-sf-muted hover:text-sf-secondary font-medium"
+          className="sf-tap-both -my-3 -ml-3 text-sf-muted hover:text-sf-secondary font-medium"
           aria-label="Go back"
         >
           Back

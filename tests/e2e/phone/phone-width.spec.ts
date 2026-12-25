@@ -5,6 +5,7 @@ import { expect, test } from '@playwright/test';
 import { shot } from '../shot';
 import { leaveTheDoor } from '../door';
 import { noTapGuard } from '../tap-guard';
+import { fromHome } from '../from-home';
 
 // The spec sets its own viewport, so it passes in any project.
 test.use({ viewport: { width: 390, height: 844 } });
@@ -114,3 +115,44 @@ for (const width of [390, 360]) {
     await shot(page, `home-tiles-${width}`);
   });
 }
+
+// mw-r3lxnc9.62: the back arrow was about 45 px wide on Math and Spelling and 36 px on the screens with p-2, under the app's tap target.
+test('"Go back" is at least the tap target both ways on Math, Spelling, Settings and Progress, at 360x740 (mw-r3lxnc9.62)', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 740 });
+  await noTapGuard(page);
+  await page.goto('/spell-forge/');
+  await expect(page.getByRole('heading', { name: 'Welcome to Kestrel!' })).toBeVisible();
+  await page.getByPlaceholder('Enter your name').fill('Rowan');
+  await page.getByRole('button', { name: 'Next' }).click();
+  await page.getByRole('button', { name: 'Start Forging!' }).click();
+  await leaveTheDoor(page);
+  await expect(page.getByRole('heading', { name: 'Hey, Rowan!' })).toBeVisible();
+
+  // A screen with no tile on Home, and the way home, are reached the way Back and Forward open a screen.
+  const open = (view: string) => page.evaluate((v) => window.dispatchEvent(new PopStateEvent('popstate', { state: { sfView: v } })), view);
+  const measured = async (heading: string, shotName: string) => {
+    await expect(page.getByRole('heading', { name: heading, exact: true })).toBeVisible();
+    const tapTarget = await page.evaluate(() => Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--sf-tap-target-size')));
+    expect(tapTarget).toBeGreaterThanOrEqual(48);
+    const box = await page.getByRole('button', { name: 'Go back' }).boundingBox();
+    expect(box, heading).not.toBeNull();
+    expect(box!.width, `${heading}: wide`).toBeGreaterThanOrEqual(tapTarget);
+    expect(box!.height, `${heading}: high`).toBeGreaterThanOrEqual(tapTarget);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
+    await shot(page, shotName);
+    await open('home');
+  };
+
+  await fromHome(page, 'math');
+  await measured('Math', 'go-back-math');
+
+  await expect(page.getByRole('heading', { name: 'Hey, Rowan!' })).toBeVisible();
+  await open('spelling-home');
+  await measured('Spelling', 'go-back-spelling');
+
+  await fromHome(page, 'settings');
+  await measured('Settings', 'go-back-settings');
+
+  await fromHome(page, 'progress');
+  await measured('Progress', 'go-back-progress');
+});

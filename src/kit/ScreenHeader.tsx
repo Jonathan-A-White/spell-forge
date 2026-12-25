@@ -25,8 +25,7 @@ export function ScreenHeader({ title, onBack, backLabel = 'Go back', action, foc
         <button
           type="button"
           onClick={onBack}
-          style={{ minHeight: 'var(--sf-tap-target-size, 48px)', minWidth: 'var(--sf-tap-target-size, 48px)' }}
-          className="shrink-0 px-2 -ml-2 rounded-lg text-sf-muted hover:text-sf-secondary"
+          className="sf-tap-both px-2 -ml-2 rounded-lg text-sf-muted hover:text-sf-secondary"
           aria-label={backLabel}
         >
           <span aria-hidden="true">&larr;</span>

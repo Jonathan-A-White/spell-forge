@@ -148,7 +148,7 @@ export function Playground({ fact: given, onClose, speak, doneLabel = 'Done', on
         style={{ paddingTop: 'max(env(safe-area-inset-top), 1rem)', paddingBottom: 'max(env(safe-area-inset-bottom), 48px)' }}
       >
         <div className="flex items-center gap-2">
-          <button onClick={close} style={TAP} className="-ml-3 rounded-lg px-3 text-sf-muted hover:text-sf-secondary" aria-label="Go back">
+          <button onClick={close} className="sf-tap-both -ml-3 rounded-lg px-3 text-sf-muted hover:text-sf-secondary" aria-label="Go back">
             &larr;
           </button>
           <h1 className="flex-1 text-xl font-bold text-sf-heading">Playground</h1>
