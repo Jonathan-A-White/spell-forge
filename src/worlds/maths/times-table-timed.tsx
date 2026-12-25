@@ -16,7 +16,8 @@ import { noteAnswers, noteRun, type FactStore, type TableTimes } from './fact-st
 import { EarnedLine } from '../../features/rewards/EarnedLine';
 import { useHoldPacks } from '../../features/rewards/hatch-hold';
 import { useSittingPaid } from './use-sitting-paid';
-import { answerEarnings, endSitting, factChanged, heldNow, noteAnswered, payEarnings, type MathsEarn } from './maths-earnings';
+import { useSittingKept } from './kept-sitting';
+import { answerEarnings, endSitting, factChanged, heldNow, noteAnswered, payEarnings, type MathsEarn, type SittingStore } from './maths-earnings';
 import type { MathsKeep } from './maths-store';
 import { markRows } from './table-path-store';
 import { MarkIcon } from './table-marks';
@@ -44,6 +45,8 @@ export interface TableTimedProps {
   onDrillMissed?: (rows: string[], unasked: boolean) => void;
   /** Says what happened to the rewards: each right answer in time that counted, a fact made fast, and one sitting when the round ends. No earning when absent. */
   earn?: MathsEarn;
+  /** Where the round's sitting is kept while the page is hidden. Not kept when absent. */
+  sittings?: SittingStore;
   /** Leave Time me. */
   onDone?: () => void;
 }
@@ -80,13 +83,14 @@ function TimedSign() {
 /** One of his last rounds as a plain number: its seconds when every answer was right, else its count. */
 const plainRun = (run: TimedRun): string => (run.right === run.of ? String(Math.round(run.ms / 1000)) : `${run.right} of ${run.of}`);
 
-export function TableTimed({ family = TIMES, table, keep, facts, clock = () => performance.now(), seed, language = 'en', speak, onDrillMissed, earn: earnGiven, onDone }: TableTimedProps) {
+export function TableTimed({ family = TIMES, table, keep, facts, clock = () => performance.now(), seed, language = 'en', speak, onDrillMissed, earn: earnGiven, sittings, onDone }: TableTimedProps) {
   const [phase, setPhase] = useState<Phase>('ready');
   // what the round pays is summed for the line at its end; a pack earned meanwhile waits for the end (a round is never interrupted)
   const { earn, paid } = useSittingPaid(earnGiven);
   useHoldPacks(phase === 'asking' || phase === 'right' || phase === 'missed');
   // the round's answers so far, said to `earn` as one sitting when it ends
   const held = useRef(heldNow());
+  useSittingKept(held, sittings);
   const [round, setRound] = useState<TimedRound | null>(null);
   const [value, setValue] = useState('');
   const [nudge, setNudge] = useState('');

@@ -47,6 +47,7 @@ const EARNED = ['coinTransactions', 'themeProgress', 'completedCreatures'] as co
 // next store is in the backup with no change here. These, of that shape, are not kept:
 const NOT_KEPT = [
   'sf-tutor-note-draft', // a note still being typed: a draft, not part of the child's record
+  'sf-maths-sittings', // a sitting waiting to be paid: restored after it was paid, it would be paid again
 ];
 
 function isChildKey(key: string, profileId: string): boolean {

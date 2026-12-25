@@ -11,7 +11,7 @@ import { TIMES, checkAnswer, type MathsFamily } from '../../learn/maths';
 import { factKey, tableOf } from '../../learn/table-family';
 import { DoForm } from './ask-forms';
 import { noteAnswers, type FactStore } from './fact-store';
-import { answerEarnings, endSitting, factChanged, heldNow, noteAnswered, payEarnings, type MathsEarn } from './maths-earnings';
+import { answerEarnings, endSitting, factChanged, heldNow, noteAnswered, payEarnings, type MathsEarn, type SittingStore } from './maths-earnings';
 import type { MathsKeep } from './maths-store';
 import { MARK_MOTION, MARK_ROW, markAttr, type Mark } from './table-mark-looks';
 import { MarkIcon } from './table-marks';
@@ -19,6 +19,7 @@ import { RoundEnd } from './table-round-end';
 import { recordFamilyMiss } from './table-round';
 import { useHoldPacks } from '../../features/rewards/hatch-hold';
 import { useSittingPaid } from './use-sitting-paid';
+import { useSittingKept } from './kept-sitting';
 import { drillItem, lowerFirst } from './times-tables-list';
 import { VisualizeIt, factFrom, type Fact } from './playground';
 
@@ -47,6 +48,8 @@ export interface TableDrillProps {
   facts?: FactStore;
   /** Says what happened to the rewards: a right first answer that counted, and one sitting when the round ends. No earning when absent. */
   earn?: MathsEarn;
+  /** Where the round's sitting is kept while the page is hidden. Not kept when absent. */
+  sittings?: SittingStore;
   /** Leave Drill (the list of tables again). */
   onDone?: () => void;
 }
@@ -63,7 +66,7 @@ export const TABLE_FORM_LOOK = 'sf-turn flex flex-col gap-2 px-1.5! py-2! rounde
 /** What the status line says: the answer just given, or why a tapped row does not open. `look` is the fact of a missed row: "Visualize it" opens on it (the picture draws the product, so the banner does not). */
 type Note = { text: string; mark?: Mark; look?: Fact };
 
-export function TableDrill({ family = TIMES, table, keep, language = 'en', ringed, only, alone = false, facts, earn: earnGiven, onDone }: TableDrillProps) {
+export function TableDrill({ family = TIMES, table, keep, language = 'en', ringed, only, alone = false, facts, earn: earnGiven, sittings, onDone }: TableDrillProps) {
   // what the round pays is summed for the line at its end
   const { earn, paid } = useSittingPaid(earnGiven);
   const grid = useMemo(() => tableOf(family, table), [family, table]);
@@ -78,6 +81,7 @@ export function TableDrill({ family = TIMES, table, keep, language = 'en', ringe
   const fromMemory = useRef(!only || only.length === 0);
   // what the round has answered, said to `earn` as one sitting when it ends
   const held = useRef(heldNow());
+  useSittingKept(held, sittings);
   const [note, setNote] = useState<Note | null>(null);
   /** The row just graded and how many have been: it flashes (right) or shakes (missed) once, and the key makes a repeat play again. */
   const [fresh, setFresh] = useState<{ place: string; n: number } | null>(null);

@@ -4,12 +4,13 @@
 // says what was answered and when the sitting ended or was left.
 // The check of a fact owed one (screen 5; mw-r3lxnc9.17) is kept as it is answered: its meeting held or lost, and one still there is also written, paid and marked known. A
 // lost one's miss waits for the sitting's end with the known facts'.
-// A page that is hidden or closed unmounts nothing, so the meetings (only they) are also written as they stand then; the sitting's later write replaces them (mw-r3lxnc9.39).
+// A page that is hidden or closed unmounts nothing, so the meetings are also written as they stand then; the sitting's later write replaces them (mw-r3lxnc9.39). A copy of the
+// sitting's count is kept then too, taken back when the page shows, and paid at the next opening if it never does (mw-r3lxnc9.51).
 import { noteMeeting, settled, standing, type FactMeets, type Meeting, type Meets, type RoundsFamily, type RowMark, type SittingResult } from '../../learn/table-family';
 import type { MathsFamily } from '../../learn/maths';
 import { noteAnswers, type FactStore } from './fact-store';
 import { placeOf } from './learn-cards.ts';
-import { answerEarnings, endSitting, factChanged, heldEarning, heldNow, noteAnswered, payEarnings, type MathsEarn } from './maths-earnings';
+import { answerEarnings, endSitting, factChanged, heldEarning, heldNow, keepHeld, noteAnswered, payEarnings, takeBack, type MathsEarn, type SittingStore } from './maths-earnings';
 import type { MathsKeep } from './maths-store';
 import { changeMeets, type MeetStore } from './meet-store';
 import { markRows } from './table-path-store';
@@ -24,6 +25,8 @@ export interface LearnStores {
   facts: FactStore;
   meets: MeetStore;
   earn?: MathsEarn;
+  /** Where the sitting's count is kept while the page is hidden. Not kept when absent. */
+  sittings?: SittingStore;
 }
 
 /** A sitting as it ended, or, with `left`, as it stood when he left it. */
@@ -103,13 +106,14 @@ export async function keepSitting(stores: LearnStores, result: KeptSitting, now:
 
 /**
  * The keeper of a screen's sittings, one after another: each answer the phone checked (`checked` for a fact owed a check), then the sitting's end (or his leaving it). `hidden` writes the meetings of a
- * sitting still running, for a page that may never come back. Its writes wait their turn, and the sitting is
+ * sitting still running and keeps its count, for a page that may never come back; `shown` takes the count back. Its writes wait their turn, and the sitting is
  * paid after them, so that nothing of a sitting is paid after its own earning. A write that fails loses that write, never the screen.
  */
 export function sittingKeeper(stores: LearnStores): {
   answered: (answer: { fact: string; cold: boolean; right: boolean }, now: number) => void;
   checked: (answer: { fact: string; right: boolean }, now: number) => void;
   hidden: (result: KeptSitting, now: number) => void;
+  shown: () => void;
   over: (result: KeptSitting, now: number) => Promise<void>;
 } {
   let held = heldNow();
@@ -128,9 +132,12 @@ export function sittingKeeper(stores: LearnStores): {
       void inTurn(() => keepCheck(stores, fact, right, now));
     },
     hidden: (result, now) => {
+      // at once, not in turn: the page may be gone before a turn comes
+      keepHeld(held, stores.sittings, now);
       const was = before;
       void inTurn(() => keepMeetings(stores, result, now, was));
     },
+    shown: () => takeBack(held),
     over: (result, now) => {
       const was = before;
       before = new Map();
