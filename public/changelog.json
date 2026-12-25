@@ -1,5 +1,19 @@
 [
   {
+    "version": "0.2.123",
+    "date": "2026-12-25",
+    "story": "mw-r3lxnc9.46",
+    "kind": "fixed",
+    "text": "In Learn, a speaker button now says the fact on the card, and what was earned at the end is read out loud."
+  },
+  {
+    "version": "0.2.123",
+    "date": "2026-12-25",
+    "story": "mw-r3lxnc9.45",
+    "kind": "fixed",
+    "text": "after missing a fact you know in Learn's opening check, you now get one more known fact to try even when there is nothing new to learn."
+  },
+  {
     "version": "0.2.122",
     "date": "2026-12-25",
     "story": "mw-r3lxnc9.51",
