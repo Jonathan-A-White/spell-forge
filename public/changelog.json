@@ -1,5 +1,12 @@
 [
   {
+    "version": "0.2.124",
+    "date": "2026-12-25",
+    "story": "mw-r3lxnc9.60",
+    "kind": "fixed",
+    "text": "Learn no longer asks a fact it is still teaching as one already known."
+  },
+  {
     "version": "0.2.123",
     "date": "2026-12-25",
     "story": "mw-r3lxnc9.46",
