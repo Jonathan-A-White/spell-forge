@@ -5,6 +5,7 @@ import { describe, it, expect, beforeEach } from 'vitest';
 import { readdirSync, readFileSync, existsSync } from 'node:fs';
 import { join, resolve, relative } from 'node:path';
 import { db } from '../../src/data/db';
+import { streakRepo } from '../../src/data/repositories/streak-repo';
 import { createEventBus } from '../../src/contracts/events';
 import type { AppEvent, Profile, CoinTransaction, RewardEvent } from '../../src/contracts/types';
 import { themeEngine } from '../../src/themes/engine';
@@ -134,6 +135,57 @@ describe('a sitting counts the day and writes the log (AC1)', () => {
     const logs = await db.sessionLogs.where('profileId').equals(profile.id).toArray();
     expect(logs).toHaveLength(1);
     expect(logs[0]).toMatchObject({ subject: 'maths', wordsAttempted: 1 });
+  });
+});
+
+// A sitting kept at a close is paid at a later opening: the streak counts the day he answered (mw-r3lxnc9.64).
+describe('a sitting paid on a later day counts for the day he answered (mw-r3lxnc9.64)', () => {
+  const DAY = 86_400_000;
+  const MONDAY = NOW - 2 * DAY; // 2026-03-02; NOW is that week's Wednesday
+  const TUESDAY = NOW - DAY;
+  const endedAt = (at: number): Earning => (
+    { kind: 'sitting', subject: 'maths', answered: PRICES.sitting.streakAt, right: 1, startedAt: at - 60_000, endedAt: at }
+  );
+  const shown = (events: AppEvent[]) => events.flatMap((e) => (e.type === 'streak:updated' ? [e.payload] : [])).at(-1);
+
+  it('yesterday paid today leaves the day at yesterday, and a sitting of today makes the streak one longer', async () => {
+    const { rewards, profile, ready } = setup();
+    await ready;
+    await rewards.earn(profile.id, endedAt(MONDAY), MONDAY);
+    // the app loads the streak as it opens on Wednesday, before Math is opened and pays what was kept
+    expect((await streakRepo.get(profile.id, new Date(NOW)))?.currentStreak).toBe(0);
+    await rewards.earn(profile.id, endedAt(TUESDAY), NOW);
+    expect((await db.streaks.get(profile.id))?.lastSessionDate).toEqual(new Date(TUESDAY));
+    await rewards.earn(profile.id, endedAt(NOW), NOW);
+    expect(await db.streaks.get(profile.id)).toMatchObject({ currentStreak: 3, longestStreak: 3, lastSessionDate: new Date(NOW) });
+  });
+
+  it('a sitting older than the newest day counted never moves the day back or lowers the streak', async () => {
+    const { rewards, profile, ready } = setup();
+    await ready;
+    await rewards.earn(profile.id, endedAt(TUESDAY), TUESDAY);
+    await rewards.earn(profile.id, endedAt(NOW), NOW);
+    const before = (await db.streaks.get(profile.id))!;
+    for (const late of [MONDAY, NOW - 7 * DAY]) {
+      await rewards.earn(profile.id, endedAt(late), NOW);
+      const after = (await db.streaks.get(profile.id))!;
+      expect(after).toMatchObject({ currentStreak: 2, longestStreak: 2, lastSessionDate: before.lastSessionDate });
+      // the week shown stays the newest day's week
+      expect(after.weeklyProgress.map((d) => d.date)).toEqual(before.weeklyProgress.map((d) => d.date));
+    }
+    expect((await db.streaks.get(profile.id))?.weeklyProgress[0]).toMatchObject({ date: '2026-03-02', completed: true });
+  });
+
+  it('a streak broken since the day he answered shows as broken', async () => {
+    const { rewards, profile, ready, events } = setup();
+    await ready;
+    const friday = NOW + 2 * DAY;
+    await rewards.earn(profile.id, endedAt(MONDAY), MONDAY);
+    await rewards.earn(profile.id, endedAt(TUESDAY), friday);
+    expect(shown(events)?.currentStreak).toBe(0);
+    // and a sitting too short to count the day does not show the broken streak either
+    await rewards.earn(profile.id, sitting(1), friday);
+    expect(shown(events)?.currentStreak).toBe(0);
   });
 });
 

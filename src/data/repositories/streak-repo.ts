@@ -62,13 +62,14 @@ export const streakRepo = {
     if (!streak) return null;
 
     // Validate stored streak against current date — if weekdays have been
-    // missed since the last session, the streak is broken.
+    // missed since the last session, the streak is broken. It is only shown so,
+    // never stored: a sitting kept at a close and paid later may be the missed
+    // day, and it goes on from the stored count.
     if (streak.currentStreak > 0 && streak.lastSessionDate) {
       const lastDate = new Date(streak.lastSessionDate);
       const gap = daysBetween(lastDate, now);
       if (gap > 0 && weekdaysMissedBetween(lastDate, now) > 0) {
         streak.currentStreak = 0;
-        await db.streaks.put(streak);
       }
     }
 
@@ -123,10 +124,14 @@ export const streakRepo = {
       streak.longestStreak = streak.currentStreak;
     }
 
-    streak.lastSessionDate = sessionDate;
+    // A session recorded late may be older than the newest day counted: that day stays the last.
+    const newest = streak.lastSessionDate && new Date(streak.lastSessionDate) > sessionDate
+      ? new Date(streak.lastSessionDate)
+      : sessionDate;
+    streak.lastSessionDate = newest;
 
     // Rebuild weekly progress
-    const monday = getMondayOfWeek(sessionDate);
+    const monday = getMondayOfWeek(newest);
     const sessions = await db.sessionLogs.where('profileId').equals(profileId).toArray();
     const completedDates = new Set<string>();
     const sessionCountByDate = new Map<string, number>();

@@ -96,15 +96,20 @@ async function sitting(
   });
 
   // The day counts at streakAt answered; a shorter sitting leaves the streak as it is (made, if he has none yet).
+  // The day is the one he answered on, not the one it is paid on: a sitting kept at a close is paid at a later opening.
   const streakDay = earning.answered >= price.streakAt;
-  const streak: StreakData = streakDay
-    ? await streakRepo.recordSession(profileId, new Date(now), earning.answered)
+  const counted: StreakData = streakDay
+    ? await streakRepo.recordSession(profileId, new Date(earning.endedAt), earning.answered)
     : await streakRepo.initialize(profileId);
+  // What is said is the streak as it stands now: a day counted late may be followed by a weekday already missed.
+  const streak = (await streakRepo.get(profileId, new Date(now))) ?? counted;
 
   const themeId = await deps.themeOf(profileId);
   let reward = rewardTracker.processEvent(profileId, themeId, unitsEvent(price.units, log));
   if (price.plusStreakLength) {
-    reward = joined(reward, rewardTracker.processEvent(profileId, themeId, { type: 'streak:updated', payload: streak }));
+    // priced by the length his day reached, however late it is paid
+    const length = streakDay ? counted : streak;
+    reward = joined(reward, rewardTracker.processEvent(profileId, themeId, { type: 'streak:updated', payload: length }));
   }
 
   deps.bus.emit({ type: 'streak:updated', payload: streak });
