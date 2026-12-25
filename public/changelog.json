@@ -1,5 +1,12 @@
 [
   {
+    "version": "0.2.129",
+    "date": "2026-12-25",
+    "story": "mw-r3lxnc9.68",
+    "kind": "fixed",
+    "text": "On smaller phones the buttons at the top of Math now fit on the screen during a set of questions."
+  },
+  {
     "version": "0.2.128",
     "date": "2026-12-25",
     "story": "mw-r3lxnc9.64",
