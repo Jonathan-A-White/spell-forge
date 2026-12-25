@@ -520,3 +520,75 @@ test('Time me: the ready card, a question and an end with a best, at 390x844', a
 
   expect(pageErrors).toEqual([]);
 });
+
+/** ×1, ×2, ×3 and ×12 solid, so that a timed round of ×12 asks three-digit answers, where the Maths keep puts them. */
+async function keepTheTwelves(page: Page): Promise<void> {
+  await page.evaluate(async () => {
+    const profileId = await new Promise<string>((resolve, reject) => {
+      const open = indexedDB.open('SpellForgeDB');
+      open.onerror = () => reject(open.error);
+      open.onsuccess = () => {
+        const all = open.result.transaction('profiles').objectStore('profiles').getAll();
+        all.onerror = () => reject(all.error);
+        all.onsuccess = () => resolve((all.result[0] as { id: string }).id);
+      };
+    });
+    const solid = Array.from({ length: 5 }, () => true);
+    const keep = { placement: null, tries: {}, tables: [1, 2, 3, 12], tableTries: { '1': solid, '2': solid, '3': solid, '12': solid } };
+    localStorage.setItem(`sf-maths-keep:${profileId}`, JSON.stringify(keep));
+  });
+}
+
+/**
+ * With the Shell's box at its top (no scroll of his own), the question is in the window and Undo and Clear, under the last row of tiles, end above the Ask button. The box is put back
+ * first: a tap on a tile may have scrolled it. The card may still be rising in, so it looks until it holds.
+ */
+async function timedFormIsAboveAsk(page: Page, what: string): Promise<void> {
+  const ask = page.getByRole('button', { name: 'Ask the tutor' });
+  await expect(async () => {
+    await page.locator('[data-scroll-box]').evaluate((box) => void (box.scrollTop = 0));
+    const top = (await ask.boundingBox())!.y;
+    expect((await page.getByText(/^\d+ × \d+ = \?$/).boundingBox())!.y, `${what}: the question in the window`).toBeGreaterThanOrEqual(0);
+    for (const name of ['Undo', 'Clear']) {
+      const box = (await page.getByRole('button', { name, exact: true }).boundingBox())!;
+      expect(box.y + box.height, `${what}: "${name}" ends above the Ask button`).toBeLessThanOrEqual(top);
+    }
+  }).toPass({ timeout: 10_000 });
+}
+
+/** A timed question at 360x740 (mw-r3lxnc9.42): the whole form is in view with no scroll, on a round's first question and on one with a three-digit answer, in the young child's look too. */
+test('a Time me question at 360x740 shows Undo and Clear above the Ask button', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 740 });
+  await noTapGuard(page);
+  await page.goto('/spell-forge/');
+  await page.getByPlaceholder('Enter your name').fill('Rowan');
+  await page.getByRole('button', { name: 'Next' }).click();
+  await page.getByRole('button', { name: 'Start Forging!' }).click();
+  await leaveTheDoor(page);
+  await expect(page.getByRole('heading', { name: 'Hey, Rowan!' })).toBeVisible();
+  await keepTheTwelves(page);
+  await fromHome(page, 'times-tables');
+  await page.getByTestId('table-12').getByRole('button', { name: 'Time me' }).click();
+  await page.getByRole('button', { name: 'Go', exact: true }).click();
+  await expect(page.getByText('1 of 13')).toBeVisible();
+  await timedFormIsAboveAsk(page, 'the first question');
+  await shot(page, 'times-tables-time-me-360-first');
+
+  // answer on until a question whose answer has three digits (four of the ×12 table's 13 have), and put the three digits down: the answer box holds them and the form still fits
+  let answer = '';
+  for (let n = 1; n <= 13; n += 1) {
+    await expect(page.getByText(`${n} of 13`)).toBeVisible();
+    const [a, b] = ((await page.getByText(/^\d+ × \d+ = \?$/).innerText()).match(/\d+/g) ?? []).map(Number);
+    answer = String(a * b);
+    if (answer.length === 3) break;
+    for (const digit of answer) await page.getByRole('button', { name: digit, exact: true }).click();
+    await page.getByRole('button', { name: 'Check' }).click();
+  }
+  expect(answer).toHaveLength(3);
+  await timedFormIsAboveAsk(page, 'a three-digit question');
+  for (const digit of answer) await page.getByRole('button', { name: digit, exact: true }).click();
+  await expect(page.getByRole('group', { name: 'Your answer' })).toHaveText(answer);
+  await page.locator('[data-shell]').evaluate((shell) => shell.setAttribute('data-sf-age', 'young'));
+  await timedFormIsAboveAsk(page, 'a three-digit answer, young');
+  await shot(page, 'times-tables-time-me-360-three-digits');
+});
