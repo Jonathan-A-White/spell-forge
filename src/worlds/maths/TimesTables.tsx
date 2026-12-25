@@ -52,10 +52,11 @@ import { ALL_TODAY_LINE, BACK_TO_CARDS_LABEL, answerOf, cardsOver, dayOf, enough
 import { meetsAfter, sittingKeeper, type KeptSitting } from './learn-keep.ts';
 import { changeMeets, storageMeetStore, type MeetStore } from './meet-store';
 import { useSittingPaid } from './use-sitting-paid';
+import { storageSittingStore, useKeptSittings } from './kept-sitting';
 import { useHoldPacks } from '../../features/rewards/hatch-hold';
 import { TableTimed } from './times-table-timed';
 import { waitingTable } from './family-door';
-import type { MathsEarn } from './maths-earnings';
+import type { MathsEarn, SittingStore } from './maths-earnings';
 import { Playground, type Fact } from './playground';
 import type { LookUp } from './practice-table';
 
@@ -108,6 +109,9 @@ export function TableFamilyScreen({ family, profileId, keep: givenKeep, facts: g
   const keep = useMemo(() => givenKeep ?? storageKeep(profileId ?? 'learner'), [givenKeep, profileId]);
   const facts = useMemo(() => givenFacts ?? familyFactStore(family, profileId ?? 'learner'), [givenFacts, profileId, family]);
   const meetStore = useMemo(() => givenMeets ?? storageMeetStore(profileId ?? 'learner', family), [givenMeets, profileId, family]);
+  // a closed app unmounts nothing: a sitting is kept while the page is hidden, and paid at the next opening
+  const sittings = useMemo(() => storageSittingStore(profileId ?? 'learner'), [profileId]);
+  useKeptSittings(sittings, earn);
   const rule = familyRule(family);
   // what is kept of Learn's sittings, read with the rest
   const [meets, setMeets] = useState<Meets>(emptyMeets);
@@ -286,10 +290,11 @@ export function TableFamilyScreen({ family, profileId, keep: givenKeep, facts: g
             meetStore={meetStore}
             meets={meets}
             earn={earn}
+            sittings={sittings}
             onKept={readAgain}
           />
         )}
-        {levels !== null && at?.mode === 'drill' && <TableDrill key={at.only?.join() ?? 'all'} family={family} table={at.table} keep={keep} ringed={at.ring} only={at.only} alone={at.alone} facts={facts} earn={earn} onDone={leave} />}
+        {levels !== null && at?.mode === 'drill' && <TableDrill key={at.only?.join() ?? 'all'} family={family} table={at.table} keep={keep} ringed={at.ring} only={at.only} alone={at.alone} facts={facts} earn={earn} sittings={sittings} onDone={leave} />}
         {levels !== null && at?.mode === 'time' && (
           <TableTimed
             family={family}
@@ -299,11 +304,12 @@ export function TableFamilyScreen({ family, profileId, keep: givenKeep, facts: g
             clock={clock}
             speak={sayIt}
             earn={earn}
+            sittings={sittings}
             onDrillMissed={(rows, unasked) => setAt({ mode: 'drill', table: at.table, only: rows, alone: unasked })}
             onDone={leave}
           />
         )}
-        {levels !== null && at?.mode === 'fill' && <TableFill family={family} table={at.table} keep={keep} facts={facts} earn={earn} onDone={leave} onDrilling={setMissedDrill} />}
+        {levels !== null && at?.mode === 'fill' && <TableFill family={family} table={at.table} keep={keep} facts={facts} earn={earn} sittings={sittings} onDone={leave} onDrilling={setMissedDrill} />}
       </div>
     </div>
   );
@@ -508,15 +514,17 @@ interface LearnProps {
   meetStore: MeetStore;
   meets: Meets;
   earn?: MathsEarn;
+  /** Where the sitting's count is kept while the page is hidden. */
+  sittings: SittingStore;
   /** A sitting has been written. */
   onKept: () => void;
 }
 
 /**
  * Learn: a sitting of facts still to learn, and the whole table one tap away. Lit rows, a table with none left to learn, or the day's sittings already had, open on the whole table.
- * A sitting is kept and paid when it ends and when he leaves it in the middle; a page hidden or closed in the middle keeps its meetings alone (learn-keep.ts).
+ * A sitting is kept and paid when it ends and when he leaves it in the middle; a page hidden or closed in the middle keeps its meetings and its count, paid at the next opening (learn-keep.ts).
  */
-function Learn({ family, table, paths, records, levels, lit = [], need, speak, aside, onDone, keep, facts, meetStore, meets: keptMeets, earn: givenEarn, onKept }: LearnProps) {
+function Learn({ family, table, paths, records, levels, lit = [], need, speak, aside, onDone, keep, facts, meetStore, meets: keptMeets, earn: givenEarn, sittings, onKept }: LearnProps) {
   const open = openTablesIn(levels, family);
   const { earn, paid } = useSittingPaid(givenEarn);
   // the time of the last sitting's end, or of the opening
@@ -532,7 +540,7 @@ function Learn({ family, table, paths, records, levels, lit = [], need, speak, a
   const tableMarks = Object.fromEntries(Object.entries(paths).map(([key, path]) => [key, path.rows]));
   const knows: Knows = { table, marks: tableMarks[tableKey(family, table)] ?? {}, tableMarks, records, solid: family.tables.filter((t) => levels.get(needOf(family, t)) === 'solid'), open, meets };
   const [run, setRun] = useState<CardRun | null>(() => (lit.length > 0 ? null : startCards(family, knows, now)));
-  const [keeper] = useState(() => sittingKeeper({ family, table, open, keep, facts, meets: meetStore, earn }));
+  const [keeper] = useState(() => sittingKeeper({ family, table, open, keep, facts, meets: meetStore, earn, sittings }));
   // a look at the whole table keeps his place in the cards
   const [whole, setWhole] = useState(false);
   const sayIt = useMemo(() => speak ?? ((text: string) => sayWord(text, 'en')), [speak]);
@@ -573,7 +581,7 @@ function Learn({ family, table, paths, records, levels, lit = [], need, speak, a
     },
     [over],
   );
-  // a phone that closes or kills the app unmounts nothing: the meetings are written as they stand when the page is hidden (mw-r3lxnc9.39)
+  // a phone that closes or kills the app unmounts nothing: the sitting is kept as it stands when the page is hidden (mw-r3lxnc9.39, mw-r3lxnc9.51)
   useEffect(() => {
     const onHide = () => {
       const last = standing.current;
@@ -581,6 +589,7 @@ function Learn({ family, table, paths, records, levels, lit = [], need, speak, a
     };
     const onVisibility = () => {
       if (document.visibilityState === 'hidden') onHide();
+      else keeper.shown();
     };
     document.addEventListener('visibilitychange', onVisibility);
     window.addEventListener('pagehide', onHide);

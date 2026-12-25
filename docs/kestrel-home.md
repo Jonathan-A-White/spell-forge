@@ -277,6 +277,9 @@ Why this is fair:
   `all-familiar`) as already paid, so nobody is paid twice for the past.
 - `SessionLog.subject` (absent is spelling). A Math sitting writes a session log like any other, which is what keeps the
   streak and the calendar true; the day's detail says "Math: 10 answers" where it says words for Spelling.
+- A closed app unmounts nothing, so while the page is hidden a sitting's count is copied to `sf-maths-sittings:<profile id>`
+  (localStorage, not in the backup). The page back takes the copy away; if it never comes back, the next opening of Math or
+  a times-table screen pays it, once. Hiding pays nothing. The streak counts it on the day it is paid.
 
 **Where he sees it.** The shelf on Home. And at the end of a sitting, in either subject, one line (`EarnedLine`): "You fed
 your monster 12 energy. 1 coin!" A creature that is done shows its pack opening wherever he is: the Shell listens for

@@ -22,6 +22,7 @@ import { MarkIcon } from './table-marks';
 import { storageFactStore, type FactStore } from './fact-store';
 import { useHoldPacks } from '../../features/rewards/hatch-hold';
 import { useSittingPaid } from './use-sitting-paid';
+import { storageSittingStore, useKeptSittings, useSittingKept } from './kept-sitting';
 import { endSitting, heldNow, noteAnswered, payEarnings, type Held, type MathsEarn } from './maths-earnings';
 import { DEFAULT_SET_POOL, createMathsFlow, setSetPool, storageGraphStore, storageKeep, type MathsAnswer, type MathsKeep, type MathsKept, type MathsFlow, type MathsQuestion, type MathsRedRound, type MathsRound, type MathsSetRound } from './maths-flow';
 import { IDLE_LOOK_MS, MATHS_SCREEN_NAME, screenReport, type ScreenReport } from './maths-report';
@@ -191,6 +192,10 @@ export function MathsWorld({ flow: given, profileId, report, language = 'en', pi
     const mine = held.current;
     return () => endSitting(mine, earnNow.current);
   }, []);
+  // a closed app unmounts nothing: the sitting is kept while the page is hidden, and paid at the next opening
+  const sittings = useMemo(() => storageSittingStore(profileId ?? 'learner'), [profileId]);
+  useKeptSittings(sittings, earnGiven);
+  useSittingKept(held, sittings);
   const sayIt = useRef(speak);
   useEffect(() => {
     sayIt.current = speak;

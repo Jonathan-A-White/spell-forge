@@ -132,8 +132,21 @@ export function payEarnings(earn: MathsEarn | undefined, earnings: readonly Earn
   }
 }
 
-/** The first askings answered since the last sitting ended: a screen says one sitting for them when a round ends, or when Math is left with answers given. `startedAt` is the first answer's time, null until there is one: Math open and idle is no sitting. */
-export type Held = Omit<SittingHeld, 'endedAt' | 'startedAt'> & { startedAt: number | null };
+/**
+ * The first askings answered since the last sitting ended: a screen says one sitting for them when a round ends, or when Math is left with answers given. `startedAt` is the first answer's time, null until there is one: Math open and idle is no sitting.
+ * While the page is hidden a copy of it is kept (keepHeld); `takeBack` removes that copy, and is false when another opening has paid it.
+ */
+export type Held = Omit<SittingHeld, 'endedAt' | 'startedAt'> & { startedAt: number | null; takeBack?: () => boolean };
+
+/** Where the copies of sittings are kept for a page that may never come back (kept-sitting.ts). */
+export interface SittingStore {
+  /** Keeps a copy under its id; false when it could not be written. */
+  put: (id: string, sitting: SittingHeld) => boolean;
+  /** Removes a copy; false when there is none. */
+  take: (id: string) => boolean;
+  /** Removes every copy, and gives them. */
+  takeAll: () => SittingHeld[];
+}
 
 /** A fresh count of a sitting, with no answer yet. */
 export const heldNow = (): Held => ({ answered: 0, right: 0, startedAt: null });
@@ -150,11 +163,44 @@ export function noteAnswered(held: Held, right: boolean, now = Date.now()): void
   if (right) held.right += 1;
 }
 
-/** Says the sitting held, if he answered anything, and starts the next one. A screen never touches a coin, the streak or the creature: `earn` is the shell's. */
-export function endSitting(held: Held, earn: MathsEarn | undefined, now = Date.now()): void {
-  const sitting = sittingEarning({ answered: held.answered, right: held.right, startedAt: held.startedAt ?? now, endedAt: now });
+const clear = (held: Held): void => {
   held.answered = 0;
   held.right = 0;
   held.startedAt = null;
+};
+
+/** The screen has the sitting again: its kept copy is removed. A copy already paid by another opening takes what it held out of this one, so no answer is paid twice. */
+export function takeBack(held: Held): void {
+  const take = held.takeBack;
+  held.takeBack = undefined;
+  if (take && !take()) clear(held);
+}
+
+/**
+ * The page is hidden, and may never come back (a closed app unmounts nothing): a copy of the sitting is kept, to be paid at the next opening (payKeptSittings). Nothing is paid here,
+ * so a glance away costs and earns nothing. A sitting with no answer is not kept.
+ */
+export function keepHeld(held: Held, store: SittingStore | undefined, now = Date.now()): void {
+  takeBack(held);
+  if (!store || held.answered <= 0) return;
+  const startedAt = held.startedAt ?? now;
+  const id = `${startedAt}-${Math.random().toString(36).slice(2, 8)}`;
+  if (store.put(id, { answered: held.answered, right: held.right, startedAt, endedAt: now })) held.takeBack = () => store.take(id);
+}
+
+/** An opening of Math pays the sittings a closed app left, each once: a copy is removed before it is said to `earn`. */
+export function payKeptSittings(store: SittingStore, earn: MathsEarn | undefined): void {
+  if (!earn) return;
+  payEarnings(
+    earn,
+    store.takeAll().flatMap((sitting) => sittingEarning(sitting) ?? []),
+  );
+}
+
+/** Says the sitting held, if he answered anything, and starts the next one. A screen never touches a coin, the streak or the creature: `earn` is the shell's. */
+export function endSitting(held: Held, earn: MathsEarn | undefined, now = Date.now()): void {
+  takeBack(held);
+  const sitting = sittingEarning({ answered: held.answered, right: held.right, startedAt: held.startedAt ?? now, endedAt: now });
+  clear(held);
   if (sitting) payEarnings(earn, [sitting]);
 }

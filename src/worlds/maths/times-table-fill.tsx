@@ -20,7 +20,8 @@ import { cellName, fillOf, placeTile, showTheRest, slipWritten, startFill, type 
 import { TIMES, type MathsFamily } from '../../learn/maths';
 import { tableOf } from '../../learn/table-family';
 import type { FactStore } from './fact-store';
-import { beginSitting, endSitting, heldNow, type MathsEarn } from './maths-earnings';
+import { endSitting, heldNow, noteAnswered, type MathsEarn, type SittingStore } from './maths-earnings';
+import { useSittingKept } from './kept-sitting';
 import type { MathsKeep } from './maths-store';
 import { MARK_MOTION, MARK_ROW, MARK_TILE_WRONG, markAttr } from './table-mark-looks';
 import { MarkIcon } from './table-marks';
@@ -44,6 +45,8 @@ export interface TableFillProps {
   facts?: FactStore;
   /** Says what happened to the rewards: Fill's answers earn nothing (a tile chosen is not recalled), a round that ends is one sitting. No earning when absent. */
   earn?: MathsEarn;
+  /** Where the round's sitting, and that of the Drill of its missed rows, is kept while the page is hidden. Not kept when absent. */
+  sittings?: SittingStore;
   /** Leave Fill (the list of tables again). */
   onDone?: () => void;
   /** Told when Fill opens (true) or leaves (false) the Drill of the missed rows, so the screen's report to the tutor says Drilling, not Filling. */
@@ -83,7 +86,7 @@ interface Drag {
   over: string | null;
 }
 
-export function TableFill({ family = TIMES, table, keep, random = Math.random, facts, earn: earnGiven, onDone, onDrilling }: TableFillProps) {
+export function TableFill({ family = TIMES, table, keep, random = Math.random, facts, earn: earnGiven, sittings, onDone, onDrilling }: TableFillProps) {
   // what the round pays is summed for the line at its end
   const { earn, paid } = useSittingPaid(earnGiven);
   const cells = useMemo(() => {
@@ -121,10 +124,9 @@ export function TableFill({ family = TIMES, table, keep, random = Math.random, f
   useHoldPacks(!score.done);
   // the round is over: one sitting, of the rows he answered, which of them were placed rightly by him
   const held = useRef(heldNow());
+  useSittingKept(held, sittings);
   useEffect(() => {
     if (!score.done) return;
-    held.current.answered = score.right + score.missed.length;
-    held.current.right = score.right;
     endSitting(held.current, earn);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once for each round that is over
   }, [score.done]);
@@ -134,7 +136,7 @@ export function TableFill({ family = TIMES, table, keep, random = Math.random, f
     if (settled(round, at)) return; // a missed row takes no second try
     const placed = placeTile(fill, tileId, at);
     if (!placed.changed) return;
-    beginSitting(held.current); // the sitting begins at his first tile placed
+    noteAnswered(held.current, placed.right); // the row is answered, rightly or not; the sitting begins at his first
     let next = placed.fill;
     if (!placed.right && !fill.slipWritten) {
       next = slipWritten(next);
@@ -257,6 +259,7 @@ export function TableFill({ family = TIMES, table, keep, random = Math.random, f
     }
     setFill(next);
     // the rows left were shown, not placed: they are missed
+    for (const c of cells) if (!settled(round, c.place)) noteAnswered(held.current, false);
     setRound(cells.reduce((r, c) => missRow(r, c.place), round));
     setTile(null);
     setRow(null);
@@ -291,7 +294,7 @@ export function TableFill({ family = TIMES, table, keep, random = Math.random, f
   if (drilling !== null) {
     return (
       <div data-testid="fill-missed-drill" className="flex-1 min-h-0 overflow-y-auto overscroll-contain">
-        <TableDrill family={family} table={table} keep={keep} only={drilling} facts={facts} earn={earnGiven} onDone={onDone} />
+        <TableDrill family={family} table={table} keep={keep} only={drilling} facts={facts} earn={earnGiven} sittings={sittings} onDone={onDone} />
       </div>
     );
   }
