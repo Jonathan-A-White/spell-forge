@@ -806,6 +806,53 @@ describe('mw-r3lxnc9.16: the sitting’s pay, and the pack held while it runs', 
   });
 });
 
+describe('mw-r3lxnc9.46: the speaker on the look card, and the earned line said', () => {
+  it('has "Say it again" on the shown and on the flipped card, which says the fact, and none while he is asked', async () => {
+    await learn();
+    const speaker = () => screen.queryByRole('button', { name: 'Say it again' });
+    const tapSpeaker = async (): Promise<void> => {
+      said = [];
+      await tap('Say it again');
+      expect(said).toEqual(['3 times 1 is 3']);
+    };
+    expect(speaker()).toBeInTheDocument();
+    await tapSpeaker();
+    await tap('My turn');
+    expect(speaker()).toBeNull();
+    await tap('Flip');
+    expect(speaker()).toBeInTheDocument();
+    await tapSpeaker();
+    // it says the fact and marks nothing
+    expect(card()).toHaveAttribute('data-step', 'flipped');
+  });
+
+  it('says the earned line once, after the end’s other lines, when the pay arrives after the end is drawn', async () => {
+    let payTheSitting = (): void => undefined;
+    let sittings = 0;
+    const one: Earned = { units: 1, coins: 0, streakDay: false, reward: { themeId: 'dragon-forge' } } as unknown as Earned;
+    // each cold answer is paid as it comes, so a part of the sum is drawn before the sitting's own pay is in
+    const earn = (earning: Earning): Promise<Earned> => {
+      if (earning.kind !== 'sitting') return Promise.resolve(one);
+      sittings += 1;
+      return new Promise((resolve) => (payTheSitting = () => resolve(one)));
+    };
+    render(<TimesTables keep={solidKeep()} facts={memoryFactStore()} meets={memoryMeetStore()} earn={earn} speak={speak} />);
+    await openLearn('Learn the ×3 table');
+    await play();
+    await waitFor(() => expect(sittings).toBe(1));
+    const earned = () => said.filter((line) => line.startsWith('You fed your monster'));
+    expect(screen.getByTestId('earned-line')).toBeInTheDocument();
+    expect(earned()).toEqual([]);
+    expect(said.at(-1)).toBe(TOMORROW);
+    const part = screen.getByTestId('earned-line').textContent;
+    await act(async () => payTheSitting());
+    const line = screen.getByTestId('earned-line').textContent!;
+    expect(line).not.toBe(part);
+    expect(earned()).toEqual([line]);
+    expect(said.slice(-3)).toEqual(['You worked on 2 facts.', TOMORROW, line]);
+  });
+});
+
 describe('mw-r3lxnc9.39: the page is hidden or closed in the middle of a sitting, and nothing unmounts', () => {
   /** What a phone does when the app is put away or closed: the document goes hidden, then pagehide. */
   const hide = async (): Promise<void> => {

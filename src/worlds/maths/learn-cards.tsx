@@ -4,11 +4,14 @@
 // (learn-do-card.tsx). The rules and the words are learn-cards.ts's; the run is held by whoever draws this, so a look at the whole table loses nothing. It writes nothing and pays nothing:
 // what a sitting keeps is learn-keep.ts's, and the line of what it paid is given to the end card.
 // The check of an earlier day's facts (screen 5; mw-r3lxnc9.17) is drawn on the same pad, with its heading over an owed fact and no way to the whole table while it lasts.
+// A speaker is beside the card he is shown and the flipped one, and none while he is to say the answer himself; the end says the line of what was paid after its own (mw-r3lxnc9.46).
 // It takes any family: the words said are the family's, and the picture (gold coins, on the array board's own pegs) is drawn for a family whose picture is the array.
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, type CSSProperties } from 'react';
 import { nextCard, type RoundsFamily } from '../../learn/table-family';
 import { DURATION, EASING, reducedMotion } from '../../look/motion';
 import { EarnedLine } from '../../features/rewards/EarnedLine';
+import { earnedLine } from '../../features/rewards/earned-words';
+import { SayAgainButton } from '../../features/tutor/pictures';
 import { swallowTaps } from '../../shell/tap-guard';
 import {
   ALL_TODAY_LINE,
@@ -76,6 +79,10 @@ const PLAIN = `${BIG} bg-sf-surface border-2 border-sf-border text-sf-text`;
 const QUIET = 'px-4 sf-control text-base font-bold bg-sf-surface border border-sf-border text-sf-text active:scale-[0.97] transition-transform';
 const CARD_BOX = 'w-full flex flex-col items-center justify-center sf-card bg-sf-surface border-2 border-sf-border text-sf-heading';
 const CARD = `${CARD_BOX} gap-4 p-3`;
+const SPEAKER = 'absolute top-2 right-2 flex items-center justify-center sf-control bg-sf-surface border border-sf-border text-sf-text active:scale-[0.97] transition-transform';
+const SPEAKER_SIZE = { minHeight: 'var(--sf-tap-target-size)', minWidth: 'var(--sf-tap-target-size)' } as const;
+/** The speaker's room at the head of the card, kept at every step so that nothing moves as the card turns. */
+const UNDER_SPEAKER = 'calc(var(--sf-tap-target-size) + 1rem)';
 /** A line under the end's facts: small and close, so that all of them fit a short phone's window. */
 const END_LINE = 'text-lg leading-snug text-sf-text';
 /** One height for every card, shown, asked or over, so that the buttons under it never move: what the window leaves once the heading, the buttons and the Shell's Ask button and bars have theirs. */
@@ -87,23 +94,38 @@ const LINE_VW = 130;
 const factSize = (whole: string): CSSProperties => ({ fontSize: `min(${(LINE_VW / whole.length).toFixed(1)}vw, 4.5rem)`, letterSpacing: 0 });
 
 /** Says the lines one after the other. Whatever he does next (another card, a tap, leaving) ends them: a line that has not begun is not said. */
-function useLines(speak: (text: string) => Promise<void>): { say: (lines: readonly string[]) => Promise<void>; hush: () => void } {
+function useLines(speak: (text: string) => Promise<void>): { say: (lines: readonly string[]) => Promise<void>; also: (line: () => string | null) => void; hush: () => void } {
   const voice = useRef(speak);
   const turn = useRef(0);
+  /** The lines last asked for, so that one more can follow them. */
+  const saying = useRef(Promise.resolve());
   useEffect(() => {
     voice.current = speak;
   }, [speak]);
-  const say = useCallback(async (lines: readonly string[]) => {
+  const say = useCallback((lines: readonly string[]) => {
     const mine = ++turn.current;
-    for (const line of lines) {
-      if (turn.current !== mine) return;
-      await voice.current(line);
-    }
+    const all = async () => {
+      for (const line of lines) {
+        if (turn.current !== mine) return;
+        await voice.current(line);
+      }
+    };
+    return (saying.current = all());
+  }, []);
+  /** One more line after those, ended by whatever ends them; it is asked for when its turn comes, and null says nothing. */
+  const also = useCallback((line: () => string | null) => {
+    const mine = turn.current;
+    saying.current = saying.current
+      .catch(() => undefined)
+      .then(async () => {
+        const words = turn.current === mine ? line() : null;
+        if (words !== null) await voice.current(words);
+      });
   }, []);
   const hush = useCallback(() => {
     turn.current += 1;
   }, []);
-  return { say, hush };
+  return { say, also, hush };
 }
 
 /** Moves the card: turned over (its face is not seen until it has come half way round), or dealt. Under less motion neither: it has already changed. */
@@ -120,7 +142,9 @@ function moveCard(card: HTMLElement | null, face: HTMLElement | null, move: 'tur
 }
 
 export function LearnCards({ family, table, open, run, onRun, speak, more, onMore, enough = false, paid, onWholeTable, onDone }: LearnCardsProps) {
-  const { say, hush } = useLines(speak);
+  const { say, also, hush } = useLines(speak);
+  /** The pay whose line has been said: it is said once. */
+  const saidPay = useRef<SittingPaid | null>(null);
   /** What is dealt: the card he flips, the pad's or the end's. */
   const moved = useRef<HTMLElement | null>(null);
   const face = useRef<HTMLSpanElement>(null);
@@ -151,6 +175,17 @@ export function LearnCards({ family, table, open, run, onRun, speak, more, onMor
     } else if (kind === 'look') void say(run.step === 'ask' ? [SAY_IT_SAID] : run.step === 'flipped' ? [said] : [said, NOW_YOU_LABEL]);
     return hush;
   }, [run, kind, tired, tomorrow, enough, met.length, said, stillThere, say, hush]);
+
+  // The pay comes after the end is drawn, in parts: its line is said when the sum is whole, after the end's own. Declared after them, and run again whenever they are, so that it follows them.
+  const payLine = kind === 'end' && paid?.whole ? earnedLine(paid, paid.unitName) : null;
+  useEffect(() => {
+    if (payLine === null || !paid) return;
+    also(() => {
+      if (saidPay.current === paid) return null;
+      saidPay.current = paid;
+      return payLine;
+    });
+  }, [run, tired, tomorrow, enough, met.length, stillThere, paid, payLine, also]);
 
   // before the first paint, so that a card never shows its new face and then begins to turn
   useLayoutEffect(() => {
@@ -273,24 +308,28 @@ export function LearnCards({ family, table, open, run, onRun, speak, more, onMor
   const [label, next]: [string, CardTap] = asked ? [FLIP_LABEL, 'flip'] : flipped ? [GOT_IT_LABEL, 'got-it'] : [MY_TURN_LABEL, 'my-turn'];
   return (
     <div className="flex flex-col gap-3">
-      <button
-        ref={(el) => void (moved.current = el)}
-        type="button"
-        data-testid="learn-card"
-        data-step={run.step}
-        onClick={() => (asked ? tap('flip') : say([said]))}
-        style={CARD_SIZE}
-        className={CARD}
-      >
-        <span ref={face} className="w-full min-h-0 flex flex-col items-center justify-center gap-4">
-          <span data-testid="learn-fact" style={factSize(whole)} className="font-bold leading-none whitespace-nowrap">
-            {asked ? askedFact(family, place.table, place.row) : whole}
+      <div className="relative flex flex-col">
+        <button
+          ref={(el) => void (moved.current = el)}
+          type="button"
+          data-testid="learn-card"
+          data-step={run.step}
+          onClick={() => (asked ? tap('flip') : say([said]))}
+          style={{ ...CARD_SIZE, paddingTop: UNDER_SPEAKER }}
+          className={CARD}
+        >
+          <span ref={face} className="w-full min-h-0 flex flex-col items-center justify-center gap-4">
+            <span data-testid="learn-fact" style={factSize(whole)} className="font-bold leading-none whitespace-nowrap">
+              {asked ? askedFact(family, place.table, place.row) : whole}
+            </span>
+            {!asked && family.picture === 'array' && <Coins fact={{ rows: left, cols: right }} />}
+            {/* the line's place is kept on the flipped card, so that nothing moves as it turns */}
+            <span className="min-h-7 text-xl text-sf-text">{asked ? SAY_IT_LABEL : flipped ? null : NOW_YOU_LABEL}</span>
           </span>
-          {!asked && family.picture === 'array' && <Coins fact={{ rows: left, cols: right }} />}
-          {/* the line's place is kept on the flipped card, so that nothing moves as it turns */}
-          <span className="min-h-7 text-xl text-sf-text">{asked ? SAY_IT_LABEL : flipped ? null : NOW_YOU_LABEL}</span>
-        </span>
-      </button>
+        </button>
+        {/* beside the card, not in it, as the card is a button itself; asked, it would give the answer away */}
+        {!asked && <SayAgainButton onClick={() => void say([said])} className={SPEAKER} style={SPEAKER_SIZE} />}
+      </div>
       <div className={`grid gap-3 ${flipped ? 'grid-cols-2' : 'grid-cols-1'}`}>
         <button ref={primary} type="button" onClick={() => tap(next)} style={BIG_TAP} className={PRIMARY}>
           {label}
