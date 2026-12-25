@@ -63,6 +63,8 @@ export interface SittingStart {
   teach: readonly string[];
   /** The facts he knows, in the order to ask them. */
   known: readonly KnownAsk[];
+  /** Sure known facts already missed running, before the first card (in Learn's check). */
+  sureMisses?: number;
   rules?: MeetRules;
 }
 
@@ -135,7 +137,7 @@ function next(sitting: Sitting): Sitting {
   return waiting ? look(sitting, waiting.fact) : ask(sitting, soonest[0].fact, false);
 }
 
-export function startSitting({ teach, known, rules = MEET_RULES }: SittingStart): Sitting {
+export function startSitting({ teach, known, sureMisses = 0, rules = MEET_RULES }: SittingStart): Sitting {
   const facts = [...new Set(teach)];
   return next({
     rules,
@@ -144,7 +146,7 @@ export function startSitting({ teach, known, rules = MEET_RULES }: SittingStart)
     taught: facts.map((fact) => ({ fact, brought: false, asks: [], misses: 0, seen: 0, gap: 0, in: false, down: false })),
     known: known.filter((k) => !facts.includes(k.fact)),
     knownAsked: [],
-    sureMisses: 0,
+    sureMisses,
     missed: false,
     closing: false,
     tired: false,

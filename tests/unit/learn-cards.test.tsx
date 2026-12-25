@@ -985,3 +985,32 @@ describe('AC6: the cards on a family that is not times', () => {
     errors.mockRestore();
   });
 });
+
+describe('mw-r3lxnc9.45: the check leaves nothing new to teach, with a sure fact missed in it', () => {
+  const FACTS_KEY = 'sf-maths-facts:kit';
+  /** ×3 with every row known and nothing solid, two sure facts, and 3 × 4 owed its check from two days ago. */
+  const openOnTheCheck = async (rest?: number): Promise<void> => {
+    const owedOne = meetsOf({ '3x4': {} });
+    localStorage.setItem('sf-maths-keep:kit', JSON.stringify(kept(allBut())));
+    localStorage.setItem(FACTS_KEY, JSON.stringify({ facts: knowIt('2x3', '3x5'), times: {} }));
+    localStorage.setItem('sf-maths-meets:kit', JSON.stringify({ ...owedOne, facts: { '3x4': { ...owedOne.facts['3x4'], rest } } }));
+    render(<TimesTables profileId="kit" speak={speak} />);
+    await openLearn('Learn the ×3 table');
+  };
+
+  // a missed owed fact is taught again in the same sitting, so only a resting one leaves nothing to teach with every answer missed
+  it('AC1: with every answer missed asks a second sure fact, and ends tired with the facts byte for byte', async () => {
+    await openOnTheCheck(Date.now() + DAY_MS);
+    const before = localStorage.getItem(FACTS_KEY);
+    expect(await play((now) => now.startsWith('ask'))).toEqual(['ask 3 × 2', 'mend 3 × 2', 'ask 3 × 4', 'mend 3 × 4', 'ask 3 × 5', 'mend 3 × 5']);
+    expect(screen.getByText(TIRED)).toBeInTheDocument();
+    await tap('Done');
+    expect(localStorage.getItem(FACTS_KEY)).toBe(before);
+  });
+
+  it('asks a second sure fact when the owed one is still there, and ends on its right answer', async () => {
+    await openOnTheCheck();
+    expect(await play((now) => now === 'ask 3 × 2')).toEqual(['ask 3 × 2', 'mend 3 × 2', 'ask 3 × 4', 'ask 3 × 5']);
+    expect(screen.queryByText(TIRED)).toBeNull();
+  });
+});

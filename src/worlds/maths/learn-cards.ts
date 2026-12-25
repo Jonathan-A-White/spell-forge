@@ -254,7 +254,8 @@ function afterCheck(run: CardRun, check: Check): CardRun {
   // one still there is no new fact, though what was read before the check does not know it yet
   const still = checked.filter(({ right }) => right).map(({ fact }) => fact);
   const teach = tired ? [] : factsToLearn(family, knows, [...run.before, ...still], at, slipped);
-  const sitting: Sitting = { ...startSitting({ teach, known: tired ? [] : known }), knownAsked, sureMisses, tired };
+  // the misses go in with the start: with nothing to teach, the first card is picked by them
+  const sitting: Sitting = { ...startSitting({ teach, known: tired ? [] : known, sureMisses }), knownAsked, tired };
   return { ...run, sitting, check: undefined, step: 'show', dealt: true };
 }
 
