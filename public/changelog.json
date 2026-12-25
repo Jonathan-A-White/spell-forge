@@ -1,5 +1,12 @@
 [
   {
+    "version": "0.2.130",
+    "date": "2026-12-25",
+    "story": "mw-r3lxnc9.69",
+    "kind": "fixed",
+    "text": "Small buttons for editing or deleting a word, closing the share and print boxes and updating the app are now big enough to tap easily."
+  },
+  {
     "version": "0.2.129",
     "date": "2026-12-25",
     "story": "mw-r3lxnc9.68",
