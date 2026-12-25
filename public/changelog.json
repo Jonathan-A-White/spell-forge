@@ -1,5 +1,12 @@
 [
   {
+    "version": "0.2.128",
+    "date": "2026-12-25",
+    "story": "mw-r3lxnc9.64",
+    "kind": "fixed",
+    "text": "Practice you did just before the app was closed now counts for the day streak on the day you did it."
+  },
+  {
     "version": "0.2.127",
     "date": "2026-12-25",
     "story": "mw-r3lxnc9.65",
