@@ -156,3 +156,88 @@ test('"Go back" is at least the tap target both ways on Math, Spelling, Settings
   await fromHome(page, 'progress');
   await measured('Progress', 'go-back-progress');
 });
+
+// mw-r3lxnc9.69: the collection's back arrow, a word's Save, Cancel and Delete and the buttons that close the QR share and the PDF export were under
+// the app's tap target. A new phone's setting is 56; 72 is the largest, where the word being edited has the least room.
+test('the collection arrow, a word\'s controls and the QR and PDF dialogs are at least the tap target, at 360x740 (mw-r3lxnc9.69)', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 740 });
+  await noTapGuard(page);
+  await page.goto('/spell-forge/');
+  await expect(page.getByRole('heading', { name: 'Welcome to Kestrel!' })).toBeVisible();
+  await page.getByPlaceholder('Enter your name').fill('Rowan');
+  await page.getByRole('button', { name: 'Next' }).click();
+  await page.getByRole('button', { name: 'Start Forging!' }).click();
+  await leaveTheDoor(page);
+
+  const tapTarget = () => page.evaluate(() => Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--sf-tap-target-size')));
+  const measure = async (name: string, ways: 'both' | 'high', exact = true) => {
+    const target = await tapTarget();
+    expect(target).toBeGreaterThanOrEqual(48);
+    const box = await page.getByRole('button', { name, exact }).boundingBox();
+    expect(box, name).not.toBeNull();
+    expect.soft(box!.height, `${name}: high`).toBeGreaterThanOrEqual(target);
+    if (ways === 'both') expect.soft(box!.width, `${name}: wide`).toBeGreaterThanOrEqual(target);
+  };
+  const noSideways = async () => expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
+
+  await fromHome(page, 'collection');
+  await expect(page.getByRole('button', { name: 'Back to home' })).toBeVisible();
+  await measure('Back to home', 'both');
+  await noSideways();
+  await shot(page, 'small-controls-collection');
+  await page.getByRole('button', { name: 'Back to home' }).click();
+
+  await fromHome(page, 'my-words');
+  await page.getByRole('button', { name: 'Create Word List' }).click();
+  await page.getByPlaceholder('e.g., Week 12').fill('Week 1');
+  await page.locator('textarea').fill('uncharacteristically');
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Word Lists' })).toBeVisible();
+
+  await page.getByRole('button', { name: 'Actions for Week 1', exact: true }).click();
+  await page.getByRole('button', { name: 'Print PDF', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Print Practice Sheet' })).toBeVisible();
+  await measure('Cancel', 'high');
+  await measure('Download PDF', 'high');
+  await shot(page, 'small-controls-pdf');
+  await page.getByRole('button', { name: 'Cancel', exact: true }).click();
+
+  await page.getByRole('button', { name: 'Actions for Week 1', exact: true }).click();
+  await page.getByRole('button', { name: 'Share QR', exact: true }).click();
+  await expect(page.getByTestId('qr-code-image')).toBeVisible();
+  await measure('Done', 'high');
+  await shot(page, 'small-controls-qr');
+  await page.getByRole('button', { name: 'Done', exact: true }).click();
+
+  await page.getByText('Week 1', { exact: true }).click();
+  await measure('Delete uncharacteristically', 'both');
+  await page.getByRole('button', { name: 'Delete uncharacteristically' }).click();
+  await expect(page.getByRole('heading', { name: 'Delete Word?' })).toBeVisible();
+  await measure('Cancel', 'high');
+  await measure('Delete', 'high');
+  await page.getByRole('button', { name: 'Cancel', exact: true }).click();
+
+  await page.getByRole('button', { name: 'Edit word: uncharacteristically' }).click();
+  const editing = async () => {
+    await measure('Save', 'both');
+    await measure('Cancel', 'both');
+    const field = await page.locator('input[value="uncharacteristically"]').boundingBox();
+    expect(field, 'the box of the word').not.toBeNull();
+    expect(field!.width, 'the box of the word: wide').toBeGreaterThanOrEqual(120);
+    await noSideways();
+  };
+  await editing();
+  await shot(page, 'small-controls-word-edit');
+  await page.evaluate(() => document.documentElement.style.setProperty('--sf-tap-target-size', '72px'));
+  await editing();
+  await shot(page, 'small-controls-word-edit-72');
+
+  // The wider Delete takes room from a long word: the word breaks over two lines and Delete stays inside its row.
+  await page.locator('input[value="uncharacteristically"]').press('Escape');
+  const remove = page.getByRole('button', { name: 'Delete uncharacteristically' });
+  const row = (await remove.locator('..').boundingBox())!;
+  const at = (await remove.boundingBox())!;
+  expect(at.x + at.width, 'Delete inside its row').toBeLessThanOrEqual(row.x + row.width);
+  await noSideways();
+  await shot(page, 'small-controls-word-row-72');
+});

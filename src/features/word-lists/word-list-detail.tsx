@@ -6,6 +6,9 @@ import { computeProgressPercent } from '../../core/mastery';
 import { QrShare } from './qr-share';
 import { cleanWordText } from './add-words';
 
+/** A text button's least height: the child's tap target. A button that is only a picture wears sf-tap-both instead. */
+const TAP_HIGH = 'min-h-[var(--sf-tap-target-size,48px)]';
+
 interface WordListDetailProps {
   list: WordList;
   words: Word[];
@@ -212,19 +215,19 @@ export function WordListDetail({
                           if (e.key === 'Enter') saveEdit();
                           if (e.key === 'Escape') cancelEdit();
                         }}
-                        className="flex-1 px-2 py-1 rounded bg-sf-bg border border-sf-primary text-sf-heading text-sm focus:outline-none"
+                        className="flex-1 min-w-0 px-2 py-1 rounded bg-sf-bg border border-sf-primary text-sf-heading text-sm focus:outline-none"
                         autoFocus
                       />
                       <button
                         onClick={saveEdit}
-                        className="p-1.5 rounded text-green-600 hover:bg-green-500/10 transition-colors"
+                        className="sf-tap-both p-1.5 rounded text-green-600 hover:bg-green-500/10 transition-colors"
                         aria-label="Save"
                       >
                         <CheckIcon />
                       </button>
                       <button
                         onClick={cancelEdit}
-                        className="p-1.5 rounded text-sf-muted hover:bg-sf-surface-hover transition-colors"
+                        className="sf-tap-both p-1.5 rounded text-sf-muted hover:bg-sf-surface-hover transition-colors"
                         aria-label="Cancel"
                       >
                         <CloseIcon />
@@ -235,7 +238,7 @@ export function WordListDetail({
                       <span className={`w-2 h-2 rounded-full flex-shrink-0 ${getBucketDot(bucket)}`} />
                       <button
                         onClick={() => startEditing(word)}
-                        className="flex-1 text-left text-sf-heading text-sm hover:text-sf-secondary transition-colors"
+                        className="flex-1 min-w-0 break-words text-left text-sf-heading text-sm hover:text-sf-secondary transition-colors"
                         aria-label={`Edit word: ${word.text}`}
                       >
                         {word.text}
@@ -245,7 +248,7 @@ export function WordListDetail({
                       </span>
                       <button
                         onClick={() => setConfirmDeleteId(word.id)}
-                        className="p-1.5 rounded text-sf-muted hover:text-red-500 hover:bg-red-500/10 transition-colors"
+                        className="sf-tap-both p-1.5 rounded text-sf-muted hover:text-red-500 hover:bg-red-500/10 transition-colors"
                         aria-label={`Delete ${word.text}`}
                       >
                         <TrashIcon />
@@ -280,7 +283,7 @@ export function WordListDetail({
             <div className="flex gap-3 justify-end">
               <button
                 onClick={() => setConfirmDeleteId(null)}
-                className="px-4 py-2 rounded-lg text-sm font-medium text-sf-heading bg-sf-track hover:bg-sf-surface-hover transition-colors"
+                className={`${TAP_HIGH} px-4 py-2 rounded-lg text-sm font-medium text-sf-heading bg-sf-track hover:bg-sf-surface-hover transition-colors`}
               >
                 Cancel
               </button>
@@ -289,7 +292,7 @@ export function WordListDetail({
                   onDeleteWord(confirmDeleteId);
                   setConfirmDeleteId(null);
                 }}
-                className="px-4 py-2 rounded-lg text-sm font-bold text-white bg-red-500 hover:bg-red-600 transition-colors"
+                className={`${TAP_HIGH} px-4 py-2 rounded-lg text-sm font-bold text-white bg-red-500 hover:bg-red-600 transition-colors`}
               >
                 Delete
               </button>

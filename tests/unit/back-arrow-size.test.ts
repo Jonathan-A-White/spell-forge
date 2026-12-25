@@ -1,5 +1,5 @@
-// mw-r3lxnc9.62: every "Go back" button is at least the app's tap target wide and high. jsdom has no layout, so this reads src: each button named
-// "Go back..." wears the one class of src/index.css that says so (tests/e2e/phone/phone-width.spec.ts measures the boxes in a real browser).
+// mw-r3lxnc9.62, mw-r3lxnc9.69: every "Go back" and "Back to" button is at least the app's tap target wide and high. jsdom has no layout, so this
+// reads src: each button named "Go back..." or "Back to..." wears the one class of src/index.css that says so (tests/e2e/phone/phone-width.spec.ts measures the boxes in a real browser).
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import ts from 'typescript';
@@ -18,7 +18,7 @@ function sources(dir: string): string[] {
   );
 }
 
-/** The buttons of a file whose aria-label starts "Go back", or is ScreenHeader's backLabel (which is "Go back" unless a caller says otherwise). */
+/** The buttons of a file whose aria-label starts "Go back" or "Back to", or is ScreenHeader's backLabel (which is "Go back" unless a caller says otherwise). */
 function arrows(file: string): Arrow[] {
   const source = ts.createSourceFile(file, readFileSync(file, 'utf8'), ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
   const found: Arrow[] = [];
@@ -27,7 +27,7 @@ function arrows(file: string): Arrow[] {
       const attribute = (name: string) =>
         node.attributes.properties.find((one): one is ts.JsxAttribute => ts.isJsxAttribute(one) && one.name.getText() === name)?.initializer?.getText() ?? '';
       const label = attribute('aria-label');
-      if (/^\{?\s*["'`]Go back/.test(label) || label === '{backLabel}') {
+      if (/^\{?\s*["'`](Go back|Back to)/.test(label) || label === '{backLabel}') {
         found.push({ where: `${file}:${source.getLineAndCharacterOfPosition(node.getStart()).line + 1}`, className: attribute('className') });
       }
     }
@@ -41,7 +41,7 @@ describe('the back arrow (mw-r3lxnc9.62)', () => {
   const all = sources('src').flatMap(arrows);
 
   it('is found on every screen that has one', () => {
-    expect(all.length).toBeGreaterThanOrEqual(17);
+    expect(all.length).toBeGreaterThanOrEqual(18);
   });
 
   it('wears the tap-target class on every screen', () => {

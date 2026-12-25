@@ -210,6 +210,15 @@ describe('UpdateBanner', () => {
     expect(screen.getByRole('button', { name: 'Updating…' })).toBeDisabled();
   });
 
+  // jsdom has no layout: the least height is the class that gives it (mw-r3lxnc9.69).
+  it('holds Update now and Later to the least height of the tap target', async () => {
+    await waitingBuild();
+    render(<UpdateBanner view="home" />);
+    for (const name of ['Update now', 'Later']) {
+      expect(screen.getByRole('button', { name })).toHaveClass('min-h-[var(--sf-tap-target-size,48px)]');
+    }
+  });
+
   it('is dismissible', async () => {
     await waitingBuild();
     render(<UpdateBanner view="home" />);
