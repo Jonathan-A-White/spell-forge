@@ -1,5 +1,12 @@
 [
   {
+    "version": "0.2.120",
+    "date": "2026-12-25",
+    "story": "mw-r3lxnc9.42",
+    "kind": "fixed",
+    "text": "On a small phone, a timed times table question now fits on the screen, with Undo and Clear above the Ask button."
+  },
+  {
     "version": "0.2.119",
     "date": "2026-12-24",
     "story": "mw-r3lxnc9.41",
