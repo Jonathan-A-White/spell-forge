@@ -2,7 +2,8 @@
 // Shell root are clipped, with a top bar and a bottom bar that carry the safe-area insets, and between them ONE scroll box that
 // every screen is drawn in. The update bar and the What's new sheet sit above the screen and the
 // debug overlays below. The Shell also starts what is app-wide: the scroll guard, the tap guard, the long press that says a word,
-// and the one request to keep the storage. Above the bottom bar sits the Ask button, once a screen has told the tutor where he is.
+// the one request to keep the storage and the measure of the room at the foot.
+// Above the bottom bar sits the Ask button, once a screen has told the tutor where he is.
 import { useEffect } from 'react';
 import { ageStyleOf } from '../look';
 import { themeEngine } from '../themes/engine';
@@ -12,6 +13,7 @@ import { TtsDebugOverlay } from '../audio/tts-debug-overlay';
 import { DebugOverlay } from '../debug';
 import { AskTutorButton } from './AskTutorButton';
 import { useApp } from './app-state';
+import { watchBarInset } from './bar-inset';
 import { installScrollGuard } from './focus';
 import { HatchMoment } from './HatchMoment';
 import { HearAnyWord } from './HearAnyWord';
@@ -28,6 +30,8 @@ export function Shell() {
   const { view, setView, profiles, activeProfile, ttsDebugEnabled, debugModeEnabled } = useApp();
 
   useEffect(() => installScrollGuard(), []);
+  // The room under the foot: a floor only where the phone's own bar covers the window (bar-inset.ts)
+  useEffect(() => watchBarInset({ property: '--sf-bar-inset' }), []);
   useTapGuard(view);
   usePersistStorage(profiles.length > 0 || activeProfile !== null);
 

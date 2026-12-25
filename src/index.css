@@ -141,8 +141,10 @@ html, body, #root {
 }
 
 /* The safe-area insets sit on the bars, once. The top needs no floor (a status bar that is not drawn under reports 0);
-   the bottom has one: Android Chrome does not always report its navigation bar in env(safe-area-inset-bottom), and a
-   three-button bar is 48 px tall, so a gesture bar's 24 px would cut the last row. */
+   the bottom has one where the phone's own bar covers the window: Android Chrome does not always report its navigation bar
+   in env(safe-area-inset-bottom), and a three-button bar is 48 px tall, so a gesture bar's 24 px would cut the last row.
+   Where that bar sits below the window the floor would be an empty strip, so src/shell/bar-inset.ts (started by the Shell)
+   sets --sf-bar-inset on <html> from the window as it is; until it has, the floor holds (mw-r3lxnc9.65). */
 .sf-bar-top {
   flex: none;
   height: max(env(safe-area-inset-top), 0px);
@@ -150,7 +152,7 @@ html, body, #root {
 
 .sf-bar-bottom {
   flex: none;
-  height: max(env(safe-area-inset-bottom), 48px);
+  height: var(--sf-bar-inset, max(env(safe-area-inset-bottom), 48px));
 }
 
 .sf-scroll-box {

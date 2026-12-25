@@ -145,7 +145,7 @@ export function Playground({ fact: given, onClose, speak, doneLabel = 'Done', on
       {arrival !== 'done' && <style>{arrivalCss()}</style>}
       <div
         className="mx-auto flex min-h-full max-w-lg flex-col gap-3 px-4 [@media(max-height:800px)]:gap-2"
-        style={{ paddingTop: 'max(env(safe-area-inset-top), 1rem)', paddingBottom: 'max(env(safe-area-inset-bottom), 48px)' }}
+        style={{ paddingTop: 'max(env(safe-area-inset-top), 1rem)', paddingBottom: 'max(1rem, var(--sf-bar-inset, max(env(safe-area-inset-bottom), 48px)))' }}
       >
         <div className="flex items-center gap-2">
           <button onClick={close} className="sf-tap-both -ml-3 rounded-lg px-3 text-sf-muted hover:text-sf-secondary" aria-label="Go back">

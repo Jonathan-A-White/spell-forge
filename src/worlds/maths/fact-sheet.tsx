@@ -40,7 +40,7 @@ export function FactSheet({ fact, known, place = null, onLook, onClose, rules, f
         data-level={words.level}
         onClick={(event) => event.stopPropagation()}
         onKeyDown={modalKeys}
-        style={{ paddingBottom: 'max(1rem, env(safe-area-inset-bottom))' }}
+        style={{ paddingBottom: 'max(1rem, var(--sf-bar-inset, env(safe-area-inset-bottom)))' }}
         className="flex w-full flex-col gap-3 rounded-t-2xl outline-none border border-sf-border bg-sf-surface p-4 text-sf-text"
       >
         <div className="flex items-baseline justify-between gap-3">
