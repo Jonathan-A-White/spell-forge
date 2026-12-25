@@ -668,11 +668,6 @@ Changed from this page on the way, as built:
 - **Grown-ups** says only "N met." until one of them has had its next day.
 - **`MEET_RULES`** holds five numbers the table below does not list: `apart`, `lostBack`, `putDownBack`, `meetingsKept`, `hourMs`.
 
-Not yet as this page says, found by the walk (reported on mw-r3lxnc9.20, not changed here):
-
-- The look card and the flipped card have no speaker button (screens 1 and 2, and decision 10's "the speaker is always in sight"): a tap on the card says it.
-- The line he earned at a sitting's end is shown and not spoken (decision 10: every line drawn is also spoken).
-
 Later stories, not in the plan, each waiting on a word:
 
 - **Trace it** (M). His father asked for it, and nothing read shows that it helps a fact stay, so it would come with Another way, for him to pick, and never be dealt by the app. The sketch: the answer's digits faint and large; ten digit paths with waypoints taken in order; a tolerance of at least 24 px; a lifted finger loses nothing; a stroke may be traced from either end; `touch-action: none` and one captured pointer. It waits on someone watching him use the first stories and wanting more for his hands.

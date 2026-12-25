@@ -12,6 +12,8 @@ export interface SittingPaid {
   coins: number;
   streakDay: boolean;
   unitName: string;
+  /** The sitting's own earning is in: the sum will not grow, and may be said out loud. */
+  whole?: boolean;
 }
 
 const NOTHING: SittingPaid = { units: 0, coins: 0, streakDay: false, unitName: '' };
@@ -23,7 +25,7 @@ function earnedOf(result: unknown): Earned | null {
   return typeof units === 'number' && typeof coins === 'number' ? (result as Earned) : null;
 }
 
-/** `earn` wrapped so what it pays is summed, and `paid`: the sum so far (null until something is paid). Without an `earn` there is no earning, and no line. */
+/** `earn` wrapped so what it pays is summed, and `paid`: the sum so far (null until something is paid), `whole` once the sitting's own earning is in it. Without an `earn` there is no earning, and no line. */
 export function useSittingPaid(earn: MathsEarn | undefined): { earn: MathsEarn | undefined; paid: SittingPaid | null } {
   const [paid, setPaid] = useState<SittingPaid | null>(null);
   const sum = useRef<SittingPaid>(NOTHING);
@@ -44,6 +46,7 @@ export function useSittingPaid(earn: MathsEarn | undefined): { earn: MathsEarn |
     }
     const result = await pay(earning);
     const got = earnedOf(result);
+    const whole = earning.kind === 'sitting';
     if (got) {
       const was = sum.current;
       sum.current = {
@@ -51,10 +54,11 @@ export function useSittingPaid(earn: MathsEarn | undefined): { earn: MathsEarn |
         coins: was.coins + got.coins,
         streakDay: was.streakDay || got.streakDay,
         unitName: got.reward ? unitNameOf(got.reward.themeId) : was.unitName,
+        ...(whole ? { whole } : {}),
       };
       setPaid(sum.current);
     }
-    if (earning.kind === 'sitting') closed.current = true;
+    if (whole) closed.current = true;
     return result;
   }, []);
 
