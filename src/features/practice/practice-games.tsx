@@ -422,7 +422,7 @@ export function PracticeGames({
             </button>
             <button
               onClick={() => { setResumePrompt(null); setPendingGameMode(null); }}
-              className="text-sf-muted hover:text-sf-secondary text-sm underline"
+              className="sf-tap-high text-sf-muted hover:text-sf-secondary text-sm underline"
             >
               Go Back
             </button>
@@ -458,7 +458,7 @@ export function PracticeGames({
                 </button>
                 <button
                   onClick={() => { setCoinGateVisible(false); setPendingCoinGameMode(null); }}
-                  className="text-sf-muted hover:text-sf-secondary text-sm underline"
+                  className="sf-tap-high text-sf-muted hover:text-sf-secondary text-sm underline"
                 >
                   Go Back
                 </button>
@@ -481,7 +481,7 @@ export function PracticeGames({
                 </button>
                 <button
                   onClick={() => setCoinGateVisible(false)}
-                  className="text-sf-muted hover:text-sf-secondary text-sm underline"
+                  className="sf-tap-high text-sf-muted hover:text-sf-secondary text-sm underline"
                 >
                   Go Back
                 </button>
@@ -501,7 +501,7 @@ export function PracticeGames({
           <div className="flex items-center justify-between mb-6">
             <button
               onClick={onBack}
-              className="text-sf-muted hover:text-sf-secondary font-medium"
+              className="sf-tap-both text-sf-muted hover:text-sf-secondary font-medium"
             >
               Back
             </button>
@@ -586,7 +586,7 @@ export function PracticeGames({
           <div className="flex items-center justify-between mb-6">
             <button
               onClick={() => setMode('select')}
-              className="text-sf-muted hover:text-sf-secondary font-medium"
+              className="sf-tap-both text-sf-muted hover:text-sf-secondary font-medium"
             >
               Back
             </button>
@@ -653,7 +653,7 @@ export function PracticeGames({
               setLetterInvasionSaved(undefined);
               setMode('select');
             }}
-            className="text-sf-muted hover:text-sf-secondary font-medium"
+            className="sf-tap-both text-sf-muted hover:text-sf-secondary font-medium"
           >
             Back to Games
           </button>

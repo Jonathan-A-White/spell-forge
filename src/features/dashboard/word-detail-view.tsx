@@ -195,7 +195,7 @@ export function WordDetailView({ wordId, profileId, onBack, onPlayAudio, onPract
         {onPlayAudio && (
           <button
             onClick={() => onPlayAudio(word.text)}
-            className="p-2 rounded-lg text-sf-muted hover:text-sf-secondary hover:bg-sf-surface-hover transition-all"
+            className="sf-tap-both p-2 rounded-lg text-sf-muted hover:text-sf-secondary hover:bg-sf-surface-hover transition-all"
             aria-label={`Play audio for ${word.text}`}
           >
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} className="w-6 h-6">
@@ -261,7 +261,7 @@ export function WordDetailView({ wordId, profileId, onBack, onPlayAudio, onPract
         {onPracticeWord && bucket !== 'mastered' && bucket !== 'review' && (
           <button
             onClick={() => onPracticeWord(wordId)}
-            className="mt-3 w-full py-2.5 rounded-lg bg-sf-primary text-white font-semibold text-sm hover:opacity-90 transition-opacity"
+            className="sf-tap-high mt-3 w-full py-2.5 rounded-lg bg-sf-primary text-white font-semibold text-sm hover:opacity-90 transition-opacity"
           >
             {bucket === 'new' ? 'Start Practicing' : 'Practice This Word'}
           </button>

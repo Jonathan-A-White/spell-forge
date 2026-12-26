@@ -137,7 +137,7 @@ export function PracticeCalendar({ profileId, streakData, onBack }: PracticeCale
         <div className="max-w-lg md:max-w-4xl lg:max-w-6xl mx-auto">
           <button
             onClick={onBack}
-            className="flex items-center gap-1.5 text-sf-muted hover:text-sf-secondary text-sm transition-colors mb-3"
+            className="sf-tap-both flex items-center gap-1.5 text-sf-muted hover:text-sf-secondary text-sm transition-colors mb-3"
           >
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} className="w-4 h-4">
               <path d="M15 18l-6-6 6-6" />
@@ -178,7 +178,7 @@ export function PracticeCalendar({ profileId, streakData, onBack }: PracticeCale
           <button
             onClick={prevMonth}
             disabled={!canGoPrev}
-            className={`p-2 rounded-lg transition-all ${
+            className={`sf-tap-both p-2 rounded-lg transition-all ${
               canGoPrev
                 ? 'text-sf-muted hover:text-sf-secondary hover:bg-sf-surface-hover'
                 : 'text-sf-muted/30 cursor-not-allowed'
@@ -194,7 +194,7 @@ export function PracticeCalendar({ profileId, streakData, onBack }: PracticeCale
           <button
             onClick={nextMonth}
             disabled={!canGoNext}
-            className={`p-2 rounded-lg transition-all ${
+            className={`sf-tap-both p-2 rounded-lg transition-all ${
               canGoNext
                 ? 'text-sf-muted hover:text-sf-secondary hover:bg-sf-surface-hover'
                 : 'text-sf-muted/30 cursor-not-allowed'

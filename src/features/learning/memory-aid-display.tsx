@@ -56,7 +56,7 @@ function PhoneticContent({
             <button
               onClick={() => onSpeakChunk?.(chunk.text)}
               disabled={!onSpeakChunk || audioBusy}
-              className={`text-xl font-bold text-blue-800 dark:text-blue-100 bg-blue-50 dark:bg-blue-900/50 border border-blue-200 dark:border-blue-700 rounded-lg px-3 py-1.5 transition-colors ${
+              className={`sf-tap-both text-xl font-bold text-blue-800 dark:text-blue-100 bg-blue-50 dark:bg-blue-900/50 border border-blue-200 dark:border-blue-700 rounded-lg px-3 py-1.5 transition-colors ${
                 onSpeakChunk && !audioBusy
                   ? 'hover:bg-blue-100 dark:hover:bg-blue-800/50 active:scale-95'
                   : ''

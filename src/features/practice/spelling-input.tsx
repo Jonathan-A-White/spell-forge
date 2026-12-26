@@ -175,7 +175,7 @@ export function SpellingInput({ word, onComplete, scaffolding, patterns, tapTarg
             </p>
             <button
               onClick={() => setWordVisible(true)}
-              className="text-sf-primary hover:text-sf-primary-hover text-sm font-medium underline transition-colors"
+              className="sf-tap-high text-sf-primary hover:text-sf-primary-hover text-sm font-medium underline transition-colors"
               type="button"
             >
               Show word again

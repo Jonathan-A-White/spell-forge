@@ -223,7 +223,7 @@ export function QuizScreen({
             </button>
             <button
               onClick={onBack}
-              className="text-sf-muted hover:text-sf-secondary text-sm underline"
+              className="sf-tap-high text-sf-muted hover:text-sf-secondary text-sm underline"
             >
               Go Back
             </button>
@@ -240,7 +240,7 @@ export function QuizScreen({
         <div className="flex items-center justify-between mb-4">
           <button
             onClick={onBack}
-            className="text-sf-muted hover:text-sf-secondary font-medium"
+            className="sf-tap-both text-sf-muted hover:text-sf-secondary font-medium"
           >
             Back
           </button>

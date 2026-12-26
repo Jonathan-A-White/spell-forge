@@ -157,7 +157,7 @@ export function Playground({ fact: given, onClose, speak, doneLabel = 'Done', on
           </button>
         </div>
 
-        <button onClick={hear} data-testid="playground-fact" className="text-center text-5xl font-bold" style={{ background: 'none', border: 0 }}>
+        <button onClick={hear} data-testid="playground-fact" className="sf-tap-high text-center text-5xl font-bold" style={{ background: 'none', border: 0 }}>
           <span style={{ color: 'var(--sf-color-secondary)' }}>{fact.rows}</span>
           {' × '}
           <span style={{ color: 'var(--sf-color-primary)' }}>{fact.cols}</span>

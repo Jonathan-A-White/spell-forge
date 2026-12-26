@@ -132,7 +132,7 @@ function CollapsibleHints({
     <div className="w-full max-w-md mx-auto">
       <button
         onClick={() => setExpanded((prev) => !prev)}
-        className="w-full flex items-center justify-between bg-sf-surface border border-sf-border rounded-xl px-4 py-2 text-sm font-medium text-sf-heading transition-colors hover:bg-sf-surface-hover"
+        className="sf-tap-high w-full flex items-center justify-between bg-sf-surface border border-sf-border rounded-xl px-4 py-2 text-sm font-medium text-sf-heading transition-colors hover:bg-sf-surface-hover"
         aria-expanded={expanded}
         aria-label={expanded ? `Hide ${label}` : `Show ${label}`}
       >
@@ -464,7 +464,7 @@ export function LearningScreen({
             </button>
             <button
               onClick={onBack}
-              className="text-sf-muted hover:text-sf-secondary text-sm underline"
+              className="sf-tap-both text-sf-muted hover:text-sf-secondary text-sm underline"
             >
               Go Back
             </button>
@@ -502,7 +502,7 @@ export function LearningScreen({
     return (
       <div className="flex items-center justify-center min-h-screen bg-sf-bg">
         <p className="text-sf-text text-lg">No words to learn!</p>
-        <button onClick={onBack} className="ml-4 text-sf-muted underline">
+        <button onClick={onBack} className="sf-tap-both ml-4 text-sf-muted underline">
           Go Back
         </button>
       </div>
@@ -648,14 +648,14 @@ export function LearningScreen({
         {testOutMode ? (
           <button
             onClick={handleCancelTestOut}
-            className="text-sf-muted hover:text-sf-secondary text-sm underline"
+            className="sf-tap-high text-sf-muted hover:text-sf-secondary text-sm underline"
           >
             Cancel test out
           </button>
         ) : (
           <button
             onClick={handleTestOut}
-            className="text-sf-secondary hover:text-sf-secondary-hover text-sm font-medium underline"
+            className="sf-tap-high text-sf-secondary hover:text-sf-secondary-hover text-sm font-medium underline"
             aria-label="Test out of this word"
           >
             I already know this word

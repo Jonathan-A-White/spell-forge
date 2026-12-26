@@ -139,7 +139,7 @@ export function ImportFilterSettings({ filterPhrases, onUpdate }: ImportFilterSe
               ) : (
                 <span
                   key={`${phrase}-${index}`}
-                  className="inline-flex items-center gap-1.5 bg-sf-track text-sf-text text-sm px-3 py-1.5 rounded-full cursor-pointer hover:bg-sf-track/80 transition-colors"
+                  className="sf-tap-high inline-flex items-center gap-1.5 bg-sf-track text-sf-text text-sm px-3 py-1.5 rounded-full cursor-pointer hover:bg-sf-track/80 transition-colors"
                   role="button"
                   tabIndex={0}
                   onClick={() => handleEditStart(index)}
@@ -157,7 +157,7 @@ export function ImportFilterSettings({ filterPhrases, onUpdate }: ImportFilterSe
                       e.stopPropagation();
                       handleRemove(index);
                     }}
-                    className="text-sf-muted hover:text-sf-error ml-0.5 -mr-1"
+                    className="sf-tap-both text-sf-muted hover:text-sf-error ml-0.5 -mr-1"
                     aria-label={`Remove "${phrase}"`}
                   >
                     <RemoveIcon />
@@ -181,7 +181,7 @@ export function ImportFilterSettings({ filterPhrases, onUpdate }: ImportFilterSe
           <button
             onClick={handleAdd}
             disabled={newPhrase.trim() === ''}
-            className="px-4 py-2 rounded-lg text-sm font-bold bg-sf-primary text-sf-primary-text hover:bg-sf-primary-hover disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+            className="sf-tap-high px-4 py-2 rounded-lg text-sm font-bold bg-sf-primary text-sf-primary-text hover:bg-sf-primary-hover disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
           >
             Add
           </button>

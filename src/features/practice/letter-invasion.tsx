@@ -570,7 +570,7 @@ export function LetterInvasion({
             <button
               onClick={() => onSpeak(currentWord)}
               disabled={audioBusy}
-              className={`mr-2 transition-colors ${
+              className={`sf-tap-both mr-2 transition-colors ${
                 audioBusy
                   ? 'opacity-50 cursor-not-allowed text-slate-600'
                   : 'text-slate-400 hover:text-cyan-400'
@@ -697,7 +697,7 @@ export function LetterInvasion({
             <button
               key={inv.id}
               onClick={() => handleShootInvader(inv)}
-              className="absolute flex items-center justify-center transition-all active:scale-75"
+              className="sf-tap-both absolute flex items-center justify-center transition-all active:scale-75"
               style={{
                 left: `${leftPct}%`,
                 top: `${topPx}px`,

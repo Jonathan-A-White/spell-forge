@@ -352,7 +352,7 @@ export function SpellingQuiz({ words, onComplete, onResults, onSpeak, audioBusy,
         <button
           onClick={() => onSpeak(currentQuestion.word)}
           disabled={audioBusy}
-          className={`font-bold text-lg transition-colors ${
+          className={`sf-tap-both font-bold text-lg transition-colors ${
             audioBusy
               ? 'opacity-50 cursor-not-allowed text-sf-muted'
               : 'text-sf-heading hover:text-sf-text'

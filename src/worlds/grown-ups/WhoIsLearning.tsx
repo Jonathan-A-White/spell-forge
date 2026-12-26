@@ -43,7 +43,7 @@ export function WhoIsLearning({ learners, archived, activeId, onSwitch, onAdd, o
             <button
               onClick={() => (managingId === learner.id ? setManagingId(null) : onSwitch(learner))}
               aria-current={learner.id === activeId ? 'true' : undefined}
-              className={`w-full bg-sf-surface hover:bg-sf-surface-hover border-2 hover:border-sf-primary sf-card p-4 pr-14 text-left transition-all shadow-sm ${
+              className={`w-full bg-sf-surface hover:bg-sf-surface-hover border-2 hover:border-sf-primary sf-card p-4 pr-[calc(var(--sf-tap-target-size,48px)+0.5rem)] text-left transition-all shadow-sm ${
                 learner.id === activeId ? 'border-sf-primary' : 'border-sf-border-strong'
               }`}
               style={TAP}
@@ -55,7 +55,7 @@ export function WhoIsLearning({ learners, archived, activeId, onSwitch, onAdd, o
             <button
               onClick={() => setManagingId(managingId === learner.id ? null : learner.id)}
               aria-label={`Manage ${learner.name}`}
-              className="absolute top-4 right-4 p-2 text-sf-muted hover:text-sf-heading transition-colors sf-control hover:bg-sf-surface-hover"
+              className="sf-tap-both absolute top-2 right-2 p-2 text-sf-muted hover:text-sf-heading transition-colors sf-control hover:bg-sf-surface-hover"
             >
               <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
                 <circle cx="10" cy="4" r="2" />

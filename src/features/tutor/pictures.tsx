@@ -79,7 +79,7 @@ export function Waiting({ seconds, label }: { seconds?: number; label: string })
 /** "Say it again" as an icon button: a speaker, named for a screen reader. */
 export function SayAgainButton({ onClick, className, style }: { onClick: () => void; className: string; style?: React.CSSProperties }) {
   return (
-    <button type="button" onClick={onClick} aria-label="Say it again" className={`${className} px-3`} style={style}>
+    <button type="button" onClick={onClick} aria-label="Say it again" className={`sf-tap-both ${className} px-3`} style={style}>
       <SpeakerIcon />
     </button>
   );
