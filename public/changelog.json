@@ -1,5 +1,12 @@
 [
   {
+    "version": "0.2.131",
+    "date": "2026-12-26",
+    "story": "mw-r3lxnc9.73",
+    "kind": "fixed",
+    "text": "The tutor's reading screen no longer leaves a double gap at the bottom of some phones."
+  },
+  {
     "version": "0.2.130",
     "date": "2026-12-25",
     "story": "mw-r3lxnc9.69",
