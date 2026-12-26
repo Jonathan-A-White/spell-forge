@@ -59,7 +59,7 @@ export const TRICKY_LINE = 'This one is tricky. It comes back another day.';
 /** Under the facts he worked on, when one of them is in for today and so is asked again. */
 export const TOMORROW_LINE = 'See if they are still there tomorrow.';
 /** The whole of what a sitting that ended early says: he was worn out. */
-export const TIRED_LINE = 'Good work. More tomorrow.';
+export const TIRED_LINE = 'Good work. That is enough for now.';
 /** After the day's last sitting of new facts. */
 export const ALL_TODAY_LINE = 'That is all the new facts for today.';
 /** What the tick on a fact at the end means, for a screen reader. */

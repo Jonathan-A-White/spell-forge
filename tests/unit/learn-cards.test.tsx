@@ -156,7 +156,7 @@ const knowIt = (...facts: string[]): FactsKept['facts'] => Object.fromEntries(fa
 
 const TRICKY = 'This one is tricky. It comes back another day.';
 const TOMORROW = 'See if they are still there tomorrow.';
-const TIRED = 'Good work. More tomorrow.';
+const TIRED = 'Good work. That is enough for now.';
 
 beforeEach(async () => {
   cleanup();
@@ -421,7 +421,7 @@ describe('mw-r3lxnc9.15 AC4: the end', () => {
     expect(isOver()).toBe(true);
   });
 
-  it('two facts at know it missed running end it kindly: "Good work. More tomorrow." and no "More facts"', async () => {
+  it('two facts at know it missed running end it kindly: "Good work. That is enough for now." and no "More facts"', async () => {
     const facts = memoryFactStore({ facts: knowIt('0x3', '1x3', '2x3', '2x8'), times: {} });
     await learn(undefined, undefined, facts);
     const cards = await play((now) => /3 × (0|1|2)$/.test(now));
@@ -432,6 +432,19 @@ describe('mw-r3lxnc9.15 AC4: the end', () => {
     expect(screen.queryByText(TOMORROW)).toBeNull();
     expect(screen.queryByRole('button', { name: 'More facts' })).toBeNull();
     expect(screen.getByRole('button', { name: 'Done' })).toBeInTheDocument();
+  });
+
+  it('mw-r3lxnc9.59: after a sitting that ended early, Learn opened again the same day starts a sitting', async () => {
+    const facts = memoryFactStore({ facts: knowIt('0x3', '1x3', '2x3', '2x8'), times: {} });
+    const { keep } = await learn(undefined, undefined, facts);
+    await play((now) => /3 × (0|1|2)$/.test(now));
+    expect(screen.getByText('Good work. That is enough for now.')).toBeInTheDocument();
+    await tap('Done');
+    cleanup();
+    clearPlace();
+    await learn(undefined, keep, facts);
+    expect(isOver()).toBe(false);
+    expect(screen.getByTestId('learn-card')).toBeInTheDocument();
   });
 });
 

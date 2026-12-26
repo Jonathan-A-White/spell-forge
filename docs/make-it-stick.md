@@ -247,7 +247,7 @@ The sitting opens on one fact he knows well, so that the first thing he does is 
 └──────────────────────────────────┘
 ```
 
-Said: the line, and "See if they are still there tomorrow." After a check the first line is "2 are still there. 1 came back today." A fact put down today has its small card with no tick, and no number of misses is shown anywhere. The line he earned (`EarnedLine`) stands under the cards, as at the end of any round. After the second sitting of new facts in a day, More facts is gone and the line is "That is all the new facts for today." After a sitting that ended early (decision 7) the line is "Good work. More tomorrow." and there is no More facts.
+Said: the line, and "See if they are still there tomorrow." After a check the first line is "2 are still there. 1 came back today." A fact put down today has its small card with no tick, and no number of misses is shown anywhere. The line he earned (`EarnedLine`) stands under the cards, as at the end of any round. After the second sitting of new facts in a day, More facts is gone and the line is "That is all the new facts for today." After a sitting that ended early (decision 7) the line is "Good work. That is enough for now." and there is no More facts.
 
 **7. Another way** was a sheet over the Look card with two picture buttons, Coins and Build it. The challenge cut it from the build: two small unspoken words he would not tap, a choice of two is the weakest kind (finding 10), and each pick takes a fact out of the comparison. It comes back when there is a third way to choose. The app still changes the way by itself when one is not working (decision 7).
 
@@ -474,7 +474,7 @@ A failure is a sitting that put the fact down, or a next-day check that lost it;
 
 If two facts are put down in one sitting, no further new fact is brought in, and the next sitting teaches two at most.
 
-**When he is worn out.** Two facts his record says he knows, asked cold and missed one after the other, mean he is tired or tapping anything, not that he has forgotten them. The sitting goes straight to its last card, a fact shown with its answer that he taps in, and ends: "Good work. More tomorrow." Nothing he missed in it is written, no fact with no record is kept to be taught for it, and no fact counts it as a failure. Without this rule a child who taps anything had about four of his known facts marked look again in every sitting, and lost their bolts; with it, almost none. A slow child who is trying meets it about once in twenty sittings.
+**When he is worn out.** Two facts his record says he knows, asked cold and missed one after the other, mean he is tired or tapping anything, not that he has forgotten them. The sitting goes straight to its last card, a fact shown with its answer that he taps in, and ends: "Good work. That is enough for now." Nothing he missed in it is written, no fact with no record is kept to be taught for it, and no fact counts it as a failure. Without this rule a child who taps anything had about four of his known facts marked look again in every sitting, and lost their bolts; with it, almost none. A slow child who is trying meets it about once in twenty sittings.
 
 **Over the days.**
 

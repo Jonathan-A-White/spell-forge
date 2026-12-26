@@ -118,7 +118,7 @@ describe('AC3: a whole sitting over the progress he has stored', () => {
   it.each([2, 5, 0])('with every answer a miss on the ×%i table, the known facts too, ends early and leaves the keep and the facts byte for byte', async (table) => {
     const before = [raw(KEEP_KEY), raw(FACTS_KEY)];
     await sit(() => true, table);
-    expect(screen.getByText('Good work. More tomorrow.')).toBeInTheDocument();
+    expect(screen.getByText('Good work. That is enough for now.')).toBeInTheDocument();
     await waitFor(() => expect(localStorage.getItem(MEETS_KEY)).not.toBeNull());
     await tap('Done');
     await screen.findByRole('list', { name: 'Times tables' });
