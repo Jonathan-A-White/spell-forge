@@ -280,13 +280,13 @@ describe('a long problem stays readable while he holds (mw-kuy7rx.6)', () => {
     expect(area).not.toContainElement(button);
     // the button lets the other finger pan: a touch-action none under the first finger would narrow the second finger's pan
     expect(button.style.touchAction).toBe('pan-y');
-    // the footer holding the button is pinned and clears the phone's bottom edge
+    // the footer holding the button is pinned; it sits in the scroll box above the Shell's bottom bar, which carries the phone's bottom inset, so it names none (mw-r3lxnc9.73)
     const footer = screen.getByTestId('reading-footer');
     expect(footer).toContainElement(button);
     expect(area).not.toContainElement(footer);
     expect(footer.className).toMatch(/sticky/);
     expect(footer.className).toMatch(/bottom-0/);
-    expect(footer.className).toMatch(/env\(safe-area-inset-bottom\)/);
+    expect(footer.className).not.toMatch(/safe-area-inset/);
     // the text area is capped to the screen, so a long problem never pushes the button away
     expect(area.className).toMatch(/max-h-\[[^\]]*dvh/);
   });

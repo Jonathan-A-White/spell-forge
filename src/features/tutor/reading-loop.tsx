@@ -57,13 +57,14 @@ const HOLD_BAR = BUTTON.replace('rounded-xl', 'rounded-3xl');
 const PRIMARY = `${BUTTON} bg-sf-primary text-sf-primary-text hover:bg-sf-primary-hover`;
 const SECONDARY = `${BUTTON} bg-sf-surface border border-sf-border text-sf-heading hover:border-sf-border-strong`;
 const TEXT_AREA = { overflowY: 'auto', touchAction: 'pan-y' } as const;
-/** Classes, not inline styles: the text area is capped to what is left of the screen above the pinned button, and the footer clears the phone's bottom edge.
+/** Classes, not inline styles: the text area is capped to what is left of the screen above the pinned button. The footer adds no bottom inset of its own: it sits
+ * in the Shell's scroll box, above the bottom bar (.sf-bar-bottom), which carries the phone's (mw-r3lxnc9.73).
  * The 28rem is everything else on the Tutor screen (its header, the speech bar and button, 'Stop for now', the paddings): with the text capped that far the
  * Shell's scroll box usually has nothing to scroll. When it does anyway (a short screen, a large font), the footer still holds still, because 'Stop for now'
  * sits inside the footer and the footer is the last thing in its sticky parent, whose bottom is the scroll's end (the Pinned wrapper's -mb-5 takes back the
  * screen's bottom padding). A button after that parent would let the footer go at the end of the scroll and jump (mw-g2cslw4.82, mw-g2cslw4.87). */
 const TEXT_AREA_CLASS = 'max-h-[max(8rem,calc(100dvh-28rem))] overscroll-contain';
-const FOOTER_CLASS = 'sticky bottom-0 z-10 bg-sf-bg pt-2 pb-[max(0.75rem,env(safe-area-inset-bottom))]';
+const FOOTER_CLASS = 'sticky bottom-0 z-10 bg-sf-bg pt-2 pb-3';
 const MARK = 'bg-yellow-200 text-black rounded px-1';
 
 export interface ReadingLoopProps {
