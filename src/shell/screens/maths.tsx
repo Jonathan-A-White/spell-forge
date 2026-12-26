@@ -131,11 +131,12 @@ function MathsHome({ profileId, flow, forms, earn, onBack, setView, families, on
         aim ? undefined : open.length > 0 && !flow ? (
           <FocusSwitch focus={focus} families={open} onChange={(next) => void change(next)} />
         ) : (
+          // under 390 px the sides give way, so the two words stand on one line; no whitespace-nowrap: with his larger text they wrap rather than run off the page
           <button
             type="button"
             onClick={seeTables}
             style={TAP}
-            className="px-4 sf-control font-bold border border-sf-border bg-sf-surface text-sf-text active:scale-[0.97] transition-transform"
+            className="px-1.5 min-[390px]:px-4 sf-control font-bold border border-sf-border bg-sf-surface text-sf-text active:scale-[0.97] transition-transform"
           >
             {TIMES.words.name}
           </button>
