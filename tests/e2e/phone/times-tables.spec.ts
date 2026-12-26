@@ -651,3 +651,42 @@ test('a set at 360x740: the focus selector is inside the page on the start card,
 
   expect(pageErrors).toEqual([]);
 });
+
+/** A child with no table open (mw-r3lxnc9.76): Math's heading row holds the one "Times tables" button, and it stays one line high at 360 px. */
+test('with no table open at 360x740, the Times tables button above Math is one line and inside the page', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 740 });
+  const pageErrors: string[] = [];
+  page.on('pageerror', (error) => pageErrors.push(error.message));
+  await noTapGuard(page);
+
+  await page.goto('/spell-forge/');
+  await expect(page.getByRole('heading', { name: 'Welcome to Kestrel!' })).toBeVisible();
+  await page.getByPlaceholder('Enter your name').fill('Rowan');
+  await page.getByRole('button', { name: 'Next' }).click();
+  await page.getByRole('button', { name: 'Start Forging!' }).click();
+  await leaveTheDoor(page);
+  await fromHome(page, 'math');
+  await expect(page.getByRole('heading', { name: 'Math' })).toBeVisible();
+  await expect(page.getByText('One moment...')).toBeHidden();
+  // no table is open: the row holds the button, not the focus selector
+  await expect(page.getByRole('group', { name: 'Math asks' })).toHaveCount(0);
+
+  const button = page.getByRole('button', { name: 'Times tables' });
+  const box = (await button.boundingBox())!;
+  const tap = await page.evaluate(() => parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--sf-tap-target-size')) || 48);
+  expect(box.height).toBeLessThanOrEqual(64);
+  expect(box.x + box.width).toBeLessThanOrEqual(360 - 16);
+  expect(box.height).toBeGreaterThanOrEqual(tap);
+  expect(box.width).toBeGreaterThanOrEqual(tap);
+  const widths = await page.evaluate(() => {
+    const scroll = document.querySelector('[data-scroll-box]')!;
+    return { window: window.innerWidth, page: document.documentElement.scrollWidth, body: document.body.scrollWidth, over: scroll.scrollWidth - scroll.clientWidth };
+  });
+  expect(widths.window).toBe(360);
+  expect(widths.page).toBeLessThanOrEqual(360);
+  expect(widths.body).toBeLessThanOrEqual(360);
+  expect(widths.over).toBeLessThanOrEqual(0);
+  await shot(page, 'times-tables-button-360');
+
+  expect(pageErrors).toEqual([]);
+});
