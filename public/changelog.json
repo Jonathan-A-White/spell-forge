@@ -1,5 +1,12 @@
 [
   {
+    "version": "0.2.132",
+    "date": "2026-12-26",
+    "story": "mw-r3lxnc9.76",
+    "kind": "fixed",
+    "text": "On smaller phones the Times tables button at the top of Math now stays on one line."
+  },
+  {
     "version": "0.2.131",
     "date": "2026-12-26",
     "story": "mw-r3lxnc9.73",
