@@ -9,9 +9,3 @@ export {
   DEFAULT_LANGUAGE,
 } from './language-registry.ts';
 export type { LanguageCode, LanguageConfig } from './language-registry.ts';
-
-export {
-  getTtsInstructions,
-  getTtsInstructionsForLanguage,
-} from './tts-instructions.ts';
-export type { TtsInstruction } from './tts-instructions.ts';

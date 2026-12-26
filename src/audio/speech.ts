@@ -56,13 +56,6 @@ export function hasVoicesForLanguage(languageCode: string): boolean {
   return window.speechSynthesis.getVoices().some((v) => normaliseLang(v.lang).startsWith(prefix));
 }
 
-/** A human-readable status for TTS availability for a language. */
-export function getTtsStatus(languageCode: string): 'available' | 'no-voices' | 'unavailable' {
-  if (!isTtsAvailable()) return 'unavailable';
-  if (hasVoicesForLanguage(languageCode)) return 'available';
-  return 'no-voices';
-}
-
 // ─── Warm-up ────────────────────────────────────────────────
 
 let warmedUp = false;
