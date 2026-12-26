@@ -1,6 +1,6 @@
 // mw-r3lxnc9.79: every <button> is at least the app's tap target high (--sf-tap-target-size). jsdom has no layout, so this reads src: a button wears one of
-// the tap classes of src/index.css, or takes its least height from the token, or its own classes give it room. The rest stand in STILL_TO_MEND, by file and
-// count, which may only get shorter (tests/e2e/phone/phone-width.spec.ts measures the boxes in a real browser).
+// the tap classes of src/index.css, or takes its least height from the token, or its own classes give it room. The rest are named in SMALL_BY_DESIGN with
+// the reason (mw-r3lxnc9.80). tests/e2e/phone/phone-width.spec.ts measures the boxes in a real browser.
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import ts from 'typescript';
@@ -12,41 +12,17 @@ const TOKEN = '--sf-tap-target-size';
 const FROM_CLASS = new RegExp(`(^|[\\s"'\`{])min-h-\\[[^\\]\\s]*${TOKEN}`);
 const FROM_STYLE = new RegExp(`minHeight:\\s*(["'\`])(?:(?!\\1).)*${TOKEN}`);
 
-/** Buttons of the screens not yet mended: a file's count only goes down, and a file leaves the list at none. */
-const STILL_TO_MEND: Record<string, number> = {
-  'src/debug/debug-overlay.tsx': 2,
-  'src/error-boundary.tsx': 2,
-  'src/features/about/WhatsNewSection.tsx': 2,
-  'src/features/dashboard/coin-history.tsx': 2,
-  'src/features/dashboard/day-detail-view.tsx': 1,
-  'src/features/dashboard/home-screen.tsx': 7,
-  'src/features/dashboard/practice-calendar.tsx': 4,
-  'src/features/dashboard/progress-view.tsx': 6,
-  'src/features/dashboard/word-detail-view.tsx': 2,
-  'src/features/front-door/FrontDoor.tsx': 1,
-  'src/features/learning/learning-screen.tsx': 5,
-  'src/features/learning/memory-aid-display.tsx': 1,
-  'src/features/practice/custom-keyboard.tsx': 4,
-  'src/features/practice/letter-bank.tsx': 2,
-  'src/features/practice/letter-invasion.tsx': 2,
-  'src/features/practice/practice-games.tsx': 6,
-  'src/features/practice/practice-screen.tsx': 3,
-  'src/features/practice/quiz-screen.tsx': 2,
-  'src/features/practice/spell-catcher.tsx': 1,
-  'src/features/practice/spelling-input.tsx': 1,
-  'src/features/practice/spelling-quiz.tsx': 1,
-  'src/features/practice/unscramble-drag-drop.tsx': 1,
-  'src/features/practice/word-relay-race.tsx': 1,
-  'src/features/practice/word-volcano.tsx': 2,
-  'src/features/rewards/pack-opening.tsx': 3,
-  'src/features/settings/import-filter-settings.tsx': 2,
-  'src/features/talks/Conversations.tsx': 1,
-  'src/features/tutor/pictures.tsx': 1,
-  'src/features/tutor/shared-picture.tsx': 2,
-  'src/worlds/grown-ups/WhoIsLearning.tsx': 1,
-  'src/worlds/maths/fact-square.tsx': 1,
-  'src/worlds/maths/playground/Playground.tsx': 1,
-};
+/** The buttons left under the tap target on purpose, each found by words its tag holds: its size is its grid's, or he never taps it. */
+const SMALL_BY_DESIGN: { file: string; holds: string; button: string; why: string }[] = [
+  { file: 'src/features/practice/custom-keyboard.tsx', holds: 'max-w-[14%]', button: 'an accented letter key', why: 'a key in the accent row of the keyboard' },
+  { file: 'src/features/practice/custom-keyboard.tsx', holds: 'max-w-[10%]', button: 'a letter key', why: 'ten to a row of the keyboard' },
+  { file: 'src/features/practice/custom-keyboard.tsx', holds: 'aria-label="Backspace"', button: 'Backspace', why: "a key in the keyboard's bottom letter row" },
+  { file: 'src/features/practice/custom-keyboard.tsx', holds: 'aria-label="Space"', button: 'Space', why: "a key of the keyboard, the keys' height" },
+  { file: 'src/features/practice/letter-bank.tsx', holds: 'handleLetterTap', button: 'a letter tile', why: 'sized to fit all the letters in the tile grid' },
+  { file: 'src/features/practice/unscramble-drag-drop.tsx', holds: 'handleTileClick', button: 'a letter tile', why: 'sized to fit all the letters in the tile grid' },
+  { file: 'src/features/dashboard/practice-calendar.tsx', holds: 'aspect-square', button: 'a calendar day', why: "seven to a week of the month's grid" },
+  { file: 'src/worlds/maths/fact-square.tsx', holds: 'fact-square-cursor', button: 'the keyboard cursor of the fact square', why: 'unseen; a finger taps the square itself' },
+];
 
 function sources(dir: string): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap((entry) =>
@@ -90,8 +66,8 @@ function roomy(classes: string): boolean {
   return vertical.length > 0 && vertical.every((size) => size >= 3);
 }
 
-/** The lines of a file's buttons that are under the tap target. */
-function small(file: string, code: string = readFileSync(file, 'utf8')): number[] {
+/** A file's buttons that are under the tap target: the line of each and the words of its tag. */
+function small(file: string, code: string = readFileSync(file, 'utf8')): { line: number; tag: string }[] {
   const source = ts.createSourceFile(file, code, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
   const consts = new Map<string, ts.Expression>();
   const gather = (node: ts.Node) => {
@@ -99,7 +75,7 @@ function small(file: string, code: string = readFileSync(file, 'utf8')): number[
     ts.forEachChild(node, gather);
   };
   gather(source);
-  const found: number[] = [];
+  const found: { line: number; tag: string }[] = [];
   const visit = (node: ts.Node) => {
     if ((ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) && node.tagName.getText() === 'button') {
       const attribute = (name: string) =>
@@ -107,7 +83,7 @@ function small(file: string, code: string = readFileSync(file, 'utf8')): number[
       const classes = written(attribute('className'), consts);
       const worn = classes.split(/[\s"'`{}]+/).some((token) => TAP_CLASSES.includes(token));
       const fromToken = FROM_CLASS.test(classes) || FROM_STYLE.test(written(attribute('style'), consts));
-      if (!worn && !fromToken && !roomy(classes)) found.push(source.getLineAndCharacterOfPosition(node.getStart()).line + 1);
+      if (!worn && !fromToken && !roomy(classes)) found.push({ line: source.getLineAndCharacterOfPosition(node.getStart()).line + 1, tag: node.getText() });
     }
     ts.forEachChild(node, visit);
   };
@@ -116,18 +92,18 @@ function small(file: string, code: string = readFileSync(file, 'utf8')): number[
 }
 
 describe('the tap target of every button (mw-r3lxnc9.79)', () => {
-  const found = sources('src')
-    .map((file) => ({ file, lines: small(file) }))
-    .filter(({ lines }) => lines.length > 0);
+  const found = sources('src').flatMap((file) => small(file).map((button) => ({ file, ...button })));
+  const named = (button: { file: string; tag: string }) => SMALL_BY_DESIGN.filter((one) => one.file === button.file && button.tag.includes(one.holds));
 
-  it('is met by every button, or its file stands in the list still to mend with its count', () => {
-    const counts = Object.fromEntries(found.map(({ file, lines }) => [file, lines.length]));
-    const where = found.filter(({ file, lines }) => lines.length !== STILL_TO_MEND[file]).map(({ file, lines }) => `${file}:${lines.join(',')}`);
-    expect(counts, `under the tap target: ${where.join(' ')}`).toEqual(STILL_TO_MEND);
+  it('is met by every button that is not named as small by design', () => {
+    expect(found.filter((button) => named(button).length === 0).map(({ file, line }) => `${file}:${line}`)).toEqual([]);
   });
 
-  it('has no word-list screen in the list still to mend', () => {
-    expect(Object.keys(STILL_TO_MEND).filter((file) => file.startsWith('src/features/word-lists/'))).toEqual([]);
+  it('names no button as small by design that is not one button under the tap target', () => {
+    for (const one of SMALL_BY_DESIGN) {
+      expect(found.filter((button) => named(button).includes(one)), `${one.file}: ${one.button}`).toHaveLength(1);
+      expect(one.why, one.button).not.toBe('');
+    }
   });
 
   const refused = (jsx: string, before = '') => small('one.tsx', `${before}\nexport const One = () => ${jsx};`).length === 1;
