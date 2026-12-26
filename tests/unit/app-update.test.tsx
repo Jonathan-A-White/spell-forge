@@ -180,10 +180,26 @@ describe('startUpdates: a build with no news', () => {
       registration.waiting = new FakeWorker();
       ({ stop } = startUpdates(registration, { container, reload }));
       await settle();
-      expect(fetchSpy).toHaveBeenCalledWith(expect.stringMatching(/changelog\.json$/), { cache: 'no-store' });
+      expect(fetchSpy).toHaveBeenCalledWith(expect.stringMatching(/changelog\.json$/), { cache: 'no-store', signal: expect.any(AbortSignal) });
       expect(getUpdateState()).toBe('none');
     } finally {
       vi.unstubAllGlobals();
+    }
+  });
+
+  it('offers the build when the server never answers for the changelog, rather than waiting for ever', async () => {
+    vi.useFakeTimers();
+    vi.stubGlobal('fetch', vi.fn(() => new Promise<Response>(() => {})));
+    try {
+      registration.waiting = new FakeWorker();
+      ({ stop } = startUpdates(registration, { container, reload }));
+      await act(() => vi.advanceTimersByTimeAsync(9_000));
+      expect(getUpdateState()).toBe('none');
+      await act(() => vi.advanceTimersByTimeAsync(2_000));
+      expect(getUpdateState()).toBe('ready');
+    } finally {
+      vi.unstubAllGlobals();
+      vi.useRealTimers();
     }
   });
 });

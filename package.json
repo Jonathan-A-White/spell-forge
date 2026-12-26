@@ -50,13 +50,13 @@
     "@bsv/sdk": "^2.2.0",
     "@fontsource/opendyslexic": "^5.3.0",
     "@fontsource/patrick-hand": "^5.2.8",
-    "bsv-kit": "github:Jonathan-A-White/bsv-kit#4dbd874edc1f5d6c151b0980ccaa9fcc60799d6a",
+    "bsv-kit": "github:Jonathan-A-White/bsv-kit#17f9906520d1cca789d6319609267b13fe1733d0",
     "dexie": "^4.3.0",
     "html5-qrcode": "^2.3.8",
     "jspdf": "^4.2.1",
     "learn-kit": "github:Jonathan-A-White/learn-kit#e46aacf7e7409b6755a5b5ba446ca75667dd3830",
     "ogl": "^1.0.11",
-    "pwa-kit": "github:Jonathan-A-White/pwa-kit#4e52f65332ab57161fb1acc06fb186a55d1fa5e3",
+    "pwa-kit": "github:Jonathan-A-White/pwa-kit#026bb449a310f4ebf4764acfd226faa2ee8ee74c",
     "qrcode": "^1.5.4",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
@@ -99,9 +99,9 @@
     "vitest": "^4.0.18"
   },
   "allowScripts": {
-    "github:Jonathan-A-White/bsv-kit#4dbd874edc1f5d6c151b0980ccaa9fcc60799d6a": true,
+    "github:Jonathan-A-White/bsv-kit#17f9906520d1cca789d6319609267b13fe1733d0": true,
     "github:Jonathan-A-White/learn-kit#e46aacf7e7409b6755a5b5ba446ca75667dd3830": true,
-    "github:Jonathan-A-White/pwa-kit#4e52f65332ab57161fb1acc06fb186a55d1fa5e3": true,
+    "github:Jonathan-A-White/pwa-kit#026bb449a310f4ebf4764acfd226faa2ee8ee74c": true,
     "github:Jonathan-A-White/voice-kit#eb2239cef5d73da0d777de0f39d7195e5deb5b45": true
   }
 }
