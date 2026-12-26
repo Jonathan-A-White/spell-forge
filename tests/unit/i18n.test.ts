@@ -1,4 +1,4 @@
-// tests/unit/i18n.test.ts — Tests for the language registry and TTS instructions
+// tests/unit/i18n.test.ts — Tests for the language registry and its barrel
 
 import { describe, it, expect } from 'vitest';
 import {
@@ -9,10 +9,7 @@ import {
   getFullCharacterSet,
   DEFAULT_LANGUAGE,
 } from '../../src/i18n/language-registry';
-import {
-  getTtsInstructions,
-  getTtsInstructionsForLanguage,
-} from '../../src/i18n/tts-instructions';
+import * as i18n from '../../src/i18n';
 
 // ─── Language Registry ─────────────────────────────────────────
 
@@ -88,32 +85,17 @@ describe('language-registry', () => {
   });
 });
 
-// ─── TTS Instructions ──────────────────────────────────────────
+// ─── The barrel ────────────────────────────────────────────────
 
-describe('tts-instructions', () => {
-  it('returns Android instructions for Spanish', () => {
-    const instr = getTtsInstructions('es', 'android');
-    expect(instr).not.toBeNull();
-    expect(instr!.platform).toBe('android');
-    expect(instr!.languageCode).toBe('es');
-    expect(instr!.steps.length).toBeGreaterThan(0);
-  });
-
-  it('returns iOS instructions for Spanish', () => {
-    const instr = getTtsInstructions('es', 'ios');
-    expect(instr).not.toBeNull();
-    expect(instr!.platform).toBe('ios');
-  });
-
-  it('returns both platforms for Spanish', () => {
-    const all = getTtsInstructionsForLanguage('es');
-    expect(all.length).toBe(2);
-    const platforms = all.map((i) => i.platform).sort();
-    expect(platforms).toEqual(['android', 'ios']);
-  });
-
-  it('returns instructions for English too', () => {
-    const all = getTtsInstructionsForLanguage('en');
-    expect(all.length).toBe(2);
+describe('the i18n barrel', () => {
+  it('gives the language registry and no speech setup help, which no screen drew', () => {
+    expect(Object.keys(i18n).sort()).toEqual([
+      'DEFAULT_LANGUAGE',
+      'getAllLanguages',
+      'getFullCharacterSet',
+      'getLanguageCodes',
+      'getLanguageConfig',
+      'isLanguageSupported',
+    ]);
   });
 });
