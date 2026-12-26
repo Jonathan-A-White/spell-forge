@@ -1,5 +1,12 @@
 [
   {
+    "version": "0.2.140",
+    "date": "2026-12-26",
+    "story": "mw-r3lxnc9.74",
+    "kind": "fixed",
+    "text": "A Math round left unfinished when the app closed now keeps your day streak going, even if you practice Spelling first the next day."
+  },
+  {
     "version": "0.2.139",
     "date": "2026-12-26",
     "story": "mw-r3lxnc9.83",
