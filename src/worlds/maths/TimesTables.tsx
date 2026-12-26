@@ -563,7 +563,7 @@ function Learn({ family, table, paths, records, levels, lit = [], need, speak, a
     setRun(next);
     if (cardsOver(run) || !cardsOver(next)) return;
     const result = resultOf(next);
-    setMeets((kept) => meetsAfter(kept, family, result, at));
+    setMeets((kept) => meetsAfter(kept, family, result, at, records));
     setNow(at);
     over(result, at, next.checked?.length ?? 0);
   };

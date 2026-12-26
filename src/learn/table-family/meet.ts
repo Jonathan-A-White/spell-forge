@@ -120,6 +120,8 @@ export interface FactMeets {
   before: number;
   /** Not taught before this time. */
   rest?: number;
+  /** When he missed it as a fact he knows, with no record of it: it is begun from then, though no sitting has taught it and it has no meeting. */
+  missed?: number;
 }
 
 /** What is kept of every sitting. */
@@ -267,15 +269,30 @@ export function standing(known: FactKnown | undefined): Standing {
 }
 
 /**
- * The facts already begun, to teach before any new one, the oldest first: lost, put down, left or in a sitting that ended early, and not resting. One put
- * down is none of them on the day it was put down: he is told it comes back another day.
+ * The facts already begun, to teach before any new one, the oldest first: lost, put down, left or in a sitting that ended early, or missed as one he knows
+ * and not yet taught, and not resting. One put down is none of them on the day it was put down: he is told it comes back another day.
  */
 export function begun(meets: Meets, now: number, dayOf: DayOf): string[] {
   const today = dayOf(now);
-  return lastMeetings(meets)
-    .filter(({ meeting, rest }) => (meeting.next === 'lost' || !meeting.in || meeting.tired) && !(rest !== undefined && rest > now))
+  const taught = lastMeetings(meets)
+    .filter(({ meeting }) => meeting.next === 'lost' || !meeting.in || meeting.tired)
     .filter(({ meeting }) => !(meeting.down && dayOf(meeting.at) === today))
+    .map(({ fact, meeting, rest }) => ({ fact, at: meeting.at, rest }));
+  const missed = Object.entries(meets.facts).flatMap(([fact, kept]) =>
+    kept && kept.meetings.length === 0 && kept.missed !== undefined ? [{ fact, at: kept.missed, rest: kept.rest }] : [],
+  );
+  return [...taught, ...missed]
+    .filter(({ rest }) => !(rest !== undefined && rest > now))
+    .sort((a, b) => a.at - b.at)
     .map(({ fact }) => fact);
+}
+
+/**
+ * A fact asked as one he knows, with no record of it, and missed: begun from `at`. It has no meeting, so it is no sitting of the day, no way to compare
+ * and no failure of the fact. One already kept is left as it was.
+ */
+export function noteMissed(meets: Meets, fact: string, at: number): Meets {
+  return meets.facts[fact] ? meets : { ...meets, facts: { ...meets.facts, [fact]: { meetings: [], before: 0, missed: at } } };
 }
 
 /** A meeting kept: appended to its fact's, `meetingsKept` at most with the dropped counted, and its sitting counted once if the fact is in for today. */

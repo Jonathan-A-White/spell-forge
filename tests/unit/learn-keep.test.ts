@@ -4,13 +4,13 @@
 import { nextReview } from 'learn-kit/graph';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { TIMES, type MathsFamily } from '../../src/learn/maths';
-import { atOnceNext, emptyMeets, nextCard, sittingResult, type Meets } from '../../src/learn/table-family';
+import { atOnceNext, emptyMeets, nextCard, settled, sittingResult, type Meets, type RowMark } from '../../src/learn/table-family';
 import type { Earning } from '../../src/rewards';
 import { memoryFactStore, type FactsKept, type FactStore } from '../../src/worlds/maths/fact-store';
-import { answerBetween, factsToLearn, startCards, tapCard, type CardRun, type Knows } from '../../src/worlds/maths/learn-cards.ts';
+import { answerBetween, answerOf, cardOf, cardsOver, factsToLearn, resultOf, startCards, tapCard, type CardRun, type Knows } from '../../src/worlds/maths/learn-cards.ts';
 import { sittingKeeper } from '../../src/worlds/maths/learn-keep.ts';
 import { memoryKeep, type MathsKeep, type MathsKept } from '../../src/worlds/maths/maths-store';
-import { memoryMeetStore, type MeetStore } from '../../src/worlds/maths/meet-store';
+import { memoryMeetStore, storageMeetStore, type MeetStore } from '../../src/worlds/maths/meet-store';
 
 const NOW = Date.UTC(2026, 11, 24, 17);
 const DAY = 86_400_000;
@@ -259,5 +259,132 @@ describe('which facts a sitting teaches, with what is kept of the ones before', 
     expect(startCards(TIMES, knows({ meets: two }), NOW)).toBeNull();
     expect(startCards(TIMES, knows({ meets: two }), NOW + DAY)).not.toBeNull();
     expect(startCards(TIMES, knows({ meets: { ...two, sittings: [NOW - DAY, NOW - 1000] } }), NOW)).not.toBeNull();
+  });
+});
+
+describe('mw-r3lxnc9.61: a fact taken as known that he misses is taught from then on', () => {
+  const LATER = NOW + 60_000;
+
+  /** A whole sitting as the screen plays it, its check too, from what is kept now. `missed` is met with a miss each time it is asked. */
+  async function playOut(missed: (fact: string) => boolean, over: Partial<Knows> = {}, leave: (run: CardRun) => boolean = () => false) {
+    const keeper = sittingKeeper(stores());
+    let run = startCards(TIMES, knows({ records: (await facts.load()).facts, meets: await meets.load(), ...over }), NOW)!;
+    const asked: string[] = [];
+    const taps = (next: CardRun): void => {
+      const answer = answerOf(run, next);
+      if (answer?.owed) keeper.checked(answer, NOW);
+      else if (answer) keeper.answered(answer, NOW);
+      run = next;
+    };
+    while (!cardsOver(run) && !leave(run)) {
+      const card = cardOf(run);
+      if (card.kind === 'look') for (const tap of ['my-turn', 'flip', 'got-it'] as const) taps(tapCard(run, tap));
+      else if (card.kind === 'mend') taps(tapCard(run, 'mended'));
+      else if (card.kind === 'ask') {
+        if (card.cold) asked.push(card.fact);
+        taps(tapCard(run, missed(card.fact) ? 'miss' : 'right'));
+      }
+    }
+    await keeper.over({ ...resultOf(run), ...(cardsOver(run) ? {} : { left: true as const }) }, NOW);
+    return { run, asked };
+  }
+
+  const next = async (over: Partial<Knows> = {}) =>
+    factsToLearn(TIMES, knows({ records: (await facts.load()).facts, meets: await meets.load(), ...over }), [], LATER);
+
+  /** A fact met yesterday and in for today, so that a sitting opens on its check. */
+  const oweCheck = (...owedFacts: string[]): Meets => ({
+    ...emptyMeets(),
+    facts: Object.fromEntries(owedFacts.map((fact) => [fact, { meetings: [{ at: NOW - DAY, way: 'coins' as const, asks: 3, misses: 0, in: true }], before: 0 }])),
+  });
+
+  /** ×3 row 6 marked known with no record: taken as known by its mark alone (3 × 6 is not probably known, ×6 being neither solid nor left out of the order). */
+  const marked: Record<string, RowMark> = { '6': 'known' };
+
+  it.each([
+    { kind: 'probably known', where: 'between the new facts', fact: '1x3', row: '1', rows: {}, start: undefined },
+    { kind: 'marked', where: 'between the new facts', fact: '3x6', row: '6', rows: marked, start: undefined },
+    { kind: 'probably known', where: 'in the check', fact: '0x3', row: '0', rows: {}, start: ['3x4'] },
+    { kind: 'marked', where: 'in the check', fact: '3x6', row: '6', rows: marked, start: ['3x4', '3x7'] },
+  ])('a $kind fact missed $where is among the facts the next sitting teaches', async ({ kind, fact, row, rows, start }) => {
+    keep = memoryKeep({ ...kept, tablePath: { '3': { rows } } });
+    // with no sure fact the check asks the ones taken as known, and a sitting reaches the marked row
+    facts = memoryFactStore({ facts: start || kind === 'marked' ? {} : records, times: {} });
+    if (start) meets = memoryMeetStore(oweCheck(...start));
+    const before = { records: (await facts.load()).facts, meets: await meets.load() };
+
+    const { asked, run } = await playOut((one) => one === fact, { marks: rows });
+
+    expect(asked).toContain(fact);
+    expect(resultOf(run).tired).toBe(false);
+    expect(await next({ marks: rows })).toContain(fact);
+    // no entry in his record and no mark lowered
+    expect((await facts.load()).facts[fact]).toEqual(before.records[fact]);
+    expect((await facts.load()).facts).not.toHaveProperty(fact);
+    expect((await marks())[row]).toBe((rows as Record<string, string>)[row]);
+    // no failure of the fact, no way to compare, no sitting of the day
+    const met = (await meets.load()).facts[fact]!;
+    expect(met.meetings).toEqual([]);
+    expect(met.before).toBe(0);
+  });
+
+  it('is taught in the next sitting, and no longer asked as one he knows', async () => {
+    await playOut((fact) => fact === '1x3');
+    const { run, asked } = await playOut(() => false);
+    expect(run.sitting.taught.map((taught) => taught.fact)).toContain('1x3');
+    expect(asked).not.toContain('1x3');
+  });
+
+  it('counts toward no day’s sittings and changes no count of how many at once', async () => {
+    await sittingKeeper(stores()).over({ tired: false, facts: [], known: [{ fact: '1x3', right: false }] }, NOW);
+    const after = await meets.load();
+    expect(after.sittings).toEqual([]);
+    expect(atOnceNext(after, LATER)).toBe(2);
+  });
+
+  it('leaves the count of a sitting whose facts were all held as it was', async () => {
+    await sittingKeeper(stores()).over({ tired: false, facts: [{ fact: '3x3', asks: 3, misses: 0, in: true, down: false }], known: [{ fact: '1x3', right: false }] }, NOW);
+    const held = settled(await meets.load(), '3x3', true);
+    expect(atOnceNext(held, LATER + DAY)).toBe(3);
+  });
+
+  it('is kept over the phone’s storage, and by a sitting he left', async () => {
+    localStorage.clear();
+    meets = storageMeetStore('kit', TIMES);
+    await playOut((fact) => fact === '1x3', {}, (run) => cardOf(run).kind === 'ask' && (run.sitting.knownAsked.some((k) => !k.right)));
+    expect(factsToLearn(TIMES, knows({ meets: await storageMeetStore('kit', TIMES).load() }), [], LATER)).toContain('1x3');
+  });
+
+  it('a fact with a record that he misses is written in his record, not in the meetings', async () => {
+    await sittingKeeper(stores()).over({ tired: false, facts: [], known: [{ fact: '2x8', right: false }] }, NOW);
+    expect((await meets.load()).facts).not.toHaveProperty('2x8');
+    // nor one he had right earlier in the same sitting
+    const keeper = sittingKeeper(stores());
+    keeper.answered({ fact: '1x3', cold: true, right: true }, NOW);
+    await keeper.over({ tired: false, facts: [], known: [{ fact: '1x3', right: true }, { fact: '1x3', right: false }] }, NOW);
+    expect((await meets.load()).facts).not.toHaveProperty('1x3');
+  });
+
+  it('after a sitting that ended early it is not among them', async () => {
+    const { run } = await playOut((fact) => !['3x3', '3x4'].includes(fact));
+    expect(resultOf(run).tired).toBe(true);
+    expect(resultOf(run).known.filter(({ right }) => !right).map(({ fact }) => fact)).toContain('1x3');
+    expect((await meets.load()).facts).not.toHaveProperty('1x3');
+    expect(await next()).not.toContain('1x3');
+  });
+
+  it('written on hiding, it is taken back when the sitting then ends early, and kept once when it does not', async () => {
+    const miss = [{ fact: '1x3', right: false }];
+    const worn = sittingKeeper(stores());
+    worn.hidden({ tired: false, facts: [], known: miss, left: true }, NOW);
+    await worn.over({ tired: true, facts: [], known: [...miss, { fact: '2x8', right: false }, { fact: '1x9', right: false }] }, NOW);
+    expect((await meets.load()).facts).not.toHaveProperty('1x3');
+
+    const keeper = sittingKeeper(stores());
+    keeper.hidden({ tired: false, facts: [], known: miss, left: true }, NOW);
+    keeper.hidden({ tired: false, facts: [], known: miss, left: true }, NOW + 1);
+    await vi.waitFor(async () => expect(await next()).toContain('1x3'));
+    await keeper.over({ tired: false, facts: [], known: miss }, NOW + 2);
+    expect((await meets.load()).facts['1x3']).toMatchObject({ meetings: [], before: 0 });
   });
 });

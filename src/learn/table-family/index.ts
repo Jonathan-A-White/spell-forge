@@ -54,6 +54,7 @@ export {
   inForToday,
   isCold,
   noteMeeting,
+  noteMissed,
   owed,
   settle,
   settled,

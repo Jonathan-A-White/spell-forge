@@ -738,6 +738,26 @@ describe('mw-r3lxnc9.16 AC4: how many, and two sittings a day', () => {
   });
 });
 
+describe('mw-r3lxnc9.61: a fact taken as known that he misses is taught from then on', () => {
+  it('"More facts" right after teaches it, before any new one', async () => {
+    await learnWith();
+    let asked = '';
+    // the first fact asked that is not one of the sitting's two, both of which have had their look before it
+    const taught = new Set<string>();
+    await play((card) => {
+      const [kind, ...words] = card.split(' ');
+      const fact = words.join(' ');
+      if (kind === 'look') taught.add(fact);
+      else if (kind === 'ask' && !asked && !taught.has(fact)) asked = fact;
+      else return false;
+      return kind === 'ask';
+    });
+    expect(asked).not.toBe('');
+    await tap('More facts');
+    expect(looks(await play())[0]).toBe(`look ${asked}`);
+  });
+});
+
 describe('mw-r3lxnc9.40: a fact put down comes back another day, as its card says', () => {
   beforeEach(() => {
     // the clock alone is faked, at a noon, so that no run of this test crosses a midnight

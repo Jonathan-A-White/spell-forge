@@ -4,9 +4,10 @@
 // says what was answered and when the sitting ended or was left.
 // The check of a fact owed one (screen 5; mw-r3lxnc9.17) is kept as it is answered: its meeting held or lost, and one still there is also written, paid and marked known. A
 // lost one's miss waits for the sitting's end with the known facts'.
+// A known fact with no record that he missed has nothing to write a miss to: it is kept with the meetings as one to teach (mw-r3lxnc9.61).
 // A page that is hidden or closed unmounts nothing, so the meetings are also written as they stand then; the sitting's later write replaces them (mw-r3lxnc9.39). A copy of the
 // sitting's count is kept then too, taken back when the page shows, and paid at the next opening if it never does (mw-r3lxnc9.51).
-import { noteMeeting, settled, standing, type FactMeets, type Meeting, type Meets, type RoundsFamily, type RowMark, type SittingResult } from '../../learn/table-family';
+import { noteMeeting, noteMissed, settled, standing, type FactMeets, type FactRecords, type Meeting, type Meets, type RoundsFamily, type RowMark, type SittingResult } from '../../learn/table-family';
 import type { MathsFamily } from '../../learn/maths';
 import { noteAnswers, type FactStore } from './fact-store';
 import { placeOf } from './learn-cards.ts';
@@ -33,16 +34,28 @@ export interface LearnStores {
 export type KeptSitting = SittingResult & { left?: true };
 
 /**
- * The meetings after a sitting at `now`: one for each taught fact that had an asking. A sitting he left counts against nothing: no fact of it is put down, and it is not one of
- * the day's.
+ * The known facts he missed that no record is kept of: each is to be taught from then on. None of a sitting that ended early, and none he also had right in it, which has its
+ * record now though `records` may have been read before.
  */
-export function meetsAfter(meets: Meets, family: Pick<RoundsFamily, 'picture'>, { facts, tired, left }: KeptSitting, now: number): Meets {
+function missedUnrecorded({ tired, known }: KeptSitting, records: FactRecords): string[] {
+  if (tired) return [];
+  const had = new Set(known.filter(({ right }) => right).map(({ fact }) => fact));
+  return known.filter(({ fact, right }) => !right && !records[fact] && !had.has(fact)).map(({ fact }) => fact);
+}
+
+/**
+ * The meetings after a sitting at `now`: one for each taught fact that had an asking, and each known fact he missed that has no record, to be taught. A sitting he left counts
+ * against nothing: no fact of it is put down, and it is not one of the day's.
+ */
+export function meetsAfter(meets: Meets, family: Pick<RoundsFamily, 'picture'>, result: KeptSitting, now: number, records: FactRecords): Meets {
+  const { facts, tired, left } = result;
   const way: Meeting['way'] = family.picture === 'array' ? 'coins' : 'plain';
-  const after = facts.reduce(
+  const met = facts.reduce(
     (kept, { fact, asks, misses, in: inToday, down }) =>
       noteMeeting(kept, fact, { at: now, way, asks, misses, in: inToday, ...(down && !left ? { down: true } : {}), ...(tired ? { tired: true } : {}) }),
     meets,
   );
+  const after = missedUnrecorded(result, records).reduce((kept, fact) => noteMissed(kept, fact, now), met);
   return left && after !== meets ? { ...after, sittings: meets.sittings } : after;
 }
 
@@ -50,15 +63,19 @@ export function meetsAfter(meets: Meets, family: Pick<RoundsFamily, 'picture'>, 
 type Before = Map<string, FactMeets | undefined>;
 
 /** Writes a sitting's meetings. What the same sitting wrote before (`before` remembers it) is taken back first, so one sitting leaves one meeting a fact at most. */
-async function keepMeetings({ family, meets }: LearnStores, result: KeptSitting, now: number, before: Before): Promise<void> {
-  if (result.facts.length === 0) return;
+async function keepMeetings({ family, meets, facts: factStore }: LearnStores, result: KeptSitting, now: number, before: Before): Promise<void> {
+  const records = result.known.some(({ right }) => !right) ? (await factStore.load()).facts : {};
+  const missed = missedUnrecorded(result, records);
+  if (result.facts.length === 0 && missed.length === 0 && before.size === 0) return;
   await changeMeets(meets, (kept) => {
     const facts = { ...kept.facts };
-    for (const { fact } of result.facts) {
-      if (before.has(fact)) facts[fact] = before.get(fact);
-      else before.set(fact, facts[fact]);
+    // all of it: a sitting that has ended early keeps no miss that was written when the page was hidden
+    for (const [fact, was] of before) {
+      if (was) facts[fact] = was;
+      else delete facts[fact];
     }
-    return meetsAfter({ ...kept, facts }, family, result, now);
+    for (const fact of [...result.facts.map((one) => one.fact), ...missed]) if (!before.has(fact)) before.set(fact, facts[fact]);
+    return meetsAfter({ ...kept, facts }, family, result, now, records);
   });
 }
 
@@ -83,7 +100,7 @@ export async function keepCheck(stores: LearnStores, fact: string, right: boolea
 
 /**
  * What a sitting leaves when it ends or he leaves it: its meetings, the mark of each fact in for today raised to nearly, and, unless he was worn out, a recalled miss for each known
- * fact he missed, and each that slipped in its check, whose record holds a right for it.
+ * fact he missed, and each that slipped in its check, whose record holds a right for it. A known one with no record is kept with the meetings instead, to be taught.
  */
 export async function keepSitting(stores: LearnStores, result: KeptSitting, now: number, slipped: readonly string[] = [], before: Before = new Map()): Promise<void> {
   const { family, table, open, keep, facts } = stores;
