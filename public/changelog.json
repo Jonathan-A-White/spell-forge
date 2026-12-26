@@ -1,5 +1,12 @@
 [
   {
+    "version": "0.2.133",
+    "date": "2026-12-26",
+    "story": "mw-r3lxnc9.79",
+    "kind": "fixed",
+    "text": "the buttons on the word list screens are now big enough to tap easily."
+  },
+  {
     "version": "0.2.132",
     "date": "2026-12-26",
     "story": "mw-r3lxnc9.76",
