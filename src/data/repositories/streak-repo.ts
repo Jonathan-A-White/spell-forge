@@ -56,6 +56,19 @@ function weekdaysMissedBetween(a: Date, b: Date): number {
   return count;
 }
 
+/** The days of the unbroken run that ends on `last`, as far back as the counted days show it. */
+function runEndingAt(last: string, countedDays: Iterable<string>): { length: number; first: string } {
+  let first = last;
+  let length = 1;
+  const earlier = [...countedDays].filter((d) => d < last).sort().reverse();
+  for (const day of earlier) {
+    if (weekdaysMissedBetween(new Date(`${day}T00:00:00`), new Date(`${first}T00:00:00`)) > 0) break;
+    first = day;
+    length += 1;
+  }
+  return { length, first };
+}
+
 export const streakRepo = {
   async get(profileId: string, now: Date = new Date()): Promise<StreakData | null> {
     const streak = await db.streaks.get(profileId);
@@ -120,10 +133,6 @@ export const streakRepo = {
       streak.currentStreak = 1;
     }
 
-    if (streak.currentStreak > streak.longestStreak) {
-      streak.longestStreak = streak.currentStreak;
-    }
-
     // A session recorded late may be older than the newest day counted: that day stays the last.
     const newest = streak.lastSessionDate && new Date(streak.lastSessionDate) > sessionDate
       ? new Date(streak.lastSessionDate)
@@ -138,14 +147,28 @@ export const streakRepo = {
 
     for (const s of sessions) {
       if (s.endedAt && s.wordsAttempted >= 2) {
-        const d = toISODate(s.startedAt);
+        // the day he answered, as the streak counts it
+        const d = toISODate(s.endedAt);
         completedDates.add(d);
         sessionCountByDate.set(d, (sessionCountByDate.get(d) ?? 0) + 1);
       }
     }
-    // Also count the current session being recorded
+    // The session being recorded is in the log already (earn writes it first); without one it still counts its day
     completedDates.add(today);
-    sessionCountByDate.set(today, (sessionCountByDate.get(today) ?? 0) + 1);
+    if (!sessionCountByDate.has(today)) sessionCountByDate.set(today, 1);
+
+    // A day recorded late, not counted before, may join the run that ends on the newest day: a kept sitting paid after a
+    // newer one (mw-r3lxnc9.74). It takes a day counted before it, so that there is a run it was cut off from. The logs
+    // may show less than the stored count (a restored profile), so this only ever raises it.
+    const last = toISODate(newest);
+    if (today < last && sessionCountByDate.get(today) === 1 && [...completedDates].some((d) => d < today)) {
+      const run = runEndingAt(last, completedDates);
+      if (run.first <= today) streak.currentStreak = Math.max(streak.currentStreak, run.length);
+    }
+
+    if (streak.currentStreak > streak.longestStreak) {
+      streak.longestStreak = streak.currentStreak;
+    }
 
     streak.weeklyProgress = buildWeekProgress(monday, completedDates, sessionCountByDate);
 
