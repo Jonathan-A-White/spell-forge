@@ -21,6 +21,7 @@ const SMALL_BY_DESIGN: { file: string; holds: string; button: string; why: strin
   { file: 'src/features/practice/letter-bank.tsx', holds: 'handleLetterTap', button: 'a letter tile', why: 'sized to fit all the letters in the tile grid' },
   { file: 'src/features/practice/unscramble-drag-drop.tsx', holds: 'handleTileClick', button: 'a letter tile', why: 'sized to fit all the letters in the tile grid' },
   { file: 'src/features/dashboard/practice-calendar.tsx', holds: 'aspect-square', button: 'a calendar day', why: "seven to a week of the month's grid" },
+  { file: 'src/worlds/maths/playground/Playground.tsx', holds: 'playground-fact', button: 'the fact in the playground', why: '48 px and the whole width; Hear it above does the same, and a taller line pushes the board off the screen' },
   { file: 'src/worlds/maths/fact-square.tsx', holds: 'fact-square-cursor', button: 'the keyboard cursor of the fact square', why: 'unseen; a finger taps the square itself' },
 ];
 
