@@ -175,7 +175,7 @@ function stillLearning({ facts }: Meets, now: number): string[] {
 
 /**
  * The facts (by key) the next sitting teaches, `atOnceNext` of them: first those already begun (lost, put down or left; one put down only from the next day), then those of the table he
- * does not know, unlike each other and unlike those still being learned and `before`, which it passes by.
+ * does not know, unlike each other and unlike those still being learned and `before`, which it passes by. A fact begun that is too like one already taken waits for a later sitting.
  */
 export function factsToLearn(
   family: RoundsFamily,
@@ -187,8 +187,11 @@ export function factsToLearn(
   const { alikeMost } = MEET_RULES;
   const count = atOnceNext(meets, now);
   const waiting = begun(meets, now, dayOf);
+  const again: string[] = [];
   // one that slipped in this sitting's check comes before an older one begun
-  const again = [...waiting.filter((fact) => slipped.includes(fact)), ...waiting.filter((fact) => !slipped.includes(fact))].slice(0, count);
+  for (const fact of [...waiting.filter((one) => slipped.includes(one)), ...waiting.filter((one) => !slipped.includes(one))]) {
+    if (again.length < count && again.every((other) => alike(family, fact, other) <= alikeMost)) again.push(fact);
+  }
   const learning = [...new Set([...before, ...stillLearning(meets, now), ...again])];
   const fresh = pickNew(family, table, { records, marks, tableMarks, solid, learning, count: count - again.length, alikeMost }).map((row) => factKey(family, table, row));
   // pickNew takes a look-alike alone rather than nothing: with a fact begun there is something, and the look-alike waits
@@ -245,12 +248,12 @@ export function cardOf({ check, sitting }: CardRun): SittingCard {
   return check.mend ? { kind: 'mend', fact, otherWay: false } : { kind: 'ask', fact, cold: true };
 }
 
-/** The sitting once its check is over: the facts to teach, those that slipped among them, and the known ones asked in the check counted as asked. */
-function afterCheck(run: CardRun, check: Check): CardRun {
-  const { family, knows, at, known, knownAsked, sureMisses } = check;
 /** Has he missed enough sure facts running to be worn out? So from that miss on, though its mend is still to tap. */
 const wornOut = ({ sureMisses }: Check): boolean => sureMisses >= MEET_RULES.tiredAt;
 
+/** The sitting once its check is over: the facts to teach, those that slipped among them, and the known ones asked in the check counted as asked. */
+function afterCheck(run: CardRun, check: Check): CardRun {
+  const { family, knows, at, known, knownAsked, sureMisses } = check;
   const tired = wornOut(check);
   const checked = run.checked ?? [];
   const slipped = checked.filter(({ right }) => !right).map(({ fact }) => fact);

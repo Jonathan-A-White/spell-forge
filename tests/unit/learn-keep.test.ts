@@ -447,3 +447,33 @@ describe('mw-r3lxnc9.87: a check left on the mend of a sure miss', () => {
     expect((await meets.load()).facts['0x3']).toMatchObject({ meetings: [], before: 0 });
   });
 });
+
+describe('mw-r3lxnc9.88: facts already begun are kept apart from each other', () => {
+  /** Begun by being missed as ones he knows, the first given the oldest. */
+  const begunOf = (...all: string[]): Meets => ({
+    ...emptyMeets(),
+    facts: Object.fromEntries(all.map((fact, i) => [fact, { meetings: [], before: 0, missed: NOW - DAY + i }])),
+  });
+  const teach = (keptMeets: Meets, over: Partial<Knows> = {}) => factsToLearn(TIMES, knows({ meets: keptMeets, ...over }), [], NOW);
+  /** Every row of x3 marked known but those given. */
+  const allBut = (...open: number[]): Knows['marks'] => Object.fromEntries(TIMES.rows.filter((row) => !open.includes(row)).map((row) => [String(row), 'known']));
+
+  it('gives only the first of two look-alikes, and the unlike fact after them in the second place', () => {
+    expect(teach(begunOf('3x4', '3x7'), { marks: allBut() })).toEqual(['3x4']);
+    expect(teach(begunOf('3x4', '3x7', '3x9'), { marks: allBut() })).toEqual(['3x4', '3x9']);
+  });
+
+  it('gives the second place to a new fact when no other one begun is unlike', () => {
+    expect(teach(begunOf('3x4', '3x7'), { marks: allBut(9) })).toEqual(['3x4', '3x9']);
+  });
+
+  it('gives the one passed over in the next sitting', () => {
+    const kept = begunOf('3x4', '3x7');
+    const after: Meets = { ...kept, facts: { ...kept.facts, '3x4': { meetings: [{ at: NOW, way: 'coins', asks: 3, misses: 0, in: true }], before: 0 } } };
+    expect(teach(after, { marks: allBut() })).toEqual(['3x7']);
+  });
+
+  it('always gives one fact begun alone', () => {
+    expect(teach(begunOf('3x7'), { marks: allBut() })).toEqual(['3x7']);
+  });
+});
