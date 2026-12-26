@@ -1,5 +1,12 @@
 [
   {
+    "version": "0.2.138",
+    "date": "2026-12-26",
+    "story": "mw-r3lxnc9.80",
+    "kind": "fixed",
+    "text": "The small buttons across Kestrel, such as Settings, Back and the little pills on Home, are now big enough to tap easily."
+  },
+  {
     "version": "0.2.137",
     "date": "2026-12-26",
     "story": "mw-9xskzc9",
