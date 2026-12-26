@@ -11,6 +11,7 @@ export default defineConfig({
     include: ['tests/testnet/**/*.test.ts'],
     // One file at a time: every file spends from the same three harness addresses, and two
     // at once would race for the same UTXOs.
+    // VITEST_MAX_WORKERS overrides this setting, so the npm script sets it to 1 as well.
     fileParallelism: false,
     testTimeout: 5 * 60 * 1000,
     hookTimeout: 5 * 60 * 1000,

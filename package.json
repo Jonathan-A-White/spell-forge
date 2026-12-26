@@ -33,7 +33,7 @@
     "test:learning": "vitest run tests/unit/learning-engine.test.ts",
     "test:bsv": "vitest run tests/unit/bsv-",
     "test:bsv:rules": "vitest run tests/features/bsv",
-    "test:bsv:testnet": "vitest run -c vitest.testnet.config.ts",
+    "test:bsv:testnet": "VITEST_MAX_WORKERS=1 vitest run -c vitest.testnet.config.ts",
     "bsv:keys": "tsx scripts/bsv-keys.ts",
     "bsv:balance": "tsx scripts/bsv-balance.ts",
     "bsv:contracts:build": "tsx scripts/bsv-contracts-build.ts",
