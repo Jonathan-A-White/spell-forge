@@ -134,7 +134,7 @@ describe('the door on the list editor', () => {
     expect((dateField() as HTMLInputElement).value).toBe('2026-11-20');
     fireEvent.click(await screen.findByRole('button', { name: 'Send' }));
     await waitFor(() => expect(onSave).toHaveBeenCalledTimes(1));
-    expect(onSave).toHaveBeenCalledWith('Semana 4', ['casa'], new Date('2026-11-20'), undefined, 'es');
+    expect(onSave).toHaveBeenCalledWith('Semana 4', ['casa'], new Date(2026, 10, 20), undefined, 'es');
   });
 
   it('says so, and stays open to try again, when the tutor cannot answer', async () => {

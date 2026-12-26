@@ -7,6 +7,7 @@
 import { argsOf, formCommand, type FormArgs, type FormSpec } from 'voice-kit/forms';
 import type { Command } from 'voice-kit/talks';
 import type { Theme } from '../../contracts/types';
+import { dayToDate } from '../../core/calendar-day';
 import { DEFAULT_LANGUAGE, getAllLanguages } from '../../i18n/language-registry';
 import type { PdfFontSize, PdfMode } from '../word-lists/pdf-generator';
 
@@ -114,8 +115,8 @@ export function readList(args: FormArgs): ListValues {
   if (!name) throw new FormRefused('List Name is empty');
   if (words.length === 0) throw new FormRefused('Words has no word in it');
   const date = trimmed(args, 'testDate');
-  const testDate = date ? new Date(date) : null;
-  if (date && (!/^\d{4}-\d{2}-\d{2}$/.test(date) || Number.isNaN(testDate?.getTime()))) throw new FormRefused('Test Date must be year-month-day, like 2026-11-20');
+  const testDate = date ? dayToDate(date) : null;
+  if (date && !testDate) throw new FormRefused('Test Date must be year-month-day, like 2026-11-20');
   return { name, words, testDate, language: languageCode(trimmed(args, 'language')) };
 }
 

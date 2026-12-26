@@ -127,7 +127,7 @@ describe('New Word List / Edit List', () => {
     const ran = await registry.run('saveList', { name: ' Week 12 ', language: 'Spanish', testDate: '2026-11-20', words: 'Casa, Montaña\nfamilia\n' });
     expect(ran.ok).toBe(true);
     expect(save).toHaveBeenCalledTimes(1);
-    expect(save).toHaveBeenCalledWith({ name: 'Week 12', words: ['casa', 'montaña', 'familia'], testDate: new Date('2026-11-20'), language: 'es' });
+    expect(save).toHaveBeenCalledWith({ name: 'Week 12', words: ['casa', 'montaña', 'familia'], testDate: new Date(2026, 10, 20), language: 'es' });
   });
 
   it('has the form language and no date when they are not given', async () => {

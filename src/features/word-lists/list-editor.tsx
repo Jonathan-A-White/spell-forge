@@ -2,6 +2,7 @@
 
 import { useState, useCallback, useEffect, useMemo, useRef } from 'react';
 import type { WordList } from '../../contracts/types';
+import { dateToDay, dayToDate } from '../../core/calendar-day';
 import { wordListRepo, wordRepo } from '../../data/repositories';
 import { cleanImportedList } from '../../ocr';
 import type { OcrManager } from '../../ocr';
@@ -31,7 +32,7 @@ export function ListEditor({ list, existingWords, ocrManager, profileId, onCreat
   const [language, setLanguage] = useState<string>(list?.language ?? DEFAULT_LANGUAGE);
   const [wordsText, setWordsText] = useState(existingWords.join('\n'));
   const [testDate, setTestDate] = useState(
-    list?.testDate ? formatDate(list.testDate) : '',
+    list?.testDate ? dateToDay(list.testDate) : '',
   );
   const [usedCamera, setUsedCamera] = useState(false);
   const [starting, setStarting] = useState(false);
@@ -124,7 +125,7 @@ export function ListEditor({ list, existingWords, ocrManager, profileId, onCreat
       let target = savedList;
       if (!target) {
         if (!onCreateList) return;
-        target = await onCreateList(name.trim() || photoListName(new Date()), testDate ? new Date(testDate) : null, language);
+        target = await onCreateList(name.trim() || photoListName(new Date()), dayToDate(testDate), language);
         setCreatedList(target);
         // The field shows the name the list was saved under, so Save works once the words land.
         setName(target.name);
@@ -164,7 +165,7 @@ export function ListEditor({ list, existingWords, ocrManager, profileId, onCreat
     if (field === 'name') setName(value);
     else if (field === 'words') setWordsText(value);
     else if (field === 'testDate') {
-      if (/^\d{4}-\d{2}-\d{2}$/.test(value)) setTestDate(value);
+      if (dayToDate(value)) setTestDate(value);
     } else if (field === 'language') {
       const chosen = allLanguages.find((l) => l.displayName === value);
       if (chosen) setLanguage(chosen.code);
@@ -346,13 +347,6 @@ export function ListEditor({ list, existingWords, ocrManager, profileId, onCreat
       </div>
     </div>
   );
-}
-
-function formatDate(date: Date): string {
-  const year = date.getFullYear();
-  const month = String(date.getMonth() + 1).padStart(2, '0');
-  const day = String(date.getDate()).padStart(2, '0');
-  return `${year}-${month}-${day}`;
 }
 
 function CameraIcon() {
