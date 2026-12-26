@@ -78,7 +78,7 @@ export class ErrorBoundary extends Component<Props, State> {
               {this.state.errorMessage}
             </p>
           )}
-          <button
+          <button className="sf-tap-high"
             onClick={this.handleReload}
             style={{
               padding: '0.75rem 1.5rem',
@@ -94,7 +94,7 @@ export class ErrorBoundary extends Component<Props, State> {
           >
             Reload App
           </button>
-          <button
+          <button className="sf-tap-high"
             onClick={this.handleClearAndReload}
             style={{
               padding: '0.5rem 1rem',

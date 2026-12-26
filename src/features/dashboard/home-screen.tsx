@@ -85,14 +85,14 @@ export function HomeScreen({
           <div className="flex items-center justify-between mb-2">
             <button
               onClick={onSwitchProfile}
-              className="flex items-center gap-1.5 text-sf-muted hover:text-sf-secondary text-sm transition-colors"
+              className="sf-tap-both flex items-center gap-1.5 text-sf-muted hover:text-sf-secondary text-sm transition-colors"
             >
               <SwitchIcon />
               <span>{hasMultipleProfiles ? 'Switch' : 'Profiles'}</span>
             </button>
             <button
               onClick={() => onNavigate('settings')}
-              className="p-2 rounded-lg text-sf-muted hover:text-sf-secondary hover:bg-sf-surface-hover transition-all"
+              className="sf-tap-both p-2 rounded-lg text-sf-muted hover:text-sf-secondary hover:bg-sf-surface-hover transition-all"
               aria-label="Settings"
             >
               <SettingsIcon />
@@ -114,7 +114,7 @@ export function HomeScreen({
             <div className="flex items-center gap-2 flex-wrap relative z-10">
               <button
                 onClick={() => onNavigate('progress')}
-                className={`flex items-center gap-1.5 rounded-full px-3 py-1.5 text-sm font-medium transition-colors ${
+                className={`sf-tap-both flex items-center gap-1.5 rounded-full px-3 py-1.5 text-sm font-medium transition-colors ${
                   allMastered
                     ? 'bg-green-500/20 text-green-400 hover:bg-green-500/30'
                     : 'bg-purple-500/20 text-purple-400 hover:bg-purple-500/30'
@@ -130,7 +130,7 @@ export function HomeScreen({
                     const dueIds = getWordsDueIds(activeStats);
                     onNavigate('practice', dueIds.length > 0 ? new Set(dueIds) : undefined);
                   }}
-                  className="flex items-center gap-1.5 bg-cyan-500/20 text-cyan-400 hover:bg-cyan-500/30 rounded-full px-3 py-1.5 text-sm font-medium transition-colors"
+                  className="sf-tap-both flex items-center gap-1.5 bg-cyan-500/20 text-cyan-400 hover:bg-cyan-500/30 rounded-full px-3 py-1.5 text-sm font-medium transition-colors"
                 >
                   <span>{wordsDue}</span>
                   <span className="text-xs opacity-70">Due</span>
@@ -138,14 +138,14 @@ export function HomeScreen({
               )}
               <button
                 onClick={() => onNavigate('practice-calendar')}
-                className="flex items-center gap-1.5 bg-sf-surface/60 hover:bg-sf-surface-hover rounded-full px-3 py-1.5 text-sm transition-colors"
+                className="sf-tap-both flex items-center gap-1.5 bg-sf-surface/60 hover:bg-sf-surface-hover rounded-full px-3 py-1.5 text-sm transition-colors"
               >
                 <span>🔥</span>
                 <span className="font-medium text-sf-heading">{streak}</span>
               </button>
               <button
                 onClick={() => onNavigate('coin-history')}
-                className="flex items-center gap-1.5 bg-sf-surface/60 hover:bg-sf-surface-hover rounded-full px-3 py-1.5 text-sm transition-colors"
+                className="sf-tap-both flex items-center gap-1.5 bg-sf-surface/60 hover:bg-sf-surface-hover rounded-full px-3 py-1.5 text-sm transition-colors"
               >
                 <CoinIcon />
                 <span className="font-bold text-yellow-400">{coins}</span>
@@ -198,7 +198,7 @@ export function HomeScreen({
             return (
               <button
                 onClick={() => onNavigate('monster-stable')}
-                className="w-full flex items-center justify-between rounded-lg bg-sf-surface/60 border border-sf-border/50 px-3 py-2 hover:border-sf-primary/50 transition-colors"
+                className="sf-tap-high w-full flex items-center justify-between rounded-lg bg-sf-surface/60 border border-sf-border/50 px-3 py-2 hover:border-sf-primary/50 transition-colors"
                 style={{ boxShadow: `0 0 8px ${collectionVfx.shadowColor}` }}
               >
                 <div className="flex items-center gap-2">
@@ -282,7 +282,7 @@ export function HomeScreen({
           {/* My Words — combined word lists + add words */}
           <button
             onClick={() => onNavigate('word-lists')}
-            className="group w-full relative overflow-hidden rounded-xl bg-sf-surface border border-sf-border p-3 text-left hover:border-sf-border-strong hover:shadow-md transition-all active:scale-[0.97]"
+            className="sf-tap-high group w-full relative overflow-hidden rounded-xl bg-sf-surface border border-sf-border p-3 text-left hover:border-sf-border-strong hover:shadow-md transition-all active:scale-[0.97]"
           >
             <div className="absolute inset-0 bg-gradient-to-br from-blue-500/20 to-violet-500/10 opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none" />
             <div className="relative flex items-center justify-between">

@@ -452,7 +452,7 @@ export function SpellCatcher({
             <button
               onClick={() => onSpeak(currentWord)}
               disabled={audioBusy}
-              className={`mr-2 transition-colors ${
+              className={`sf-tap-both mr-2 transition-colors ${
                 audioBusy
                   ? 'opacity-50 cursor-not-allowed text-sf-muted'
                   : 'text-sf-muted hover:text-cyan-500'

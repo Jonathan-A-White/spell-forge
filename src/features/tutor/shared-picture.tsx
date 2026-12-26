@@ -24,8 +24,8 @@ export function SharedPicture({ file, onSend, onDrop, className }: SharedPicture
     <section aria-label="Shared picture" data-testid="shared-picture" className="space-y-3 rounded-xl border border-sf-border bg-sf-surface p-3">
       {url && <img src={url} alt="The picture shared with Kestrel" className="mx-auto max-h-64 rounded-lg" />}
       <div className="flex gap-3">
-        <button onClick={() => onSend(file)} className={className.primary} style={className.tap}>Send this picture</button>
-        <button onClick={onDrop} className={className.secondary} style={className.tap}>Not this one</button>
+        <button onClick={() => onSend(file)} className={`sf-tap-high ${className.primary}`} style={className.tap}>Send this picture</button>
+        <button onClick={onDrop} className={`sf-tap-high ${className.secondary}`} style={className.tap}>Not this one</button>
       </div>
     </section>
   );

@@ -108,7 +108,7 @@ export function LetterBank({ word, onComplete, scaffolding, tapTargetSize, showU
     if (containerWidth === 0) return tapTargetSize;
     const gap = 8; // gap-2 = 0.5rem = 8px
     const padding = 36; // p-4 (32px) + border-2 (4px)
-    const undoWidth = showUndo && selected.length > 0 ? 60 : 0; // approx undo button width + margin
+    const undoWidth = showUndo && selected.length > 0 ? tapTargetSize + 8 : 0; // the Undo button (a tap target wide) + margin
     const availableWidth = containerWidth - padding - undoWidth;
     const maxPerSlot = (availableWidth - gap * (targetLetters.length - 1)) / targetLetters.length;
     return Math.max(24, Math.min(tapTargetSize, Math.floor(maxPerSlot)));
@@ -175,7 +175,7 @@ export function LetterBank({ word, onComplete, scaffolding, tapTargetSize, showU
         {showUndo && selected.length > 0 && (
           <button
             onClick={handleUndo}
-            className="ml-2 text-sm text-sf-faint hover:text-sf-text underline flex-shrink-0"
+            className="sf-tap-both ml-2 text-sm text-sf-faint hover:text-sf-text underline flex-shrink-0"
             aria-label="Undo last letter"
           >
             Undo

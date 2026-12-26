@@ -35,7 +35,7 @@ export function WhatsNewSection({ fetchFn, registration, versionNote }: WhatsNew
         <p className="text-sm text-sf-text">{`Kestrel v${APP_VERSION}`}</p>
         {versionNote}
         {entries && entries.length > 0 ? (
-          <button type="button" className={BUTTON_CLASS} onClick={() => setOpen(true)}>
+          <button type="button" className={`sf-tap-high ${BUTTON_CLASS}`} onClick={() => setOpen(true)}>
             What&apos;s new
           </button>
         ) : null}
@@ -49,7 +49,7 @@ export function WhatsNewSection({ fetchFn, registration, versionNote }: WhatsNew
                 <span>Update ready</span>{' '}
                 <button
                   type="button"
-                  className="text-sf-primary underline font-bold disabled:opacity-70"
+                  className="sf-tap-both text-sf-primary underline font-bold disabled:opacity-70"
                   onClick={applyUpdate}
                   disabled={updating}
                 >

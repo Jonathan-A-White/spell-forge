@@ -1,7 +1,7 @@
 // tests/e2e/phone/phone-width.spec.ts: jsdom has no layout, so a layout claim is proven in a real browser at a phone's width. A new phone, opened for the
 // first time on the built app (`vite preview` of dist/), shows its first screen inside 390x844 with nothing to scroll sideways.
 // Run: npx playwright test --project=phone (it builds the app and serves it on this worktree's own port, tests/support/preview-port.ts).
-import { expect, test, type Locator } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import { shot } from '../shot';
 import { leaveTheDoor } from '../door';
 import { noTapGuard } from '../tap-guard';
@@ -242,6 +242,158 @@ test('the collection arrow, a word\'s controls and the QR and PDF dialogs are at
   await shot(page, 'small-controls-word-row-72');
 });
 
+/**
+ * Every visible button (and every role=button) inside, at the profile's own setting and at 72 px: at least the tap target high (an icon-only one at
+ * least that wide too), inside the 360 px screen, none lying over another (a chip and the button inside it are one). `byDesign` names the buttons
+ * whose size is their grid's (SMALL_BY_DESIGN in tests/unit/tap-target.test.ts): their size is not measured, their place still is.
+ */
+async function measureButtons(page: Page, screen: string, shotName: string, inside: Locator, byDesign = '') {
+  const own = await page.evaluate(() => document.documentElement.style.getPropertyValue('--sf-tap-target-size'));
+  for (const setting of [own, '72px']) {
+    // A button with transition-all grows over 150 ms: end the transitions so the box measured is the one he sees.
+    await page.evaluate((v) => {
+      document.documentElement.style.setProperty('--sf-tap-target-size', v);
+      document.getAnimations().forEach((animation) => animation instanceof CSSTransition && animation.finish());
+    }, setting);
+    const target = await page.evaluate(() => Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--sf-tap-target-size')));
+    expect(target).toBeGreaterThanOrEqual(48);
+    const buttons = await inside.locator('button:visible, [role="button"]:visible').evaluateAll((all, small) =>
+      all.map((button) => {
+        const { x, y, width, height } = button.getBoundingClientRect();
+        const words = (button as HTMLElement).innerText.trim();
+        const within = all.flatMap((other, at) => (other !== button && other.contains(button) ? [at] : []));
+        return { name: button.getAttribute('aria-label') ?? words, words, x, y, width, height, within, small: small !== '' && button.matches(small) };
+      }), byDesign,
+    );
+    expect(buttons.length, screen).toBeGreaterThan(0);
+    for (const [i, button] of buttons.entries()) {
+      const at = `${screen} at ${target}: "${button.name}"`;
+      if (!button.small) {
+        expect.soft(button.height, `${at}: high`).toBeGreaterThanOrEqual(target);
+        if (button.words === '') expect.soft(button.width, `${at}: wide`).toBeGreaterThanOrEqual(target);
+      }
+      expect.soft(button.x, `${at}: inside the left edge`).toBeGreaterThanOrEqual(0);
+      expect.soft(button.x + button.width, `${at}: inside the right edge`).toBeLessThanOrEqual(360.5);
+      for (const [j, other] of buttons.entries()) {
+        if (j <= i || button.within.includes(j) || other.within.includes(i)) continue;
+        const over =
+          Math.min(button.x + button.width, other.x + other.width) - Math.max(button.x, other.x) > 0.5 &&
+          Math.min(button.y + button.height, other.y + other.height) - Math.max(button.y, other.y) > 0.5;
+        expect.soft(over, `${at} lies over "${other.name}"`).toBe(false);
+      }
+    }
+    const sideways = await page.evaluate(() => {
+      const box = document.querySelector('[data-scroll-box]')!;
+      return box.scrollWidth - box.clientWidth;
+    });
+    expect.soft(sideways, `${screen} at ${target}: nothing to scroll sideways`).toBeLessThanOrEqual(0);
+    await shot(page, `${shotName}-${target}`);
+  }
+  await page.evaluate((v) => document.documentElement.style.setProperty('--sf-tap-target-size', v), own);
+}
+
+// mw-r3lxnc9.80: the buttons of Home, Progress, the coins, the calendar, a day, a word's page and the photo import filters were under the tap
+// target, 16 to 40 px high. A word list is made by hand; the practice it takes to fill those screens is written straight into the database.
+test('the buttons of Home, Progress, the coins, the calendar, a word and the import filters are at least the tap target, at 360x740 (mw-r3lxnc9.80)', async ({ page }) => {
+  test.slow();
+  await page.setViewportSize({ width: 360, height: 740 });
+  await noTapGuard(page);
+  await page.goto('/spell-forge/');
+  await expect(page.getByRole('heading', { name: 'Welcome to Kestrel!' })).toBeVisible();
+  await page.getByPlaceholder('Enter your name').fill('Rowan');
+  await page.getByRole('button', { name: 'Next' }).click();
+  await page.getByRole('button', { name: 'Start Forging!' }).click();
+  await leaveTheDoor(page);
+  await fromHome(page, 'my-words');
+  await page.getByRole('button', { name: 'Create Word List' }).click();
+  await page.getByPlaceholder('e.g., Week 12').fill('Week 1');
+  await page.locator('textarea').fill('uncharacteristically\nbridge\nnecessary');
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Word Lists' })).toBeVisible();
+
+  // Each word was asked today, missed, and is due: Home's Due pill, Progress's difficult words, a practised day and a coin earned.
+  await page.evaluate(async () => {
+    const db = await new Promise<IDBDatabase>((done, fail) => {
+      const request = indexedDB.open('SpellForgeDB');
+      request.onsuccess = () => done(request.result);
+      request.onerror = () => fail(request.error);
+    });
+    const tables = ['words', 'wordStats', 'sessionLogs', 'coinTransactions'];
+    const transaction = db.transaction(tables, 'readwrite');
+    const words = await new Promise<{ id: string; profileId: string }[]>((done) => {
+      const request = transaction.objectStore('words').getAll();
+      request.onsuccess = () => done(request.result);
+    });
+    const now = new Date();
+    const profileId = words[0].profileId;
+    // In place of the blank rows made with the words.
+    transaction.objectStore('wordStats').clear();
+    for (const word of words) {
+      transaction.objectStore('wordStats').put({
+        id: `stats-${word.id}`, wordId: word.id, profileId, lastAsked: now, timesAsked: 3, timesWrong: 2, timesStruggledRight: 0, timesEasyRight: 1,
+        consecutiveCorrect: 1, consecutiveWrong: 0, longestCorrectStreak: 1, currentBucket: 'learning',
+        nextReviewDate: new Date(now.getTime() - 86_400_000), difficultyScore: 0.8,
+        techniqueHistory: [{ techniqueId: 'letter-bank', timestamp: now, correct: false, responseTimeMs: 4000, scaffoldingUsed: true, userInput: 'brige' }],
+      });
+    }
+    transaction.objectStore('sessionLogs').put({
+      id: 'sitting', profileId, startedAt: now, endedAt: now, wordsAttempted: 3, wordsCorrect: 1, engagementScore: 0.5, endReason: 'completed', rewardEarned: null,
+    });
+    transaction.objectStore('coinTransactions').put({ id: 'coin', profileId, amount: 1, reason: 'all-learning', description: 'All words Learning', createdAt: now });
+    await new Promise<void>((done, fail) => {
+      transaction.oncomplete = () => done();
+      transaction.onerror = () => fail(transaction.error);
+    });
+    db.close();
+  });
+  const open = (view: string) => page.evaluate((v) => window.dispatchEvent(new PopStateEvent('popstate', { state: { sfView: v } })), view);
+  const measured = (screen: string, shotName: string, byDesign = '', inside: Locator = page.locator('body')) => measureButtons(page, screen, shotName, inside, byDesign);
+  const home = async () => {
+    await open('home');
+    await expect(page.getByRole('heading', { name: 'Hey, Rowan!' })).toBeVisible();
+  };
+  await open('home');
+  await page.reload();
+  await expect(page.getByRole('heading', { name: 'Hey, Rowan!' })).toBeVisible();
+  await expect(page.getByRole('button', { name: /Due$/ })).toBeVisible();
+  await measured('Home', 'targets-home');
+
+  await fromHome(page, 'progress');
+  await page.getByRole('button', { name: /^Learning: 3 words/ }).click();
+  await expect(page.getByRole('button', { name: 'Practice Learning Words', exact: true })).toBeVisible();
+  await measured('Progress', 'targets-progress');
+
+  await page.getByRole('button', { name: 'View details for bridge', exact: true }).first().click();
+  await expect(page.getByRole('button', { name: 'Play audio for bridge', exact: true })).toBeVisible();
+  await measured('a word\'s detail', 'targets-word');
+
+  await home();
+  await fromHome(page, 'coins');
+  await expect(page.getByRole('heading', { name: 'How to Earn Coins' })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^(Do it|Come back tomorrow)$/ }).first()).toBeVisible();
+  await measured('the coin history', 'targets-coins');
+
+  await home();
+  await fromHome(page, 'calendar');
+  const day = page.getByRole('button', { name: /^View details for / });
+  await expect(day).toBeVisible();
+  await measured('the practice calendar', 'targets-calendar', '.grid-cols-7 button');
+  await day.click();
+  await expect(page.getByRole('button', { name: 'Calendar', exact: true })).toBeVisible();
+  await measured('a day\'s detail', 'targets-day');
+
+  await home();
+  await fromHome(page, 'settings');
+  const filters = page.locator('section').filter({ has: page.getByRole('heading', { name: 'Photo Import Filters' }) });
+  await filters.getByPlaceholder('e.g., Challenge Words').fill('High Frequency Words of the second week');
+  await filters.getByRole('button', { name: 'Add', exact: true }).click();
+  await filters.getByPlaceholder('e.g., Challenge Words').fill('Name');
+  await filters.getByRole('button', { name: 'Add', exact: true }).click();
+  await expect(filters.getByRole('button', { name: 'Remove "Name"', exact: true })).toBeVisible();
+  await filters.scrollIntoViewIfNeeded();
+  await measured('the import filter settings', 'targets-filters', '', filters);
+});
+
 // mw-r3lxnc9.79: the buttons of the word-list screens were sized by the padding round an icon or a line of text, 20 to 40 px high, under the app's tap
 // target. Every visible button of each screen is measured, at a new phone's setting and at 72, the largest, where the headers have the least room.
 test.describe('the word-list screens', () => {
@@ -259,46 +411,7 @@ test.describe('the word-list screens', () => {
     await leaveTheDoor(page);
 
     const open = (view: string) => page.evaluate((v) => window.dispatchEvent(new PopStateEvent('popstate', { state: { sfView: v } })), view);
-    const measured = async (screen: string, shotName: string, inside: Locator = page.locator('body')) => {
-      const own = await page.evaluate(() => document.documentElement.style.getPropertyValue('--sf-tap-target-size'));
-      for (const setting of [own, '72px']) {
-        // A button with transition-all grows over 150 ms: end the transitions so the box measured is the one he sees.
-        await page.evaluate((v) => {
-          document.documentElement.style.setProperty('--sf-tap-target-size', v);
-          document.getAnimations().forEach((animation) => animation instanceof CSSTransition && animation.finish());
-        }, setting);
-        const target = await page.evaluate(() => Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--sf-tap-target-size')));
-        expect(target).toBeGreaterThanOrEqual(48);
-        const buttons = await inside.locator('button:visible').evaluateAll((all) =>
-          all.map((button) => {
-            const { x, y, width, height } = button.getBoundingClientRect();
-            const words = (button as HTMLElement).innerText.trim();
-            return { name: button.getAttribute('aria-label') ?? words, words, x, y, width, height };
-          }),
-        );
-        expect(buttons.length, screen).toBeGreaterThan(0);
-        for (const [i, button] of buttons.entries()) {
-          const at = `${screen} at ${target}: "${button.name}"`;
-          expect.soft(button.height, `${at}: high`).toBeGreaterThanOrEqual(target);
-          if (button.words === '') expect.soft(button.width, `${at}: wide`).toBeGreaterThanOrEqual(target);
-          expect.soft(button.x, `${at}: inside the left edge`).toBeGreaterThanOrEqual(0);
-          expect.soft(button.x + button.width, `${at}: inside the right edge`).toBeLessThanOrEqual(360.5);
-          for (const other of buttons.slice(i + 1)) {
-            const over =
-              Math.min(button.x + button.width, other.x + other.width) - Math.max(button.x, other.x) > 0.5 &&
-              Math.min(button.y + button.height, other.y + other.height) - Math.max(button.y, other.y) > 0.5;
-            expect.soft(over, `${at} lies over "${other.name}"`).toBe(false);
-          }
-        }
-        const sideways = await page.evaluate(() => {
-          const box = document.querySelector('[data-scroll-box]')!;
-          return box.scrollWidth - box.clientWidth;
-        });
-        expect.soft(sideways, `${screen} at ${target}: nothing to scroll sideways`).toBeLessThanOrEqual(0);
-        await shot(page, `${shotName}-${target}`);
-      }
-      await page.evaluate((v) => document.documentElement.style.setProperty('--sf-tap-target-size', v), own);
-    };
+    const measured = (screen: string, shotName: string, inside: Locator = page.locator('body')) => measureButtons(page, screen, shotName, inside);
 
     await fromHome(page, 'my-words');
     await expect(page.getByRole('heading', { name: 'Word Lists' })).toBeVisible();

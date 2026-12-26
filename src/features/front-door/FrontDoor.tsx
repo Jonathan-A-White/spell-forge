@@ -111,7 +111,7 @@ function Worlds({ open }: { open: (view: ViewId) => void }) {
           const ready = WORLD_ENTRY[id] !== undefined;
           return (
             <li key={id}>
-              <button type="button" disabled={!ready} onClick={() => openWorld(id, open)} className="sf-world-card disabled:opacity-60">
+              <button type="button" disabled={!ready} onClick={() => openWorld(id, open)} className="sf-tap-high sf-world-card disabled:opacity-60">
                 <WorldArt world={id} />
                 <span className="block text-sf-heading sf-heading text-2xl">{title}</span>
                 {!ready && <span className="block text-sf-muted text-sm">Coming soon</span>}

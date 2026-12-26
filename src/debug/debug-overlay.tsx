@@ -89,11 +89,11 @@ function DebugOverlayInner() {
           <div className="flex gap-2">
             <button
               onClick={() => setHighlightMode((h) => !h)}
-              className="text-yellow-400 underline"
+              className="sf-tap-both text-yellow-400 underline"
             >
               {highlightMode ? 'hide outlines' : 'show outlines'}
             </button>
-            <button onClick={clearLog} className="text-gray-500 underline">
+            <button onClick={clearLog} className="sf-tap-both text-gray-500 underline">
               clear
             </button>
           </div>

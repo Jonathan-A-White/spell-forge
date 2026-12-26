@@ -389,7 +389,7 @@ export function PracticeScreen({
             </button>
             <button
               onClick={onBack}
-              className="text-sf-muted hover:text-sf-secondary text-sm underline"
+              className="sf-tap-high text-sf-muted hover:text-sf-secondary text-sm underline"
             >
               Go Back
             </button>
@@ -462,7 +462,7 @@ export function PracticeScreen({
       <div className="flex items-center justify-between mb-6">
         <button
           onClick={handleQuit}
-          className="text-sf-muted hover:text-sf-secondary font-medium"
+          className="sf-tap-both text-sf-muted hover:text-sf-secondary font-medium"
           aria-label="Quit session"
         >
           Quit
@@ -487,7 +487,7 @@ export function PracticeScreen({
           <button
             onClick={() => onSpeak?.(session.currentWord!.text)}
             disabled={audioBusy}
-            className={`text-2xl font-bold transition-colors ${
+            className={`sf-tap-both text-2xl font-bold transition-colors ${
               audioBusy
                 ? 'opacity-50 cursor-not-allowed text-sf-muted'
                 : 'text-sf-heading hover:text-sf-text'

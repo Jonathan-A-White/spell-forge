@@ -295,7 +295,7 @@ export function ProgressView({
                 <button
                   key={w.id}
                   onClick={() => onSelectWord?.(w.id)}
-                  className="inline-flex items-center gap-1.5 text-sm font-medium text-red-400 bg-sf-surface border border-red-500/30 rounded-lg px-3 py-1.5 hover:bg-sf-surface-hover cursor-pointer transition-colors"
+                  className="sf-tap-both inline-flex items-center gap-1.5 text-sm font-medium text-red-400 bg-sf-surface border border-red-500/30 rounded-lg px-3 py-1.5 hover:bg-sf-surface-hover cursor-pointer transition-colors"
                   aria-label={`View details for ${w.text}`}
                 >
                   {w.text}
@@ -306,7 +306,7 @@ export function ProgressView({
           </div>
           <button
             onClick={() => onPracticeWords(difficultWords.map((w) => w.id))}
-            className="w-full bg-red-500/20 hover:bg-red-500/30 text-red-400 font-medium py-2.5 px-4 rounded-lg text-sm transition-colors"
+            className="sf-tap-high w-full bg-red-500/20 hover:bg-red-500/30 text-red-400 font-medium py-2.5 px-4 rounded-lg text-sm transition-colors"
           >
             Drill Difficult Words ({difficultWords.length})
           </button>
@@ -322,7 +322,7 @@ export function ProgressView({
           </p>
           <button
             onClick={onAddWords}
-            className="w-full bg-sf-primary hover:bg-sf-primary-hover text-sf-primary-text font-bold py-4 px-8 rounded-xl text-lg transition-colors shadow-md"
+            className="sf-tap-high w-full bg-sf-primary hover:bg-sf-primary-hover text-sf-primary-text font-bold py-4 px-8 rounded-xl text-lg transition-colors shadow-md"
           >
             Add Spelling Words
           </button>
@@ -334,13 +334,13 @@ export function ProgressView({
         <div className="space-y-3">
           <button
             onClick={onStartPractice}
-            className="w-full bg-sf-primary hover:bg-sf-primary-hover text-sf-primary-text font-bold py-4 px-8 rounded-xl text-lg transition-colors shadow-md"
+            className="sf-tap-high w-full bg-sf-primary hover:bg-sf-primary-hover text-sf-primary-text font-bold py-4 px-8 rounded-xl text-lg transition-colors shadow-md"
           >
             Start Practice
           </button>
           <button
             onClick={onAddWords}
-            className="w-full bg-sf-surface border-2 border-sf-border-strong hover:bg-sf-surface-hover text-sf-secondary font-medium py-3 rounded-xl transition-colors"
+            className="sf-tap-high w-full bg-sf-surface border-2 border-sf-border-strong hover:bg-sf-surface-hover text-sf-secondary font-medium py-3 rounded-xl transition-colors"
           >
             Add More Words
           </button>
@@ -371,7 +371,7 @@ function HealthBar({
   return (
     <button
       onClick={hasWords ? onToggle : undefined}
-      className={`flex items-center gap-2 w-full py-1.5 rounded-lg transition-colors ${
+      className={`sf-tap-high flex items-center gap-2 w-full py-1.5 rounded-lg transition-colors ${
         hasWords
           ? 'hover:bg-sf-surface-hover cursor-pointer'
           : 'cursor-default'
@@ -404,7 +404,7 @@ function StatCircle({ value, label, color, onClick }: { value: string; label: st
   const clickable = !!onClick;
   return (
     <button
-      className={`flex flex-col items-center gap-1.5 ${clickable ? 'cursor-pointer' : 'cursor-default'}`}
+      className={`sf-tap-high flex flex-col items-center gap-1.5 ${clickable ? 'cursor-pointer' : 'cursor-default'}`}
       onClick={onClick}
       disabled={!clickable}
       aria-label={`${label}: ${value}${clickable ? '. Tap to start.' : ''}`}
@@ -422,7 +422,7 @@ function PracticeCategoryButton({ label, onPractice }: { label: string; onPracti
     <div className="ml-2 mb-2 pl-4 border-l-2 border-sf-border">
       <button
         onClick={onPractice}
-        className="mt-1 w-full bg-sf-primary/20 hover:bg-sf-primary/30 text-sf-primary font-medium py-2 px-4 rounded-lg text-sm transition-colors"
+        className="sf-tap-high mt-1 w-full bg-sf-primary/20 hover:bg-sf-primary/30 text-sf-primary font-medium py-2 px-4 rounded-lg text-sm transition-colors"
       >
         {label}
       </button>
@@ -440,7 +440,7 @@ function WordList({ words, color, onSelectWord }: { words: Word[]; color: string
           <button
             key={w.id}
             onClick={() => onSelectWord?.(w.id)}
-            className={`inline-flex items-center gap-1 text-sm font-medium ${color} bg-sf-surface border border-sf-border rounded-lg px-3 py-1 hover:bg-sf-surface-hover cursor-pointer transition-colors`}
+            className={`sf-tap-both inline-flex items-center gap-1 text-sm font-medium ${color} bg-sf-surface border border-sf-border rounded-lg px-3 py-1 hover:bg-sf-surface-hover cursor-pointer transition-colors`}
             aria-label={`View details for ${w.text}`}
           >
             {w.text}

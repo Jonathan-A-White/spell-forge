@@ -60,7 +60,7 @@ export function PackOpening({ pack, onDone }: PackOpeningProps) {
             key={creature.id}
             onClick={() => revealCard(i)}
             disabled={revealed[i]}
-            className="relative transition-transform sf-duration-base"
+            className="sf-tap-high relative transition-transform sf-duration-base"
             style={{
               transform: revealed[i] ? 'rotateY(0deg) scale(1)' : 'rotateY(0deg) scale(0.95)',
             }}
@@ -80,7 +80,7 @@ export function PackOpening({ pack, onDone }: PackOpeningProps) {
         {!allRevealed && (
           <button
             onClick={revealAll}
-            className="px-5 py-2 rounded-lg bg-white/10 text-white/80 hover:bg-white/20 text-sm font-medium transition-colors"
+            className="sf-tap-high px-5 py-2 rounded-lg bg-white/10 text-white/80 hover:bg-white/20 text-sm font-medium transition-colors"
           >
             Reveal All
           </button>
@@ -88,7 +88,7 @@ export function PackOpening({ pack, onDone }: PackOpeningProps) {
         {allRevealed && (
           <button
             onClick={onDone}
-            className="px-6 py-2.5 rounded-lg font-bold text-white text-sm transition-colors"
+            className="sf-tap-high px-6 py-2.5 rounded-lg font-bold text-white text-sm transition-colors"
             style={{ background: vfx.progressGradient }}
           >
             Collect!

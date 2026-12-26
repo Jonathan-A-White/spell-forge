@@ -635,7 +635,7 @@ export function WordRelayRace({
               <button
                 onClick={() => onSpeak(currentWord)}
                 disabled={audioBusy}
-                className={`font-bold text-lg transition-colors ${
+                className={`sf-tap-both font-bold text-lg transition-colors ${
                   audioBusy
                     ? 'opacity-50 cursor-not-allowed text-white/30'
                     : `${trackStyle.headerGlow} hover:text-white`

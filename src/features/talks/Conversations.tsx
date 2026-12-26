@@ -76,7 +76,7 @@ export function Conversations({ store, onBack }: ConversationsProps) {
             filter={(row) => row.summary.turnCount > 0}
             // every door talk is titled alike, so a row says what the talk began with (or what was found in it)
             renderRow={(row, open) => (
-              <button type="button" className="bk-talklist__row" onClick={open}>
+              <button type="button" className="sf-tap-high bk-talklist__row" onClick={open}>
                 <span className="bk-talklist__title">{row.line || row.title || 'A talk'}</span>
                 <span className="bk-talklist__meta">
                   <span>{new Date(row.updatedAt).toLocaleDateString()}</span>

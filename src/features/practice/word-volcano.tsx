@@ -419,7 +419,7 @@ export function WordVolcano({
         </div>
         <button
           onClick={handleUseHint}
-          className="text-sm text-sf-muted hover:text-orange-500 transition-colors underline"
+          className="sf-tap-both text-sm text-sf-muted hover:text-orange-500 transition-colors underline"
         >
           Hint
         </button>
@@ -432,7 +432,7 @@ export function WordVolcano({
             <button
               onClick={() => onSpeak(currentWord)}
               disabled={audioBusy}
-              className={`mr-2 transition-colors ${
+              className={`sf-tap-both mr-2 transition-colors ${
                 audioBusy
                   ? 'opacity-50 cursor-not-allowed text-sf-muted'
                   : 'text-sf-muted hover:text-orange-500'

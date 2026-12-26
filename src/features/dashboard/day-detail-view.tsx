@@ -113,7 +113,7 @@ export function DayDetailView({ profileId, dateKey, sessions, onBack }: DayDetai
         <div className="max-w-lg md:max-w-4xl lg:max-w-6xl mx-auto">
           <button
             onClick={onBack}
-            className="flex items-center gap-1.5 text-sf-muted hover:text-sf-secondary text-sm transition-colors mb-3"
+            className="sf-tap-both flex items-center gap-1.5 text-sf-muted hover:text-sf-secondary text-sm transition-colors mb-3"
           >
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} className="w-4 h-4">
               <path d="M15 18l-6-6 6-6" />
