@@ -154,7 +154,7 @@ describe('Spelling earns what it earned (mw-9m54psq.5 AC2)', () => {
       weeklyProgress: [
         { date: '2026-03-02', completed: false, sessionCount: 0 },
         { date: '2026-03-03', completed: false, sessionCount: 0 },
-        { date: '2026-03-04', completed: true, sessionCount: 2 },
+        { date: '2026-03-04', completed: true, sessionCount: 1 },
         { date: '2026-03-05', completed: false, sessionCount: 0 },
         { date: '2026-03-06', completed: false, sessionCount: 0 },
         { date: '2026-03-07', completed: false, sessionCount: 0 },

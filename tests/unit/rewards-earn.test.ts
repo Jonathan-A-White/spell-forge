@@ -189,6 +189,78 @@ describe('a sitting paid on a later day counts for the day he answered (mw-r3lxn
   });
 });
 
+// He does Spelling before opening Math: the newer day counts first, and the kept sitting fills the gap (mw-r3lxnc9.74).
+describe('a kept sitting paid after a newer day has counted rejoins the chain (mw-r3lxnc9.74)', () => {
+  const DAY = 86_400_000;
+  const MONDAY = NOW - 2 * DAY; // 2026-03-02; NOW is that week's Wednesday
+  const TUESDAY = NOW - DAY;
+  const THURSDAY = NOW + DAY;
+  const endedAt = (at: number): Earning => (
+    { kind: 'sitting', subject: 'maths', answered: PRICES.sitting.streakAt, right: 1, startedAt: at - 60_000, endedAt: at }
+  );
+
+  it("Wednesday paid before Tuesday's kept sitting still makes three days", async () => {
+    const { rewards, profile, ready } = setup();
+    await ready;
+    await rewards.earn(profile.id, endedAt(MONDAY), MONDAY);
+    await rewards.earn(profile.id, endedAt(NOW), NOW);
+    await rewards.earn(profile.id, endedAt(TUESDAY), NOW);
+    const streak = await db.streaks.get(profile.id);
+    expect(streak).toMatchObject({ currentStreak: 3, lastSessionDate: new Date(NOW) });
+    expect(streak?.longestStreak).toBeGreaterThanOrEqual(3);
+  });
+
+  it('rejoins also when the run before it was broken long ago', async () => {
+    const { rewards, profile, ready } = setup();
+    await ready;
+    await rewards.earn(profile.id, endedAt(MONDAY - 14 * DAY), MONDAY - 14 * DAY);
+    await rewards.earn(profile.id, endedAt(TUESDAY), TUESDAY);
+    await rewards.earn(profile.id, endedAt(MONDAY), NOW);
+    expect(await db.streaks.get(profile.id)).toMatchObject({ currentStreak: 2, longestStreak: 2 });
+  });
+
+  it('a day already counted, or one with a weekday still missed after it, changes neither number', async () => {
+    const { rewards, profile, ready } = setup();
+    await ready;
+    await rewards.earn(profile.id, endedAt(MONDAY), MONDAY);
+    await rewards.earn(profile.id, endedAt(THURSDAY), THURSDAY);
+    for (const late of [TUESDAY, MONDAY]) {
+      await rewards.earn(profile.id, endedAt(late), THURSDAY);
+      expect(await db.streaks.get(profile.id)).toMatchObject({ currentStreak: 1, longestStreak: 1 });
+    }
+    // Wednesday closes the gap, and a second sitting of it adds nothing
+    await rewards.earn(profile.id, endedAt(NOW), THURSDAY);
+    expect(await db.streaks.get(profile.id)).toMatchObject({ currentStreak: 4, longestStreak: 4 });
+    await rewards.earn(profile.id, endedAt(NOW), THURSDAY);
+    expect(await db.streaks.get(profile.id)).toMatchObject({ currentStreak: 4, longestStreak: 4 });
+  });
+
+  it('never lowers a stored count longer than the session logs can show', async () => {
+    const { rewards, profile, ready } = setup();
+    await ready;
+    await rewards.earn(profile.id, endedAt(MONDAY), MONDAY);
+    const restored = (await db.streaks.get(profile.id))!;
+    await db.streaks.put({ ...restored, currentStreak: 10, longestStreak: 12, lastSessionDate: new Date(NOW) });
+    await rewards.earn(profile.id, endedAt(TUESDAY), NOW);
+    expect(await db.streaks.get(profile.id)).toMatchObject({ currentStreak: 10, longestStreak: 12 });
+  });
+
+  it("the week counts each sitting once on the day it was answered", async () => {
+    const { rewards, profile, ready } = setup();
+    await ready;
+    const count = async (date: string) =>
+      (await db.streaks.get(profile.id))?.weeklyProgress.find((d) => d.date === date)?.sessionCount;
+    await rewards.earn(profile.id, endedAt(MONDAY), MONDAY);
+    expect(await count('2026-03-02')).toBe(1);
+    await rewards.earn(profile.id, endedAt(MONDAY), MONDAY);
+    expect(await count('2026-03-02')).toBe(2);
+    // begun before midnight, finished on Tuesday: it is Tuesday's alone
+    const midnight = new Date('2026-03-03T00:00:00.000Z').getTime();
+    await rewards.earn(profile.id, { ...endedAt(midnight + 30_000), startedAt: midnight - 30_000 } as Earning, TUESDAY);
+    expect([await count('2026-03-02'), await count('2026-03-03')]).toEqual([2, 1]);
+  });
+});
+
 describe('coins come from the price list (AC1)', () => {
   it('PRICES: mastered and step pay 1 coin, set pays 3', () => {
     expect(PRICES.mastered.coins).toBe(1);
