@@ -1,5 +1,12 @@
 [
   {
+    "version": "0.2.137",
+    "date": "2026-12-26",
+    "story": "mw-9xskzc9",
+    "kind": "fixed",
+    "text": "The app no longer waits for ever when a server stops answering, for example while checking for an update or a license."
+  },
+  {
     "version": "0.2.136",
     "date": "2026-12-26",
     "story": "mw-r3lxnc9.85",
