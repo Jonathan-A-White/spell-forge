@@ -1,5 +1,12 @@
 [
   {
+    "version": "0.2.139",
+    "date": "2026-12-26",
+    "story": "mw-r3lxnc9.83",
+    "kind": "fixed",
+    "text": "With the High Visibility sizes, the All math and Times tables buttons on Math now fit on a small phone, one under the other."
+  },
+  {
     "version": "0.2.138",
     "date": "2026-12-26",
     "story": "mw-r3lxnc9.80",
