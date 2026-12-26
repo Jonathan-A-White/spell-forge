@@ -25,6 +25,7 @@ import type {
 } from '../contracts/types';
 import type { LicenseToken } from '../bsv/license-token';
 import { cleanWordText } from './word-text';
+import { localMidnightOfUtcDay } from '../core/calendar-day';
 
 export interface BsvTokenRow extends LicenseToken {
   mintedAt: Date;
@@ -407,6 +408,44 @@ class SpellForgeDB extends Dexie {
           if (text !== word.text) word.text = text;
         }),
       );
+
+    // v18: no new table. A test date is a day, and was kept as midnight UTC, the evening before west of Greenwich: each list's
+    // and each test result's testDate at exactly midnight UTC moves to local midnight of that day (mw-r3lxnc9.85).
+    this.version(18)
+      .stores({
+        profiles: 'id, name',
+        wordLists: 'id, profileId, [profileId+active], [profileId+archived]',
+        words: 'id, listId, profileId, [profileId+listId], text',
+        wordStats: 'id, wordId, profileId, [profileId+currentBucket], [profileId+nextReviewDate]',
+        sessionLogs: 'id, profileId, startedAt',
+        streaks: 'profileId',
+        syncQueue: 'id, [type+synced], synced',
+        activityProgress: 'id, profileId, [profileId+activityType]',
+        learningProgress: 'id, profileId, wordId, wordListId, [profileId+wordListId], [profileId+mastered]',
+        coinBalances: 'profileId',
+        coinTransactions: 'id, profileId, [profileId+createdAt], reason',
+        themeProgress: 'id, profileId, [profileId+themeId]',
+        completedCreatures: 'id, profileId, [profileId+themeId]',
+        testResults: 'id, wordListId, profileId, [profileId+wordListId], testDate',
+        bsvWallet: 'id',
+        bsvPendingSpends: 'txid',
+        bsvTokens: '[origin.txid+origin.vout], mintedAt',
+        photoImports: 'id, listId, status, [listId+status]',
+        tutorSessions: 'id, profileId, [profileId+startedAt], status',
+        tutorTurns: 'id, sessionId, [sessionId+index], txid, status',
+        tutorBlobs: 'id',
+        parentAsks: 'id, profileId, [profileId+askedAt], txid, status',
+        mnemonicPictures: 'nodeId',
+      })
+      .upgrade(async (tx) => {
+        const toLocalDay = (row: { testDate?: unknown }) => {
+          if (!(row.testDate instanceof Date)) return;
+          const testDate = localMidnightOfUtcDay(row.testDate);
+          if (testDate !== row.testDate) row.testDate = testDate;
+        };
+        await tx.table('wordLists').toCollection().modify(toLocalDay);
+        await tx.table('testResults').toCollection().modify(toLocalDay);
+      });
   }
 }
 

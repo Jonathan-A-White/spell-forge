@@ -1,6 +1,7 @@
 // src/features/word-lists/qr-codec.ts — Encode/decode word lists for QR codes
 
 import QRCode from 'qrcode';
+import { dateToDay } from '../../core/calendar-day';
 
 /**
  * Compact payload format for QR codes. Short keys to minimize data size
@@ -13,7 +14,7 @@ export interface QrWordListPayload {
   n: string;
   /** Words array */
   w: string[];
-  /** Test date as ISO string (optional) */
+  /** Test day as YYYY-MM-DD (optional) */
   t?: string;
 }
 
@@ -48,9 +49,8 @@ export async function encodeWordListToQr(
     w: words,
   };
 
-  if (testDate) {
-    payload.t = testDate.toISOString().split('T')[0]; // YYYY-MM-DD only
-  }
+  const day = testDate ? dateToDay(testDate) : '';
+  if (day) payload.t = day;
 
   const json = MAGIC_PREFIX + JSON.stringify(payload);
 

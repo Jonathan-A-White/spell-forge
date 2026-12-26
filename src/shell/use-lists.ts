@@ -8,6 +8,7 @@ import { wordRepo } from '../data/repositories/word-repo';
 import { statsRepo } from '../data/repositories/stats-repo';
 import { testResultRepo } from '../data/repositories/test-result-repo';
 import { computeTestDemotion } from '../core/spaced-rep';
+import { dayToDate } from '../core/calendar-day';
 import { addWordsToList, cleanWordText, normalizeWords } from '../features/word-lists/add-words';
 import { forgetSettledPhotoImports } from '../features/word-lists/photo-import';
 import type { QrWordListPayload } from '../features/word-lists/qr-codec';
@@ -154,7 +155,7 @@ export function useLists(learner: Learner, setView: (view: ViewId) => void) {
         return;
       }
 
-      const testDate = payload.t ? new Date(payload.t) : null;
+      const testDate = payload.t ? dayToDate(payload.t) : null;
       const list = await wordListRepo.create({
         profileId: activeProfile.id,
         name: payload.n,

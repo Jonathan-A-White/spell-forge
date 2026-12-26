@@ -245,8 +245,8 @@ test('the collection arrow, a word\'s controls and the QR and PDF dialogs are at
 // mw-r3lxnc9.79: the buttons of the word-list screens were sized by the padding round an icon or a line of text, 20 to 40 px high, under the app's tap
 // target. Every visible button of each screen is measured, at a new phone's setting and at 72, the largest, where the headers have the least room.
 test.describe('the word-list screens', () => {
-  // A typed test date is read as midnight UTC, so west of UTC a test dated today is past and recording it archives the list.
-  test.use({ timezoneId: 'UTC' });
+  // West of UTC, where a typed test date was once read as the evening before (mw-r3lxnc9.85).
+  test.use({ timezoneId: 'America/New_York' });
 
   test('every button of the word-list screens is at least the tap target, at 360x740 (mw-r3lxnc9.79)', async ({ page }) => {
     await page.setViewportSize({ width: 360, height: 740 });
@@ -331,6 +331,9 @@ test.describe('the word-list screens', () => {
     await open('word-lists');
     await expect(page.getByRole('heading', { name: 'Word Lists' })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Test history', exact: true })).toBeVisible();
+    // Recorded on its own day, the list shows that day and is not archived.
+    await expect(page.getByText(`Test: ${await page.evaluate(() => new Date().toLocaleDateString())}`)).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Archived' })).toHaveCount(0);
     await measured('Word Lists with a test', 'targets-lists-tested');
 
     await page.getByText('The words of the second week of the spring term', { exact: true }).click();

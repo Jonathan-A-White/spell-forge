@@ -2,6 +2,7 @@ import { db } from './db';
 import { profileRepo, wordListRepo, wordRepo, statsRepo, sessionRepo, streakRepo, activityProgressRepo, learningProgressRepo, coinRepo, themeProgressRepo, testResultRepo } from './repositories';
 import { coinTransactionRepo } from './repositories/coin-transaction-repo';
 import { cleanWordText } from './word-text';
+import { localMidnightOfUtcDay } from '../core/calendar-day';
 import type { ExportPayload, ImportStrategy, ImportResult } from '../contracts/types';
 
 const EXPORT_VERSION = '1.0.0';
@@ -123,6 +124,21 @@ function cleanWords(words: ExportPayload['words']): ExportPayload['words'] {
   return words.map((w) => ({ ...w, text: cleanWordText(w.text) }));
 }
 
+/** A backup's test dates as they are kept: an older backup holds each day as midnight UTC (mw-r3lxnc9.85). */
+function localTestDays<T extends { testDate: Date | null }>(rows: T[]): T[] {
+  return rows.map((row) => (row.testDate instanceof Date ? { ...row, testDate: localMidnightOfUtcDay(row.testDate) } : row));
+}
+
+/** A backup with what an older app wrote put right, before either way of restoring it. */
+function asKeptNow(payload: ExportPayload): ExportPayload {
+  return {
+    ...payload,
+    words: cleanWords(payload.words),
+    wordLists: localTestDays(payload.wordLists),
+    testResults: payload.testResults && localTestDays(payload.testResults),
+  };
+}
+
 // ISO 8601 date pattern for JSON reviver
 const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z?$/;
 
@@ -202,7 +218,7 @@ export async function importProfile(
 }
 
 async function importReplace(payload: ExportPayload): Promise<ImportResult> {
-  payload = { ...payload, words: cleanWords(payload.words) };
+  payload = asKeptNow(payload);
   const profileId = payload.profile.id;
   let undoLocalValues = () => {};
 
@@ -251,7 +267,7 @@ async function importReplace(payload: ExportPayload): Promise<ImportResult> {
 }
 
 async function importMerge(payload: ExportPayload): Promise<ImportResult> {
-  payload = { ...payload, words: cleanWords(payload.words) };
+  payload = asKeptNow(payload);
   const profileId = payload.profile.id;
   let wordsAdded = 0;
   let wordsUpdated = 0;
