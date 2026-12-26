@@ -217,6 +217,20 @@ describe('the focus selector lists All math and each family with a table open', 
     fireEvent.click(within(group).getByRole('button', { name: 'Times tables' }));
     expect(onChange).toHaveBeenCalledWith('times-tables');
   });
+
+  // jsdom has no layout: what keeps three buttons inside a narrow page is that they may stand one under the other and no words are held to one line (mw-r3lxnc9.83)
+  it('lets three buttons go under one another and wrap, each a tap target both ways', () => {
+    render(createElement(FocusSwitch, { focus: null, families: [TIMES, TAKE], onChange: vi.fn() }));
+    const group = screen.getByRole('group', { name: 'Math asks' });
+    expect(group).toHaveClass('flex-wrap');
+    const buttons = within(group).getAllByRole('button');
+    expect(buttons).toHaveLength(3);
+    for (const button of buttons) {
+      expect(button).not.toHaveClass('whitespace-nowrap');
+      expect(button.style.minWidth).toBe('var(--sf-tap-target-size)');
+      expect(button.style.minHeight).toBe('var(--sf-tap-target-size)');
+    }
+  });
 });
 
 describe('a family’s screen is a route of the registry', () => {

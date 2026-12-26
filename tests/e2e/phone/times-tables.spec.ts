@@ -44,6 +44,15 @@ async function selectorIsInTheHeadingRow(page: Page, width = 390): Promise<void>
   expect(group.height).toBeLessThanOrEqual(64);
   // inside the page's own padding (16px each side), not over its edge
   expect(group.x + group.width).toBeLessThanOrEqual(width - 16);
+  // and each button's words on one line
+  const lines = await page.getByRole('group', { name: 'Math asks' }).getByRole('button').evaluateAll((els) =>
+    els.map((el) => {
+      const words = document.createRange();
+      words.selectNodeContents(el);
+      return new Set([...words.getClientRects()].map((rect) => Math.round(rect.top))).size;
+    }),
+  );
+  expect(lines).toEqual([1, 1]);
 }
 
 /** A table's strip is inside its row's box and one line high: every cell and the end marks sit in one band, a cell tall. */
@@ -687,6 +696,61 @@ test('with no table open at 360x740, the Times tables button above Math is one l
   expect(widths.body).toBeLessThanOrEqual(360);
   expect(widths.over).toBeLessThanOrEqual(0);
   await shot(page, 'times-tables-button-360');
+
+  expect(pageErrors).toEqual([]);
+});
+
+/** With the High Visibility sizes (text 32 px, tap target 72 px, letter spacing 0.15em) the two buttons of the selector are wider than a 360 px phone side by side (mw-r3lxnc9.83). */
+test('with a table open and High Visibility sizes at 360x740, the focus selector is inside the page and nothing slides sideways', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 740 });
+  const pageErrors: string[] = [];
+  page.on('pageerror', (error) => pageErrors.push(error.message));
+  await noTapGuard(page);
+
+  await page.goto('/spell-forge/');
+  await expect(page.getByRole('heading', { name: 'Welcome to Kestrel!' })).toBeVisible();
+  await page.getByPlaceholder('Enter your name').fill('Rowan');
+  await page.getByRole('button', { name: 'Next' }).click();
+  await page.getByRole('button', { name: 'Start Forging!' }).click();
+  await leaveTheDoor(page);
+  await expect(page.getByRole('heading', { name: 'Hey, Rowan!' })).toBeVisible();
+  await keepTheAimedTables(page);
+  await fromHome(page, 'settings');
+  await page.getByRole('button', { name: /High Visibility/ }).click();
+  await expect.poll(() => page.evaluate(() => ['--sf-font-size', '--sf-tap-target-size', '--sf-letter-spacing'].map((name) => document.documentElement.style.getPropertyValue(name)))).toEqual(['32px', '72px', '0.15em']);
+  await page.getByRole('button', { name: 'Go back' }).click();
+  await fromHome(page, 'math');
+  const group = page.getByRole('group', { name: 'Math asks' });
+  await expect(group.getByRole('button')).toHaveCount(2);
+
+  // on the start card with All math pressed, and with Times tables pressed
+  for (const pressed of ['All math', 'Times tables']) {
+    await group.getByRole('button', { name: pressed }).click();
+    await expect(group.getByRole('button', { name: pressed })).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.getByText('One moment...')).toBeHidden();
+    // the buttons shrink for a moment as they are pressed: measure when that has ended
+    await page.evaluate(() => document.getAnimations().forEach((animation) => animation instanceof CSSTransition && animation.finish()));
+    const measured = await page.evaluate(() => {
+      const box = document.querySelector('[data-scroll-box]')!;
+      const buttons = [...document.querySelectorAll('[role="group"][aria-label="Math asks"] button')].map((el) => {
+        const { left, right, width, height } = el.getBoundingClientRect();
+        return { words: el.textContent, left, right, width, height, cut: el.scrollWidth - el.clientWidth };
+      });
+      return { page: document.documentElement.scrollWidth, body: document.body.scrollWidth, over: box.scrollWidth - box.clientWidth, buttons };
+    });
+    expect.soft(measured.page, `${pressed}: the page`).toBeLessThanOrEqual(360);
+    expect.soft(measured.body, `${pressed}: the body`).toBeLessThanOrEqual(360);
+    expect.soft(measured.over, `${pressed}: the scroll box`).toBeLessThanOrEqual(0);
+    for (const button of measured.buttons) {
+      // inside the page's own padding (16px each side)
+      expect.soft(button.left, `${pressed}: ${button.words}`).toBeGreaterThanOrEqual(16);
+      expect.soft(button.right, `${pressed}: ${button.words}`).toBeLessThanOrEqual(360 - 16);
+      expect.soft(button.width, `${pressed}: ${button.words}`).toBeGreaterThanOrEqual(72);
+      expect.soft(button.height, `${pressed}: ${button.words}`).toBeGreaterThanOrEqual(72);
+      expect.soft(button.cut, `${pressed}: ${button.words} is not cut`).toBeLessThanOrEqual(0);
+    }
+    await shot(page, `times-tables-focus-large-360-${pressed === 'All math' ? 'all' : 'tables'}`);
+  }
 
   expect(pageErrors).toEqual([]);
 });
