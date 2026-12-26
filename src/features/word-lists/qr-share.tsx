@@ -60,7 +60,7 @@ export function QrShare({ listName, words, testDate, onClose }: QrShareProps) {
 
         <button
           onClick={onClose}
-          className="w-full mt-4 min-h-[var(--sf-tap-target-size,48px)] px-4 py-2.5 rounded-lg text-sm font-bold text-sf-heading bg-sf-track hover:bg-sf-surface-hover transition-colors"
+          className="sf-tap-high w-full mt-4 px-4 py-2.5 rounded-lg text-sm font-bold text-sf-heading bg-sf-track hover:bg-sf-surface-hover transition-colors"
         >
           Done
         </button>

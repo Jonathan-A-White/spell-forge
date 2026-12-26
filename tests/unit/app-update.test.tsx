@@ -215,7 +215,7 @@ describe('UpdateBanner', () => {
     await waitingBuild();
     render(<UpdateBanner view="home" />);
     for (const name of ['Update now', 'Later']) {
-      expect(screen.getByRole('button', { name })).toHaveClass('min-h-[var(--sf-tap-target-size,48px)]');
+      expect(screen.getByRole('button', { name })).toHaveClass('sf-tap-high');
     }
   });
 

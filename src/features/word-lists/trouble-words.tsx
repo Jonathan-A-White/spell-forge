@@ -26,7 +26,7 @@ export function TroubleWords({
     <div className="min-h-screen bg-sf-bg">
       {/* Header */}
       <div className="bg-sf-surface border-b border-sf-border px-4 py-4">
-        <div className="max-w-lg mx-auto flex items-center justify-between">
+        <div className="max-w-lg mx-auto flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-3">
             <button
               onClick={onBack}
@@ -40,7 +40,7 @@ export function TroubleWords({
           {troubleWords.length > 0 && (
             <button
               onClick={() => onPracticeWords(troubleWords.map((w) => w.wordId))}
-              className="px-3 py-1.5 rounded-lg bg-sf-primary text-sf-primary-text text-xs font-bold hover:bg-sf-primary-hover transition-colors"
+              className="sf-tap-high ml-auto whitespace-nowrap px-3 py-1.5 rounded-lg bg-sf-primary text-sf-primary-text text-xs font-bold hover:bg-sf-primary-hover transition-colors"
               data-testid="practice-all-trouble-btn"
             >
               Practice All
@@ -62,13 +62,13 @@ export function TroubleWords({
             {/* Repeat offenders */}
             {repeatOffenders.length > 0 && (
               <section>
-                <div className="flex items-center justify-between mb-2">
+                <div className="flex items-center justify-between gap-2 mb-2">
                   <h2 className="text-sm font-bold text-red-600 uppercase tracking-wider">
                     Missed on Multiple Tests ({repeatOffenders.length})
                   </h2>
                   <button
                     onClick={() => onPracticeWords(repeatOffenders.map((w) => w.wordId))}
-                    className="px-2.5 py-1 rounded-lg bg-red-500/10 text-red-700 text-xs font-bold hover:bg-red-500/20 transition-colors"
+                    className="sf-tap-both px-2.5 py-1 rounded-lg bg-red-500/10 text-red-700 text-xs font-bold hover:bg-red-500/20 transition-colors"
                   >
                     Practice
                   </button>

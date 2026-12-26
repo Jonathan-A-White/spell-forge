@@ -132,7 +132,7 @@ export function PdfExportDialog({ listName, words, onClose, tutor }: PdfExportDi
                 key={opt.value}
                 type="button"
                 onClick={() => chooseSize(opt.value)}
-                className={`flex-1 py-2 px-3 rounded-lg border text-center transition-all ${
+                className={`sf-tap-high flex-1 py-2 px-3 rounded-lg border text-center transition-all ${
                   fontSize === opt.value
                     ? 'border-sf-primary bg-sf-primary/5 text-sf-heading font-bold'
                     : 'border-sf-border text-sf-muted hover:border-sf-border-strong'
@@ -150,14 +150,14 @@ export function PdfExportDialog({ listName, words, onClose, tutor }: PdfExportDi
         <div className="flex gap-3">
           <button
             onClick={onClose}
-            className="flex-1 min-h-[var(--sf-tap-target-size,48px)] px-4 py-2.5 rounded-lg text-sm font-medium text-sf-heading bg-sf-track hover:bg-sf-surface-hover transition-colors"
+            className="sf-tap-high flex-1 px-4 py-2.5 rounded-lg text-sm font-medium text-sf-heading bg-sf-track hover:bg-sf-surface-hover transition-colors"
           >
             Cancel
           </button>
           <button
             onClick={handleGenerate}
             disabled={generating || words.length === 0}
-            className="flex-1 min-h-[var(--sf-tap-target-size,48px)] px-4 py-2.5 rounded-lg text-sm font-bold text-sf-primary-text bg-sf-primary hover:bg-sf-primary-hover transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
+            className="sf-tap-high flex-1 px-4 py-2.5 rounded-lg text-sm font-bold text-sf-primary-text bg-sf-primary hover:bg-sf-primary-hover transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
             data-testid="pdf-generate-btn"
           >
             {generating ? (

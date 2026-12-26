@@ -60,13 +60,13 @@ export function TestResultDetail({
         {/* Missed words section */}
         {missed.length > 0 && (
           <div className="space-y-2">
-            <div className="flex items-center justify-between">
+            <div className="flex items-center justify-between gap-2">
               <h2 className="text-sm font-bold text-red-600">
                 Missed Words ({missed.length})
               </h2>
               <button
                 onClick={() => onPracticeMissed(missed.map((w) => w.wordId))}
-                className="px-3 py-1.5 rounded-lg bg-sf-primary text-sf-primary-text text-xs font-bold hover:bg-sf-primary-hover transition-colors"
+                className="sf-tap-high whitespace-nowrap px-3 py-1.5 rounded-lg bg-sf-primary text-sf-primary-text text-xs font-bold hover:bg-sf-primary-hover transition-colors"
                 data-testid="practice-missed-btn"
               >
                 Practice These

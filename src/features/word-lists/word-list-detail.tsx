@@ -6,9 +6,6 @@ import { computeProgressPercent } from '../../core/mastery';
 import { QrShare } from './qr-share';
 import { cleanWordText } from './add-words';
 
-/** A text button's least height: the child's tap target. A button that is only a picture wears sf-tap-both instead. */
-const TAP_HIGH = 'min-h-[var(--sf-tap-target-size,48px)]';
-
 interface WordListDetailProps {
   list: WordList;
   words: Word[];
@@ -84,8 +81,8 @@ export function WordListDetail({
     <div className="min-h-screen bg-sf-bg">
       {/* Header */}
       <div className="bg-sf-surface border-b border-sf-border px-4 py-4">
-        <div className="max-w-lg mx-auto flex items-center justify-between">
-          <div className="flex items-center gap-3">
+        <div className="max-w-lg mx-auto flex flex-wrap items-center justify-between gap-2">
+          <div className="flex min-w-0 flex-1 basis-48 items-center gap-3">
             <button
               onClick={onBack}
               className="sf-tap-both p-2 -ml-2 rounded-lg text-sf-muted hover:text-sf-secondary hover:bg-sf-surface-hover transition-all"
@@ -93,8 +90,8 @@ export function WordListDetail({
             >
               <BackArrowIcon />
             </button>
-            <div>
-              <h1 className="text-xl font-bold text-sf-heading">{list.name}</h1>
+            <div className="min-w-0">
+              <h1 className="break-words text-xl font-bold text-sf-heading">{list.name}</h1>
               <p className="text-xs text-sf-muted">
                 {words.length} word{words.length !== 1 ? 's' : ''}
                 {list.testDate && (
@@ -104,10 +101,10 @@ export function WordListDetail({
               </p>
             </div>
           </div>
-          <div className="flex items-center gap-1">
+          <div className="ml-auto flex items-center gap-1">
             <button
               onClick={() => setShowQrShare(true)}
-              className="p-2 rounded-lg text-sf-muted hover:text-sf-secondary hover:bg-sf-surface-hover transition-all"
+              className="sf-tap-both p-2 rounded-lg text-sf-muted hover:text-sf-secondary hover:bg-sf-surface-hover transition-all"
               aria-label="Share list via QR code"
               title="Share via QR"
               data-testid="share-qr-btn"
@@ -116,7 +113,7 @@ export function WordListDetail({
             </button>
             <button
               onClick={() => onEditList(list)}
-              className="p-2 rounded-lg text-sf-muted hover:text-sf-secondary hover:bg-sf-surface-hover transition-all"
+              className="sf-tap-both p-2 rounded-lg text-sf-muted hover:text-sf-secondary hover:bg-sf-surface-hover transition-all"
               aria-label="Edit list settings"
               title="Edit list"
             >
@@ -141,7 +138,7 @@ export function WordListDetail({
             return (
               <button
                 onClick={() => onViewTestResult(testResult)}
-                className={`w-full py-2.5 rounded-lg text-sm font-bold transition-colors ${
+                className={`sf-tap-high w-full py-2.5 rounded-lg text-sm font-bold transition-colors ${
                   testResult.finalPercent >= 90
                     ? 'bg-green-500/10 text-green-700 hover:bg-green-500/20'
                     : testResult.finalPercent >= 70
@@ -160,7 +157,7 @@ export function WordListDetail({
             return (
               <button
                 onClick={() => onRecordTestResults(list)}
-                className="w-full py-2.5 rounded-lg bg-sf-primary/10 text-sf-primary text-sm font-bold hover:bg-sf-primary/20 transition-colors"
+                className="sf-tap-high w-full py-2.5 rounded-lg bg-sf-primary/10 text-sf-primary text-sm font-bold hover:bg-sf-primary/20 transition-colors"
                 data-testid="record-test-results-btn"
               >
                 Record Test Results
@@ -183,7 +180,7 @@ export function WordListDetail({
           <button
             onClick={handleAddWord}
             disabled={!newWordText.trim()}
-            className="px-4 py-2 rounded-lg bg-sf-primary text-sf-primary-text text-sm font-bold hover:bg-sf-primary-hover transition-colors disabled:opacity-40"
+            className="sf-tap-high px-4 py-2 rounded-lg bg-sf-primary text-sf-primary-text text-sm font-bold hover:bg-sf-primary-hover transition-colors disabled:opacity-40"
           >
             Add
           </button>
@@ -238,7 +235,7 @@ export function WordListDetail({
                       <span className={`w-2 h-2 rounded-full flex-shrink-0 ${getBucketDot(bucket)}`} />
                       <button
                         onClick={() => startEditing(word)}
-                        className="flex-1 min-w-0 break-words text-left text-sf-heading text-sm hover:text-sf-secondary transition-colors"
+                        className="sf-tap-high flex-1 min-w-0 break-words text-left text-sf-heading text-sm hover:text-sf-secondary transition-colors"
                         aria-label={`Edit word: ${word.text}`}
                       >
                         {word.text}
@@ -283,7 +280,7 @@ export function WordListDetail({
             <div className="flex gap-3 justify-end">
               <button
                 onClick={() => setConfirmDeleteId(null)}
-                className={`${TAP_HIGH} px-4 py-2 rounded-lg text-sm font-medium text-sf-heading bg-sf-track hover:bg-sf-surface-hover transition-colors`}
+                className={`sf-tap-high px-4 py-2 rounded-lg text-sm font-medium text-sf-heading bg-sf-track hover:bg-sf-surface-hover transition-colors`}
               >
                 Cancel
               </button>
@@ -292,7 +289,7 @@ export function WordListDetail({
                   onDeleteWord(confirmDeleteId);
                   setConfirmDeleteId(null);
                 }}
-                className={`${TAP_HIGH} px-4 py-2 rounded-lg text-sm font-bold text-white bg-red-500 hover:bg-red-600 transition-colors`}
+                className={`sf-tap-high px-4 py-2 rounded-lg text-sm font-bold text-white bg-red-500 hover:bg-red-600 transition-colors`}
               >
                 Delete
               </button>

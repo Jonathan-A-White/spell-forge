@@ -1,7 +1,7 @@
 // tests/e2e/phone/phone-width.spec.ts: jsdom has no layout, so a layout claim is proven in a real browser at a phone's width. A new phone, opened for the
 // first time on the built app (`vite preview` of dist/), shows its first screen inside 390x844 with nothing to scroll sideways.
 // Run: npx playwright test --project=phone (it builds the app and serves it on this worktree's own port, tests/support/preview-port.ts).
-import { expect, test } from '@playwright/test';
+import { expect, test, type Locator } from '@playwright/test';
 import { shot } from '../shot';
 import { leaveTheDoor } from '../door';
 import { noTapGuard } from '../tap-guard';
@@ -240,4 +240,118 @@ test('the collection arrow, a word\'s controls and the QR and PDF dialogs are at
   expect(at.x + at.width, 'Delete inside its row').toBeLessThanOrEqual(row.x + row.width);
   await noSideways();
   await shot(page, 'small-controls-word-row-72');
+});
+
+// mw-r3lxnc9.79: the buttons of the word-list screens were sized by the padding round an icon or a line of text, 20 to 40 px high, under the app's tap
+// target. Every visible button of each screen is measured, at a new phone's setting and at 72, the largest, where the headers have the least room.
+test.describe('the word-list screens', () => {
+  // A typed test date is read as midnight UTC, so west of UTC a test dated today is past and recording it archives the list.
+  test.use({ timezoneId: 'UTC' });
+
+  test('every button of the word-list screens is at least the tap target, at 360x740 (mw-r3lxnc9.79)', async ({ page }) => {
+    await page.setViewportSize({ width: 360, height: 740 });
+    await noTapGuard(page);
+    await page.goto('/spell-forge/');
+    await expect(page.getByRole('heading', { name: 'Welcome to Kestrel!' })).toBeVisible();
+    await page.getByPlaceholder('Enter your name').fill('Rowan');
+    await page.getByRole('button', { name: 'Next' }).click();
+    await page.getByRole('button', { name: 'Start Forging!' }).click();
+    await leaveTheDoor(page);
+
+    const open = (view: string) => page.evaluate((v) => window.dispatchEvent(new PopStateEvent('popstate', { state: { sfView: v } })), view);
+    const measured = async (screen: string, shotName: string, inside: Locator = page.locator('body')) => {
+      const own = await page.evaluate(() => document.documentElement.style.getPropertyValue('--sf-tap-target-size'));
+      for (const setting of [own, '72px']) {
+        // A button with transition-all grows over 150 ms: end the transitions so the box measured is the one he sees.
+        await page.evaluate((v) => {
+          document.documentElement.style.setProperty('--sf-tap-target-size', v);
+          document.getAnimations().forEach((animation) => animation instanceof CSSTransition && animation.finish());
+        }, setting);
+        const target = await page.evaluate(() => Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--sf-tap-target-size')));
+        expect(target).toBeGreaterThanOrEqual(48);
+        const buttons = await inside.locator('button:visible').evaluateAll((all) =>
+          all.map((button) => {
+            const { x, y, width, height } = button.getBoundingClientRect();
+            const words = (button as HTMLElement).innerText.trim();
+            return { name: button.getAttribute('aria-label') ?? words, words, x, y, width, height };
+          }),
+        );
+        expect(buttons.length, screen).toBeGreaterThan(0);
+        for (const [i, button] of buttons.entries()) {
+          const at = `${screen} at ${target}: "${button.name}"`;
+          expect.soft(button.height, `${at}: high`).toBeGreaterThanOrEqual(target);
+          if (button.words === '') expect.soft(button.width, `${at}: wide`).toBeGreaterThanOrEqual(target);
+          expect.soft(button.x, `${at}: inside the left edge`).toBeGreaterThanOrEqual(0);
+          expect.soft(button.x + button.width, `${at}: inside the right edge`).toBeLessThanOrEqual(360.5);
+          for (const other of buttons.slice(i + 1)) {
+            const over =
+              Math.min(button.x + button.width, other.x + other.width) - Math.max(button.x, other.x) > 0.5 &&
+              Math.min(button.y + button.height, other.y + other.height) - Math.max(button.y, other.y) > 0.5;
+            expect.soft(over, `${at} lies over "${other.name}"`).toBe(false);
+          }
+        }
+        const sideways = await page.evaluate(() => {
+          const box = document.querySelector('[data-scroll-box]')!;
+          return box.scrollWidth - box.clientWidth;
+        });
+        expect.soft(sideways, `${screen} at ${target}: nothing to scroll sideways`).toBeLessThanOrEqual(0);
+        await shot(page, `${shotName}-${target}`);
+      }
+      await page.evaluate((v) => document.documentElement.style.setProperty('--sf-tap-target-size', v), own);
+    };
+
+    await fromHome(page, 'my-words');
+    await expect(page.getByRole('heading', { name: 'Word Lists' })).toBeVisible();
+    await measured('Word Lists with no list', 'targets-no-list');
+
+    await page.getByRole('button', { name: 'Create Word List' }).click();
+    await expect(page.getByRole('heading', { name: 'New Word List' })).toBeVisible();
+    await page.getByPlaceholder('e.g., Week 12').fill('The words of the second week of the spring term');
+    await page.locator('textarea').fill('uncharacteristically\nbridge');
+    // A test dated today can be recorded, and its list is not archived by recording it.
+    await page.locator('input[type="date"]').fill(await page.evaluate(() => new Date().toLocaleDateString('en-CA')));
+    await measured('list editor', 'targets-editor');
+    await page.getByRole('button', { name: 'Save', exact: true }).click();
+
+    await expect(page.getByRole('heading', { name: 'Word Lists' })).toBeVisible();
+    await measured('Word Lists', 'targets-lists');
+    const actions = page.locator('[data-testid^="list-menu-"]');
+    await actions.click();
+    await measured('a list\'s menu', 'targets-menu', page.locator('[data-testid^="list-dropdown-"]'));
+    await page.getByRole('button', { name: 'Record Test Results', exact: true }).click();
+
+    await expect(page.getByRole('heading', { name: 'Record Test Results' })).toBeVisible();
+    await measured('Record Test Results', 'targets-record');
+    await page.getByRole('button', { name: 'Save Results', exact: true }).click();
+    const unmarked = page.getByRole('heading', { name: 'Unmarked Words' }).locator('..');
+    await measured('the unmarked words dialog', 'targets-unmarked', unmarked);
+    await page.getByRole('button', { name: 'Save Anyway', exact: true }).click();
+    await expect(page.getByRole('button', { name: 'Practice These', exact: true })).toBeVisible();
+
+    await open('word-lists');
+    await expect(page.getByRole('heading', { name: 'Word Lists' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Test history', exact: true })).toBeVisible();
+    await measured('Word Lists with a test', 'targets-lists-tested');
+
+    await page.getByText('The words of the second week of the spring term', { exact: true }).click();
+    await expect(page.getByRole('button', { name: 'Add', exact: true })).toBeVisible();
+    await measured('one list', 'targets-list');
+    await open('word-lists');
+
+    await page.getByRole('button', { name: 'Test history', exact: true }).click();
+    await expect(page.getByRole('heading', { name: 'Test History' })).toBeVisible();
+    await measured('Test History', 'targets-history');
+    await page.getByRole('button', { name: 'Trouble Words', exact: true }).click();
+    await expect(page.getByRole('heading', { name: 'Trouble Words' })).toBeVisible();
+    await measured('Trouble Words', 'targets-trouble');
+    await open('test-history');
+    await page.locator('[data-testid^="test-result-"]').click();
+    await expect(page.getByRole('button', { name: 'Practice These', exact: true })).toBeVisible();
+    await measured('a test result', 'targets-result');
+
+    await open('word-lists');
+    await actions.click();
+    await page.getByRole('button', { name: 'Delete', exact: true }).click();
+    await measured('the delete-list dialog', 'targets-delete-list', page.getByTestId('delete-confirm-dialog'));
+  });
 });

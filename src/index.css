@@ -184,6 +184,11 @@ html, body, #root {
   min-height: var(--sf-tap-target-size, 48px);
 }
 
+/* A text button that needs only the height: a button already centers its words (tests/unit/tap-target.test.ts). */
+.sf-tap-high {
+  min-height: var(--sf-tap-target-size, 48px);
+}
+
 /* ─── The children's worlds (Kestrel look D): the door's cards and bubbles, the hold bar and the drill cards. They move only with the
    motion tokens below (docs/motion.md); reduced motion shrinks every one of them. ──────────────────────────────────────────────── */
 

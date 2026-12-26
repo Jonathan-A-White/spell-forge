@@ -75,7 +75,7 @@ export function WordListsView({
     <div className="min-h-screen bg-sf-bg">
       {/* Header */}
       <div className="bg-sf-surface border-b border-sf-border px-4 py-4">
-        <div className="max-w-lg md:max-w-4xl lg:max-w-6xl mx-auto flex items-center justify-between">
+        <div className="max-w-lg md:max-w-4xl lg:max-w-6xl mx-auto flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-3">
             <button
               onClick={onBack}
@@ -86,11 +86,11 @@ export function WordListsView({
             </button>
             <h1 className="text-xl font-bold text-sf-heading">Word Lists</h1>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
             {onViewTestHistory && testResults.length > 0 && (
               <button
                 onClick={onViewTestHistory}
-                className="p-2 rounded-lg text-sf-muted hover:text-sf-secondary hover:bg-sf-surface-hover transition-all"
+                className="sf-tap-both p-2 rounded-lg text-sf-muted hover:text-sf-secondary hover:bg-sf-surface-hover transition-all"
                 aria-label="Test history"
                 title="Test History"
                 data-testid="test-history-btn"
@@ -101,7 +101,7 @@ export function WordListsView({
             {onImportFromQr && (
               <button
                 onClick={onImportFromQr}
-                className="p-2 rounded-lg text-sf-muted hover:text-sf-secondary hover:bg-sf-surface-hover transition-all"
+                className="sf-tap-both p-2 rounded-lg text-sf-muted hover:text-sf-secondary hover:bg-sf-surface-hover transition-all"
                 aria-label="Import via QR code"
                 title="Import via QR"
                 data-testid="import-qr-btn"
@@ -112,7 +112,7 @@ export function WordListsView({
             {onImportFromCamera && (
               <button
                 onClick={onImportFromCamera}
-                className="p-2 rounded-lg text-sf-muted hover:text-sf-secondary hover:bg-sf-surface-hover transition-all"
+                className="sf-tap-both p-2 rounded-lg text-sf-muted hover:text-sf-secondary hover:bg-sf-surface-hover transition-all"
                 aria-label="Import from camera"
                 title="Import from photo"
               >
@@ -121,7 +121,7 @@ export function WordListsView({
             )}
             <button
               onClick={onAddList}
-              className="px-3 py-1.5 rounded-lg bg-sf-primary text-sf-primary-text text-sm font-bold hover:bg-sf-primary-hover transition-colors"
+              className="sf-tap-both px-3 py-1.5 rounded-lg bg-sf-primary text-sf-primary-text text-sm font-bold hover:bg-sf-primary-hover transition-colors"
             >
               + New
             </button>
@@ -139,7 +139,7 @@ export function WordListsView({
             </p>
             <button
               onClick={onAddList}
-              className="bg-sf-primary hover:bg-sf-primary-hover text-sf-primary-text font-bold py-3 px-8 rounded-xl transition-colors shadow-md"
+              className="sf-tap-high bg-sf-primary hover:bg-sf-primary-hover text-sf-primary-text font-bold py-3 px-8 rounded-xl transition-colors shadow-md"
             >
               Create Word List
             </button>
@@ -205,7 +205,7 @@ export function WordListsView({
                         <div className="relative" ref={openMenuId === list.id ? menuRef : undefined}>
                           <button
                             onClick={() => setOpenMenuId(openMenuId === list.id ? null : list.id)}
-                            className="p-1.5 rounded-lg text-sf-muted hover:text-sf-secondary hover:bg-sf-surface-hover transition-all"
+                            className="sf-tap-both p-1.5 rounded-lg text-sf-muted hover:text-sf-secondary hover:bg-sf-surface-hover transition-all"
                             aria-label={`Actions for ${list.name}`}
                             data-testid={`list-menu-${list.id}`}
                           >
@@ -215,14 +215,14 @@ export function WordListsView({
                             <div className="absolute right-0 top-full mt-1 w-36 bg-sf-surface border border-sf-border rounded-lg shadow-lg z-10 py-1" data-testid={`list-dropdown-${list.id}`}>
                               <button
                                 onClick={() => { closeMenu(); setShareListId(list.id); }}
-                                className="w-full text-left px-3 py-2 text-sm text-sf-heading hover:bg-sf-surface-hover transition-colors"
+                                className="sf-tap-high w-full text-left px-3 py-2 text-sm text-sf-heading hover:bg-sf-surface-hover transition-colors"
                                 data-testid={`share-list-${list.id}`}
                               >
                                 Share QR
                               </button>
                               <button
                                 onClick={() => { closeMenu(); setPdfExportListId(list.id); }}
-                                className="w-full text-left px-3 py-2 text-sm text-sf-heading hover:bg-sf-surface-hover transition-colors"
+                                className="sf-tap-high w-full text-left px-3 py-2 text-sm text-sf-heading hover:bg-sf-surface-hover transition-colors"
                                 data-testid={`pdf-export-${list.id}`}
                               >
                                 Print PDF
@@ -235,7 +235,7 @@ export function WordListsView({
                                   return (
                                     <button
                                       onClick={() => { closeMenu(); onRecordTestResults(list); }}
-                                      className="w-full text-left px-3 py-2 text-sm text-green-600 font-medium hover:bg-sf-surface-hover transition-colors"
+                                      className="sf-tap-high w-full text-left px-3 py-2 text-sm text-green-600 font-medium hover:bg-sf-surface-hover transition-colors"
                                       data-testid={`record-results-${list.id}`}
                                     >
                                       Record Test Results
@@ -246,7 +246,7 @@ export function WordListsView({
                                   return (
                                     <button
                                       onClick={() => { closeMenu(); onViewTestResult(existingResult); }}
-                                      className="w-full text-left px-3 py-2 text-sm text-sf-heading hover:bg-sf-surface-hover transition-colors"
+                                      className="sf-tap-high w-full text-left px-3 py-2 text-sm text-sf-heading hover:bg-sf-surface-hover transition-colors"
                                       data-testid={`view-results-${list.id}`}
                                     >
                                       View Test Results
@@ -257,7 +257,7 @@ export function WordListsView({
                               })()}
                               <button
                                 onClick={() => { closeMenu(); onEditList(list); }}
-                                className="w-full text-left px-3 py-2 text-sm text-sf-heading hover:bg-sf-surface-hover transition-colors"
+                                className="sf-tap-high w-full text-left px-3 py-2 text-sm text-sf-heading hover:bg-sf-surface-hover transition-colors"
                                 data-testid={`edit-list-${list.id}`}
                               >
                                 Edit
@@ -265,7 +265,7 @@ export function WordListsView({
                               {onArchiveList && (
                                 <button
                                   onClick={() => { closeMenu(); onArchiveList(list.id); }}
-                                  className="w-full text-left px-3 py-2 text-sm text-sf-heading hover:bg-sf-surface-hover transition-colors"
+                                  className="sf-tap-high w-full text-left px-3 py-2 text-sm text-sf-heading hover:bg-sf-surface-hover transition-colors"
                                   data-testid={`archive-list-${list.id}`}
                                 >
                                   Archive
@@ -273,7 +273,7 @@ export function WordListsView({
                               )}
                               <button
                                 onClick={() => { closeMenu(); setConfirmDeleteId(list.id); }}
-                                className="w-full text-left px-3 py-2 text-sm text-red-500 hover:bg-sf-surface-hover transition-colors"
+                                className="sf-tap-high w-full text-left px-3 py-2 text-sm text-red-500 hover:bg-sf-surface-hover transition-colors"
                                 data-testid={`delete-list-${list.id}`}
                               >
                                 Delete
@@ -346,7 +346,7 @@ export function WordListsView({
                       <div className="relative" ref={openMenuId === list.id ? menuRef : undefined}>
                         <button
                           onClick={() => setOpenMenuId(openMenuId === list.id ? null : list.id)}
-                          className="p-1.5 rounded-lg text-sf-muted hover:text-sf-secondary hover:bg-sf-surface-hover transition-all"
+                          className="sf-tap-both p-1.5 rounded-lg text-sf-muted hover:text-sf-secondary hover:bg-sf-surface-hover transition-all"
                           aria-label={`Actions for ${list.name}`}
                           data-testid={`list-menu-${list.id}`}
                         >
@@ -360,7 +360,7 @@ export function WordListsView({
                                 return (
                                   <button
                                     onClick={() => { closeMenu(); onViewTestResult(tr); }}
-                                    className="w-full text-left px-3 py-2 text-sm text-sf-heading hover:bg-sf-surface-hover transition-colors"
+                                    className="sf-tap-high w-full text-left px-3 py-2 text-sm text-sf-heading hover:bg-sf-surface-hover transition-colors"
                                     data-testid={`view-results-${list.id}`}
                                   >
                                     View Test Results
@@ -372,7 +372,7 @@ export function WordListsView({
                             {onUnarchiveList && (
                               <button
                                 onClick={() => { closeMenu(); onUnarchiveList(list.id); }}
-                                className="w-full text-left px-3 py-2 text-sm text-sf-heading hover:bg-sf-surface-hover transition-colors"
+                                className="sf-tap-high w-full text-left px-3 py-2 text-sm text-sf-heading hover:bg-sf-surface-hover transition-colors"
                                 data-testid={`unarchive-list-${list.id}`}
                               >
                                 Unarchive
@@ -380,7 +380,7 @@ export function WordListsView({
                             )}
                             <button
                               onClick={() => { closeMenu(); setConfirmDeleteId(list.id); }}
-                              className="w-full text-left px-3 py-2 text-sm text-red-500 hover:bg-sf-surface-hover transition-colors"
+                              className="sf-tap-high w-full text-left px-3 py-2 text-sm text-red-500 hover:bg-sf-surface-hover transition-colors"
                               data-testid={`delete-list-${list.id}`}
                             >
                               Delete
@@ -437,7 +437,7 @@ export function WordListsView({
             <div className="flex gap-3 justify-end">
               <button
                 onClick={() => setConfirmDeleteId(null)}
-                className="px-4 py-2 rounded-lg text-sm font-medium text-sf-heading bg-sf-track hover:bg-sf-surface-hover transition-colors"
+                className="sf-tap-high px-4 py-2 rounded-lg text-sm font-medium text-sf-heading bg-sf-track hover:bg-sf-surface-hover transition-colors"
                 data-testid="delete-cancel-btn"
               >
                 Cancel
@@ -447,7 +447,7 @@ export function WordListsView({
                   onDeleteList(confirmDeleteId);
                   setConfirmDeleteId(null);
                 }}
-                className="px-4 py-2 rounded-lg text-sm font-bold text-white bg-red-500 hover:bg-red-600 transition-colors"
+                className="sf-tap-high px-4 py-2 rounded-lg text-sm font-bold text-white bg-red-500 hover:bg-red-600 transition-colors"
                 data-testid="delete-confirm-btn"
               >
                 Delete

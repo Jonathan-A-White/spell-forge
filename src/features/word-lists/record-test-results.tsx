@@ -94,7 +94,7 @@ export function RecordTestResults({
           <div className="flex items-center gap-3">
             <button
               onClick={onCancel}
-              className="p-2 -ml-2 rounded-lg text-sf-muted hover:text-sf-secondary hover:bg-sf-surface-hover transition-all"
+              className="sf-tap-both p-2 -ml-2 rounded-lg text-sf-muted hover:text-sf-secondary hover:bg-sf-surface-hover transition-all"
               aria-label="Cancel"
             >
               <BackArrowIcon />
@@ -138,13 +138,13 @@ export function RecordTestResults({
         <div className="flex gap-2">
           <button
             onClick={markAllCorrect}
-            className="flex-1 px-3 py-2 rounded-lg bg-green-500/10 text-green-700 text-xs font-bold hover:bg-green-500/20 transition-colors"
+            className="sf-tap-high flex-1 px-3 py-2 rounded-lg bg-green-500/10 text-green-700 text-xs font-bold hover:bg-green-500/20 transition-colors"
           >
             All Correct
           </button>
           <button
             onClick={markAllWrong}
-            className="flex-1 px-3 py-2 rounded-lg bg-red-500/10 text-red-700 text-xs font-bold hover:bg-red-500/20 transition-colors"
+            className="sf-tap-high flex-1 px-3 py-2 rounded-lg bg-red-500/10 text-red-700 text-xs font-bold hover:bg-red-500/20 transition-colors"
           >
             All Wrong
           </button>
@@ -158,7 +158,7 @@ export function RecordTestResults({
               <button
                 key={word.id}
                 onClick={() => toggleWord(word.id)}
-                className={`w-full flex items-center gap-3 px-4 py-3 rounded-lg border transition-all ${
+                className={`sf-tap-high w-full flex items-center gap-3 px-4 py-3 rounded-lg border transition-all ${
                   status === true
                     ? 'bg-green-500/10 border-green-500/30 text-green-700'
                     : status === false
@@ -231,7 +231,7 @@ export function RecordTestResults({
               handleSave();
             }
           }}
-          className="w-full py-3 rounded-xl bg-sf-primary text-sf-primary-text font-bold text-sm hover:bg-sf-primary-hover transition-colors shadow-md"
+          className="sf-tap-high w-full py-3 rounded-xl bg-sf-primary text-sf-primary-text font-bold text-sm hover:bg-sf-primary-hover transition-colors shadow-md"
           data-testid="save-test-results-btn"
         >
           Save Results
@@ -250,7 +250,7 @@ export function RecordTestResults({
             <div className="flex gap-3 justify-end">
               <button
                 onClick={() => setShowConfirm(false)}
-                className="px-4 py-2 rounded-lg text-sm font-medium text-sf-heading bg-sf-track hover:bg-sf-surface-hover transition-colors"
+                className="sf-tap-high px-4 py-2 rounded-lg text-sm font-medium text-sf-heading bg-sf-track hover:bg-sf-surface-hover transition-colors"
               >
                 Go Back
               </button>
@@ -259,7 +259,7 @@ export function RecordTestResults({
                   setShowConfirm(false);
                   handleSave();
                 }}
-                className="px-4 py-2 rounded-lg text-sm font-bold text-sf-primary-text bg-sf-primary hover:bg-sf-primary-hover transition-colors"
+                className="sf-tap-high px-4 py-2 rounded-lg text-sm font-bold text-sf-primary-text bg-sf-primary hover:bg-sf-primary-hover transition-colors"
               >
                 Save Anyway
               </button>

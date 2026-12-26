@@ -173,8 +173,8 @@ export function ListEditor({ list, existingWords, ocrManager, profileId, onCreat
 
   return (
     <div className="min-h-screen bg-sf-bg p-4 max-w-lg md:max-w-4xl lg:max-w-6xl mx-auto">
-      <div className="flex items-center justify-between mb-6">
-        <button onClick={onCancel} className="text-sf-muted hover:text-sf-secondary">
+      <div className="flex items-center justify-between gap-3 mb-6">
+        <button onClick={onCancel} className="sf-tap-both text-sf-muted hover:text-sf-secondary">
           Cancel
         </button>
         <h1 className="text-xl font-bold text-sf-heading">
@@ -182,7 +182,7 @@ export function ListEditor({ list, existingWords, ocrManager, profileId, onCreat
         </h1>
         <button
           onClick={handleSave}
-          className="text-sf-muted hover:text-sf-secondary font-bold"
+          className="sf-tap-both text-sf-muted hover:text-sf-secondary font-bold"
           disabled={name.trim() === '' || wordCount === 0}
         >
           Save
@@ -223,7 +223,7 @@ export function ListEditor({ list, existingWords, ocrManager, profileId, onCreat
                 key={lang.code}
                 type="button"
                 onClick={() => setLanguage(lang.code)}
-                className={`px-4 py-2 rounded-lg border text-sm font-medium transition-colors ${
+                className={`sf-tap-high px-4 py-2 rounded-lg border text-sm font-medium transition-colors ${
                   language === lang.code
                     ? 'bg-sf-primary text-sf-primary-text border-sf-primary'
                     : 'bg-sf-surface text-sf-heading border-sf-border hover:border-sf-primary'
@@ -268,7 +268,7 @@ export function ListEditor({ list, existingWords, ocrManager, profileId, onCreat
         </div>
 
         <div>
-          <div className="flex items-center justify-between mb-1">
+          <div className="flex flex-wrap items-center justify-between gap-x-2 mb-1">
             <label className="block text-sm font-medium text-sf-secondary">
               Words (one per line or comma-separated)
             </label>
@@ -278,7 +278,7 @@ export function ListEditor({ list, existingWords, ocrManager, profileId, onCreat
                 type="button"
                 onClick={() => ocrAvailable && fileInputRef.current?.click()}
                 disabled={reading || !ocrAvailable}
-                className={`inline-flex items-center gap-1.5 text-sm disabled:cursor-not-allowed ${
+                className={`sf-tap-high inline-flex items-center gap-1.5 whitespace-nowrap text-sm disabled:cursor-not-allowed ${
                   ocrAvailable
                     ? 'text-sf-primary hover:underline disabled:opacity-50'
                     : 'text-sf-muted opacity-40'

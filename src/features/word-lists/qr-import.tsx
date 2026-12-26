@@ -95,7 +95,7 @@ export function QrImport({ onImport, onCancel, existingListNames = [] }: QrImpor
       <div className="flex items-center justify-between mb-6">
         <button
           onClick={() => { stopScanner(); onCancel(); }}
-          className="text-sf-muted hover:text-sf-secondary"
+          className="sf-tap-both text-sf-muted hover:text-sf-secondary"
         >
           Cancel
         </button>
@@ -146,13 +146,13 @@ export function QrImport({ onImport, onCancel, existingListNames = [] }: QrImpor
           <div className="flex flex-col gap-3 mt-6">
             <button
               onClick={handleRetry}
-              className="bg-sf-primary hover:bg-sf-primary-hover text-sf-primary-text font-bold py-3 px-8 rounded-xl transition-colors shadow-md"
+              className="sf-tap-high bg-sf-primary hover:bg-sf-primary-hover text-sf-primary-text font-bold py-3 px-8 rounded-xl transition-colors shadow-md"
             >
               Try Again
             </button>
             <button
               onClick={() => { stopScanner(); onCancel(); }}
-              className="text-sf-muted hover:text-sf-secondary py-2"
+              className="sf-tap-high text-sf-muted hover:text-sf-secondary py-2"
             >
               Cancel
             </button>
@@ -195,14 +195,14 @@ export function QrImport({ onImport, onCancel, existingListNames = [] }: QrImpor
             <div className="flex flex-col gap-3 mt-4">
               <button
                 onClick={() => onImport(payload)}
-                className="bg-sf-primary hover:bg-sf-primary-hover text-sf-primary-text font-bold py-3 px-8 rounded-xl transition-colors shadow-md"
+                className="sf-tap-high bg-sf-primary hover:bg-sf-primary-hover text-sf-primary-text font-bold py-3 px-8 rounded-xl transition-colors shadow-md"
                 data-testid="qr-import-confirm"
               >
                 {isDuplicate ? 'Use Existing List' : `Import ${payload.w.length} Word${payload.w.length !== 1 ? 's' : ''}`}
               </button>
               <button
                 onClick={() => { stopScanner(); onCancel(); }}
-                className="text-sf-muted hover:text-sf-secondary py-2 text-sm"
+                className="sf-tap-high text-sf-muted hover:text-sf-secondary py-2 text-sm"
               >
                 Cancel
               </button>

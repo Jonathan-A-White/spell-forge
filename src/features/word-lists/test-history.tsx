@@ -32,7 +32,7 @@ export function TestHistory({
     <div className="min-h-screen bg-sf-bg">
       {/* Header */}
       <div className="bg-sf-surface border-b border-sf-border px-4 py-4">
-        <div className="max-w-lg mx-auto flex items-center justify-between">
+        <div className="max-w-lg mx-auto flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-3">
             <button
               onClick={onBack}
@@ -45,7 +45,7 @@ export function TestHistory({
           </div>
           <button
             onClick={onViewTroubleWords}
-            className="px-3 py-1.5 rounded-lg bg-red-500/10 text-red-700 text-xs font-bold hover:bg-red-500/20 transition-colors"
+            className="sf-tap-high ml-auto whitespace-nowrap px-3 py-1.5 rounded-lg bg-red-500/10 text-red-700 text-xs font-bold hover:bg-red-500/20 transition-colors"
             data-testid="trouble-words-btn"
           >
             Trouble Words
@@ -90,7 +90,7 @@ export function TestHistory({
                 <button
                   key={result.id}
                   onClick={() => onViewDetail(result)}
-                  className="flex-1 flex flex-col items-center gap-1 group"
+                  className="sf-tap-high flex-1 flex flex-col items-center justify-end gap-1 group"
                   title={`${listMap.get(result.wordListId)?.name ?? 'Test'}: ${result.finalPercent}%`}
                 >
                   <div

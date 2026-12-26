@@ -9,9 +9,6 @@ import { updateBarShownOn } from './update-views';
 
 export const UPDATE_STUCK_WORDS = 'Close the app and open it again to finish the update.';
 
-/** Both buttons are at least the tap target high (tests/unit/app-update.test.tsx). */
-const TAP_HIGH = 'min-h-[var(--sf-tap-target-size,48px)]';
-
 const BAR_CLASS = 'flex items-center justify-center gap-3 px-3 py-2 text-sm bg-sf-primary text-sf-primary-text';
 
 export function UpdateBanner({ view }: { view: string }) {
@@ -33,12 +30,12 @@ export function UpdateBanner({ view }: { view: string }) {
         type="button"
         onClick={applyUpdate}
         disabled={updating}
-        className={`${TAP_HIGH} bg-white text-sf-primary font-bold px-3 py-1 rounded-lg whitespace-nowrap disabled:opacity-70`}
+        className="sf-tap-high bg-white text-sf-primary font-bold px-3 py-1 rounded-lg whitespace-nowrap disabled:opacity-70"
       >
         {updating ? 'Updating…' : 'Update now'}
       </button>
       {updating ? null : (
-        <button type="button" onClick={() => setDismissed(true)} className={`${TAP_HIGH} opacity-70 hover:opacity-100 px-2 py-1`}>
+        <button type="button" onClick={() => setDismissed(true)} className="sf-tap-high opacity-70 hover:opacity-100 px-2 py-1">
           Later
         </button>
       )}

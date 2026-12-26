@@ -22,7 +22,7 @@ export function TtsSetupHelp({ languageCode }: TtsSetupHelpProps) {
       <button
         type="button"
         onClick={() => setExpanded(!expanded)}
-        className="w-full flex items-center justify-between text-amber-800 font-medium"
+        className="sf-tap-high w-full flex items-center justify-between text-amber-800 font-medium"
       >
         <span>
           {status === 'no-voices'
