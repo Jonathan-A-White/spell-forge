@@ -16,7 +16,7 @@ import { useLists } from '../../src/shell/use-lists';
 import type { Learner } from '../../src/shell/use-learner';
 import type { Profile, TestResult, WordList } from '../../src/contracts/types';
 
-const qr = vi.hoisted(() => ({ toDataURL: vi.fn(async (_text: string) => 'data:image/png;base64,') }));
+const qr = vi.hoisted(() => ({ toDataURL: vi.fn<(text: string) => Promise<string>>(async () => 'data:image/png;base64,') }));
 vi.mock('qrcode', () => ({ default: qr }));
 
 const DAY = '2026-12-26';
