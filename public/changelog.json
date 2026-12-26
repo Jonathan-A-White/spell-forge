@@ -1,5 +1,12 @@
 [
   {
+    "version": "0.2.136",
+    "date": "2026-12-26",
+    "story": "mw-r3lxnc9.85",
+    "kind": "fixed",
+    "text": "A spelling test date now stays on the day you typed, and results can be recorded that day without the list being put away."
+  },
+  {
     "version": "0.2.135",
     "date": "2026-12-26",
     "story": "mw-r3lxnc9.61",
