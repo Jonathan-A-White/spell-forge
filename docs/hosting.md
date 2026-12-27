@@ -35,7 +35,7 @@ windows, so an installed copy shows this page instead of the cached app. Retire 
 
 Renamed to Kestrel (what a child or grown-up reads or what the phone shows): `index.html` (title, `apple-mobile-web-app-title`, icons),
 `public/manifest.json`, the welcome ("Welcome to Kestrel!"), the front door's heading and the shared picture's alt text, the update bar, the error
-boundary, Share (the panel's title, text and link, now `https://kestrel.allmymind.org/`; `share-app.ts`), the QR messages, "Share Kestrel", the
+boundary, Share (the panel's title, text and link, now `https://kestrel.allmymind.org/`), the QR messages, "Share Kestrel", the
 Settings hints, the Requests line, the About and What's new lines and the Credits' prose, the Composer's `appName`, the form door's name, and the backup
 file (`kestrel-<name>-backup.json`).
 

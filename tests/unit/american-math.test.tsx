@@ -154,7 +154,6 @@ describe('the shown text is American', () => {
     'src/features/tutor/tutor-flow.ts',
     'src/features/tutor/form-commands.ts',
     'src/features/requests/expected-asks.ts',
-    'src/shell/share-app.ts',
     'src/shell/licence-gate.ts',
     'src/shell/WorldSwitch.tsx',
     'src/worlds/spelling/SpellingWorld.tsx',
