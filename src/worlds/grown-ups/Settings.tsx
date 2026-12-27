@@ -4,6 +4,7 @@
 
 import { useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { SettingsSearch, visibleRows, type SettingsStorage } from 'pwa-kit/settings';
+import { useSaid } from '../../features/said';
 import type { AccessibilitySettings, LearningStrategy } from '../../contracts/types';
 import { PRESETS, getPreset, type NamedPreset } from '../../accessibility/presets';
 import { ImportFilterSettings } from '../../features/settings/import-filter-settings';
@@ -38,11 +39,12 @@ export interface SettingsProps {
   profile: { name: string; themeId: string; gradeGoal?: number };
   settings: AccessibilitySettings;
   importFilterWords?: string[];
-  onImportFilterWordsChange?: (phrases: string[]) => void;
-  onContrastModeChange: (mode: AccessibilitySettings['contrastMode']) => void;
-  onPresetApply: (preset: NamedPreset) => void;
-  onGradeGoalChange?: (goal: number) => void;
-  onLearningStrategyChange?: (strategy: LearningStrategy) => void;
+  /** This and the four setting handlers below reject when the change was not saved, and leave the props as saved. */
+  onImportFilterWordsChange?: (phrases: string[]) => void | Promise<void>;
+  onContrastModeChange: (mode: AccessibilitySettings['contrastMode']) => void | Promise<void>;
+  onPresetApply: (preset: NamedPreset) => void | Promise<void>;
+  onGradeGoalChange?: (goal: number) => void | Promise<void>;
+  onLearningStrategyChange?: (strategy: LearningStrategy) => void | Promise<void>;
   /** Rejects when no backup file was made. */
   onExportProfile?: () => void | Promise<void>;
   /** Rejects when nothing was restored. */
@@ -132,36 +134,14 @@ function isPresetActive(preset: NamedPreset, current: AccessibilitySettings): bo
 
 const presetEmoji = (name: string): string => (name.toLowerCase() === 'dyslexia friendly' ? 'Dy' : name.toLowerCase() === 'minimal' ? 'Mi' : 'Aa');
 
-/** How the last backup or restore went, said under the button that asked for it: a parent's words, never the error's own. */
-interface Notice {
-  row: 'action.export' | 'action.import';
-  text: string;
-  failed: boolean;
-}
+const SETTING_UNSAVED = 'That change could not be saved, so the setting is as it was.';
 
 export function Settings(props: SettingsProps) {
   const { profile, settings, importFilterWords, onImportProfile } = props;
   const [query, setQuery] = useState('');
-  const [notice, setNotice] = useState<Notice | null>(null);
+  // How the last change, backup or restore went, said under what asked for it. A backup that is made says nothing: the phone shows the download.
+  const { tell, line } = useSaid();
   const importInputRef = useRef<HTMLInputElement>(null);
-
-  // A backup that is made says nothing here: the phone shows the download itself.
-  const tell = async (row: Notice['row'], work: () => void | Promise<void>, failed: string, done?: string) => {
-    setNotice(null);
-    try {
-      await work();
-      if (done) setNotice({ row, text: done, failed: false });
-    } catch (error) {
-      console.error(failed, error);
-      setNotice({ row, text: failed, failed: true });
-    }
-  };
-  const said = (row: Notice['row']) =>
-    notice?.row === row && (
-      <p role={notice.failed ? 'alert' : 'status'} className="text-sf-heading font-medium break-words">
-        {notice.text}
-      </p>
-    );
 
   const has: Capability[] = [];
   const offers: [Capability, unknown][] = [
@@ -214,7 +194,7 @@ export function Settings(props: SettingsProps) {
     },
   };
   const registry = createSettingsRegistry(storage);
-  const save = (key: string, value: string) => void registry.write(key, value).catch(() => undefined);
+  const save = (key: string, value: string) => tell(key, () => registry.write(key, value), SETTING_UNSAVED);
   const now = (key: string) => storage.read(key) ?? '';
 
   const rows = visibleRows(SETTINGS_ROWS, settingsValues(has), query);
@@ -244,12 +224,7 @@ export function Settings(props: SettingsProps) {
       case 'link.share':
         return <RowButton title="Share Kestrel" description="Send the app link, show QR code" lead={<ShareSettingsIcon />} onClick={() => props.onShare?.()} />;
       case 'action.export':
-        return (
-          <>
-            <RowButton title="Export Profile" description="Download a backup of all your data" lead={<ExportIcon />} onClick={() => void tell('action.export', () => props.onExportProfile?.(), 'The backup could not be saved, and nothing was changed.')} />
-            {said('action.export')}
-          </>
-        );
+        return <RowButton title="Export Profile" description="Download a backup of all your data" lead={<ExportIcon />} onClick={() => void tell(key, () => props.onExportProfile?.(), 'The backup could not be saved, and nothing was changed.')} />;
       case 'action.import':
         return (
           <>
@@ -260,12 +235,11 @@ export function Settings(props: SettingsProps) {
               accept=".json"
               onChange={(e) => {
                 const file = e.target.files?.[0];
-                if (file) void tell('action.import', () => onImportProfile?.(file), 'The backup could not be read or saved, so nothing was changed.', 'The backup was restored.');
+                if (file) void tell(key, () => onImportProfile?.(file), 'The backup could not be read or saved, so nothing was changed.', 'The backup was restored.');
                 if (importInputRef.current) importInputRef.current.value = '';
               }}
               className="hidden"
             />
-            {said('action.import')}
           </>
         );
       case 'deviceKey':
@@ -298,12 +272,19 @@ export function Settings(props: SettingsProps) {
         const inSection = SETTINGS_ROWS.filter((r) => r.section === section.id && rowIn(r.key));
         if (inSection.length === 0) return null;
         // a control that draws its own section and heading (the import filters, the device key) stands alone
-        if (SELF_TITLED.includes(section.id)) return <div key={section.id}>{control(inSection[0].key)}</div>;
+        if (SELF_TITLED.includes(section.id)) {
+          return (
+            <div key={section.id} className="space-y-2">
+              {control(inSection[0].key)}
+              {line(inSection[0].key)}
+            </div>
+          );
+        }
         return (
           <section key={section.id}>
             <h2 className={`text-sm font-bold text-sf-muted uppercase tracking-wider ${section.hint ? 'mb-1' : 'mb-3'}`}>{section.title}</h2>
             {section.hint && <p className="text-xs text-sf-muted mb-3">{section.hint}</p>}
-            <div className="space-y-2">{inSection.map((r) => <div key={r.key} className="space-y-2">{control(r.key)}</div>)}</div>
+            <div className="space-y-2">{inSection.map((r) => <div key={r.key} className="space-y-2">{control(r.key)}{line(r.key)}</div>)}</div>
           </section>
         );
       })}

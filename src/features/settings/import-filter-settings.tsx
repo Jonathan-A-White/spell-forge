@@ -4,7 +4,8 @@ import { useState, useCallback, useRef, useEffect } from 'react';
 
 interface ImportFilterSettingsProps {
   filterPhrases: string[];
-  onUpdate: (phrases: string[]) => void;
+  /** Resolves false when the list was not saved. */
+  onUpdate: (phrases: string[]) => unknown;
 }
 
 export function ImportFilterSettings({ filterPhrases, onUpdate }: ImportFilterSettingsProps) {
@@ -32,8 +33,11 @@ export function ImportFilterSettings({ filterPhrases, onUpdate }: ImportFilterSe
       return;
     }
 
-    onUpdate([...filterPhrases, trimmed]);
     setNewPhrase('');
+    // Not saved: what he typed comes back, unless he has typed again.
+    void Promise.resolve(onUpdate([...filterPhrases, trimmed])).then((saved) => {
+      if (saved === false) setNewPhrase((typed) => typed || trimmed);
+    });
   }, [newPhrase, filterPhrases, onUpdate]);
 
   const handleRemove = useCallback(

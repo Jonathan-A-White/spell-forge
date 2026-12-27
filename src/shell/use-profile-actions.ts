@@ -7,10 +7,13 @@ import { exportProfile, importProfile, parseExportJson } from '../data/import-ex
 import { applySettings, mergeSetting } from '../accessibility/settings';
 import { presetToSettings } from '../accessibility/presets';
 import type { NamedPreset } from '../accessibility/presets';
+import { afterSaved } from './after-write';
 import { eventBus, setBusProfile } from './services';
 import type { Learner } from './use-learner';
 import type { ViewId } from './worlds';
 
+// Every handler here rejects when nothing was saved, and the screen that asked says so (mw-r3lxnc9.53): none swallows a failed
+// write, shows a setting before it is kept, or rejects for a failure that comes after the write is in.
 export function useProfileActions(learner: Learner, setView: (view: ViewId) => void) {
   const { activeProfile, setActiveProfile, setProfiles, setArchivedProfiles, selectProfile } = learner;
 
@@ -18,9 +21,9 @@ export function useProfileActions(learner: Learner, setView: (view: ViewId) => v
     async (mode: AccessibilitySettings['contrastMode']) => {
       if (!activeProfile) return;
       const newSettings = mergeSetting(activeProfile.settings, 'contrastMode', mode);
-      applySettings(newSettings);
       const updated = { ...activeProfile, settings: newSettings };
       await profileRepo.update(updated.id, { settings: newSettings });
+      applySettings(newSettings);
       setActiveProfile(updated);
       eventBus.emit({ type: 'settings:changed', payload: { profileId: updated.id, settings: { contrastMode: mode } } });
     },
@@ -44,9 +47,9 @@ export function useProfileActions(learner: Learner, setView: (view: ViewId) => v
       if (!activeProfile) return;
       // Keeps the current contrast mode and tutor strictness (see presetToSettings)
       const newSettings = presetToSettings(preset, activeProfile.settings);
-      applySettings(newSettings);
       const updated = { ...activeProfile, settings: newSettings };
       await profileRepo.update(updated.id, { settings: newSettings });
+      applySettings(newSettings);
       setActiveProfile(updated);
       eventBus.emit({ type: 'settings:changed', payload: { profileId: updated.id, settings: newSettings } });
     },
@@ -96,7 +99,7 @@ export function useProfileActions(learner: Learner, setView: (view: ViewId) => v
     await importProfile(payload, strategy);
 
     // The restore is in. A failure from here is not a failed restore, so it must not be told as one.
-    try {
+    await afterSaved(async () => {
       // Refresh the profile list so the imported profile appears
       const updatedProfiles = await profileRepo.getActive();
       setProfiles(updatedProfiles);
@@ -115,9 +118,7 @@ export function useProfileActions(learner: Learner, setView: (view: ViewId) => v
           setView('settings');
         }
       }
-    } catch (err) {
-      console.error('The restored profiles could not be shown yet:', err);
-    }
+    });
   }, [activeProfile, selectProfile, setProfiles, setArchivedProfiles, setView]);
 
   const reloadProfiles = useCallback(async () => {
@@ -148,9 +149,11 @@ export function useProfileActions(learner: Learner, setView: (view: ViewId) => v
   const handleArchiveProfile = useCallback(
     async (profileId: string) => {
       await profileRepo.archive(profileId);
-      const active = await reloadProfiles();
-      eventBus.emit({ type: 'profile:archived', payload: { profileId } });
-      await leaveIfOpen(profileId, active);
+      await afterSaved(async () => {
+        const active = await reloadProfiles();
+        eventBus.emit({ type: 'profile:archived', payload: { profileId } });
+        await leaveIfOpen(profileId, active);
+      });
     },
     [reloadProfiles, leaveIfOpen],
   );
@@ -158,8 +161,10 @@ export function useProfileActions(learner: Learner, setView: (view: ViewId) => v
   const handleRestoreProfile = useCallback(
     async (profileId: string) => {
       await profileRepo.restore(profileId);
-      await reloadProfiles();
-      eventBus.emit({ type: 'profile:restored', payload: { profileId } });
+      await afterSaved(async () => {
+        await reloadProfiles();
+        eventBus.emit({ type: 'profile:restored', payload: { profileId } });
+      });
     },
     [reloadProfiles],
   );
@@ -167,9 +172,11 @@ export function useProfileActions(learner: Learner, setView: (view: ViewId) => v
   const handleDeleteProfile = useCallback(
     async (profileId: string) => {
       await profileRepo.delete(profileId);
-      const active = await reloadProfiles();
-      eventBus.emit({ type: 'profile:deleted', payload: { profileId } });
-      await leaveIfOpen(profileId, active);
+      await afterSaved(async () => {
+        const active = await reloadProfiles();
+        eventBus.emit({ type: 'profile:deleted', payload: { profileId } });
+        await leaveIfOpen(profileId, active);
+      });
     },
     [reloadProfiles, leaveIfOpen],
   );

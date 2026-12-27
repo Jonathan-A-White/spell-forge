@@ -4,6 +4,7 @@
 
 import { useState } from 'react';
 import type { Profile } from '../../contracts';
+import { useSaid } from '../../features/said';
 import { useModalFocus } from '../../hooks/use-modal-focus';
 import { describeLearner } from './describe-learner';
 import { FirstLine } from './first-line';
@@ -16,9 +17,10 @@ export interface WhoIsLearningProps {
   onSwitch: (learner: Profile) => void;
   /** Start a new learner (the shell's welcome and theme choice). */
   onAdd: () => void;
-  onArchive: (id: string) => void;
-  onRestore: (id: string) => void;
-  onDelete: (id: string) => void;
+  /** These three reject when nothing was changed. */
+  onArchive: (id: string) => void | Promise<void>;
+  onRestore: (id: string) => void | Promise<void>;
+  onDelete: (id: string) => void | Promise<void>;
 }
 
 type Confirm = { type: 'archive' | 'delete'; learner: Profile };
@@ -29,6 +31,10 @@ export function WhoIsLearning({ learners, archived, activeId, onSwitch, onAdd, o
   const [managingId, setManagingId] = useState<string | null>(null);
   const [showArchived, setShowArchived] = useState(false);
   const [confirm, setConfirm] = useState<Confirm | null>(null);
+  const { tell, line } = useSaid();
+  /** Does it for this learner; a failure is said under their card. */
+  const change = (learner: Profile, work: (id: string) => void | Promise<void>, done: string) =>
+    void tell(learner.id, () => work(learner.id), `${learner.name} could not be ${done}, so please try again.`);
 
   return (
     <div className="min-h-screen bg-sf-bg flex flex-col items-center justify-start p-4 pt-8 md:justify-center md:p-8">
@@ -82,6 +88,7 @@ export function WhoIsLearning({ learners, archived, activeId, onSwitch, onAdd, o
                 </button>
               </div>
             )}
+            {line(learner.id)}
           </div>
         ))}
 
@@ -107,30 +114,30 @@ export function WhoIsLearning({ learners, archived, activeId, onSwitch, onAdd, o
           {showArchived && (
             <div className="grid gap-4">
               {archived.map((learner) => (
-                <div
-                  key={learner.id}
-                  className="bg-sf-surface/50 border-2 border-sf-border-strong/50 sf-card p-4 flex items-center justify-between"
-                >
-                  <div className="opacity-60">
-                    <p className="text-lg sf-heading text-sf-heading">{learner.name}</p>
-                    <p className="text-xs text-sf-muted mt-1">Archived</p>
+                <div key={learner.id}>
+                  <div className="bg-sf-surface/50 border-2 border-sf-border-strong/50 sf-card p-4 flex items-center justify-between">
+                    <div className="opacity-60">
+                      <p className="text-lg sf-heading text-sf-heading">{learner.name}</p>
+                      <p className="text-xs text-sf-muted mt-1">Archived</p>
+                    </div>
+                    <div className="flex gap-2">
+                      <button
+                        onClick={() => change(learner, onRestore, 'restored')}
+                        className="px-4 py-2 bg-sf-primary/20 border border-sf-primary sf-control text-sm text-sf-primary hover:bg-sf-primary/30 transition-colors"
+                        style={TAP}
+                      >
+                        Restore
+                      </button>
+                      <button
+                        onClick={() => setConfirm({ type: 'delete', learner })}
+                        className="px-4 py-2 bg-red-900/30 border border-red-700 sf-control text-sm text-red-400 hover:bg-red-900/50 transition-colors"
+                        style={TAP}
+                      >
+                        Delete
+                      </button>
+                    </div>
                   </div>
-                  <div className="flex gap-2">
-                    <button
-                      onClick={() => onRestore(learner.id)}
-                      className="px-4 py-2 bg-sf-primary/20 border border-sf-primary sf-control text-sm text-sf-primary hover:bg-sf-primary/30 transition-colors"
-                      style={TAP}
-                    >
-                      Restore
-                    </button>
-                    <button
-                      onClick={() => setConfirm({ type: 'delete', learner })}
-                      className="px-4 py-2 bg-red-900/30 border border-red-700 sf-control text-sm text-red-400 hover:bg-red-900/50 transition-colors"
-                      style={TAP}
-                    >
-                      Delete
-                    </button>
-                  </div>
+                  {line(learner.id)}
                 </div>
               ))}
             </div>
@@ -143,8 +150,8 @@ export function WhoIsLearning({ learners, archived, activeId, onSwitch, onAdd, o
           confirm={confirm}
           onCancel={() => setConfirm(null)}
           onConfirm={() => {
-            if (confirm.type === 'archive') onArchive(confirm.learner.id);
-            else onDelete(confirm.learner.id);
+            if (confirm.type === 'archive') change(confirm.learner, onArchive, 'archived');
+            else change(confirm.learner, onDelete, 'deleted');
             setConfirm(null);
             setManagingId(null);
           }}
