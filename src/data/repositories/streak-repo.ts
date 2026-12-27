@@ -1,4 +1,5 @@
 import { db } from '../db';
+import { daysBetween } from '../../core/calendar-day';
 import type { StreakData, DayProgress } from '../../contracts/types';
 
 function toISODate(d: Date): string {
@@ -30,13 +31,6 @@ function buildWeekProgress(monday: Date, completedDates: Set<string>, sessionCou
     });
   }
   return week;
-}
-
-function daysBetween(a: Date, b: Date): number {
-  const msPerDay = 86400000;
-  const utcA = Date.UTC(a.getFullYear(), a.getMonth(), a.getDate());
-  const utcB = Date.UTC(b.getFullYear(), b.getMonth(), b.getDate());
-  return Math.floor((utcB - utcA) / msPerDay);
 }
 
 /** Count weekdays (Mon–Fri) strictly between two dates, exclusive of both endpoints. */

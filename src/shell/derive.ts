@@ -3,6 +3,7 @@
 import type { WordList, Word, WordStats } from '../contracts/types';
 import { canPlayFree } from '../core/spaced-rep';
 import { countMasteredWords } from '../core/mastery';
+import { daysBetween } from '../core/calendar-day';
 
 export function deriveActive(wordLists: WordList[], allWords: Word[], allStats: WordStats[], now: number) {
   // Compute active lists and filter out archived words from counts
@@ -23,9 +24,7 @@ export function deriveActive(wordLists: WordList[], allWords: Word[], allStats: 
     .filter((d): d is Date => d instanceof Date)
     .filter((d) => d.getTime() >= todayStart.getTime()) // exclude past test dates
     .reduce<Date | null>((first, d) => (first === null || d.getTime() < first.getTime() ? d : first), null);
-  const daysUntilTest = nearestTestDate
-    ? Math.max(0, Math.ceil((nearestTestDate.getTime() - now) / 86400000))
-    : null;
+  const daysUntilTest = nearestTestDate ? daysBetween(todayStart, nearestTestDate) : null;
 
   return { activeLists, activeList: activeLists[0] ?? null, activeWords, activeStats, allMastered, daysUntilTest };
 }

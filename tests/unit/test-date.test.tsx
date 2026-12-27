@@ -77,6 +77,7 @@ beforeEach(async () => {
 afterEach(() => {
   cleanup();
   vi.useRealTimers();
+  vi.unstubAllEnvs();
 });
 
 describe('a list saved with a test date', () => {
@@ -109,6 +110,20 @@ describe('a list saved with a test date', () => {
     }
     expect(deriveActive([list], [], [], morningOf(25).getTime()).daysUntilTest).toBe(1);
     expect(deriveActive([list], [], [], morningOf(27).getTime()).daysUntilTest).toBeNull();
+  });
+
+  // mw-r3lxnc9.90: days are counted on the calendar, not in 24 hours. New York's clocks go back on November 1, 2026 and forward
+  // on March 8, 2026, and the gate runs in UTC, which has neither: the case sets the zone.
+  it.each([
+    { when: 'the clocks going back', from: [2026, 9, 31], test: [2026, 10, 7] },
+    { when: 'the clocks going forward', from: [2026, 2, 7], test: [2026, 2, 14] },
+  ] as const)('is 7 days to a test a week on, just after midnight, with $when before it', ({ from, test }) => {
+    vi.stubEnv('TZ', 'America/New_York');
+    const list: WordList = {
+      id: 'l1', profileId: 'p1', name: 'L', language: 'en', testDate: new Date(...test), createdAt: new Date(...from),
+      source: 'manual', active: true, archived: false,
+    };
+    expect(deriveActive([list], [], [], new Date(...from, 0, 30).getTime()).daysUntilTest).toBe(7);
   });
 
   it.each([

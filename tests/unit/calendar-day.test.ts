@@ -1,7 +1,7 @@
 // A day with no time ("2026-12-26": a test date) is that day at LOCAL midnight, in every zone (mw-r3lxnc9.85).
 // Run under more than one zone: TZ=America/New_York, TZ=UTC, TZ=Asia/Tokyo.
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { dayToDate, dateToDay, localMidnightOfUtcDay } from '../../src/core/calendar-day';
+import { dayToDate, dateToDay, localMidnightOfUtcDay, daysBetween, dayOf } from '../../src/core/calendar-day';
 
 afterEach(() => {
   vi.unstubAllEnvs();
@@ -43,5 +43,29 @@ describe('a calendar day', () => {
       expect(localMidnightOfUtcDay(new Date(moment)).toISOString()).toBe(new Date(moment).toISOString());
     }
     expect(Number.isNaN(localMidnightOfUtcDay(new Date('nonsense')).getTime())).toBe(true);
+  });
+});
+
+describe('the days between two days', () => {
+  it('counts the local days, whatever the hours', () => {
+    expect(daysBetween(new Date(2026, 10, 3, 0, 0), new Date(2026, 10, 3, 23, 59))).toBe(0);
+    expect(daysBetween(new Date(2026, 10, 3, 23, 59), new Date(2026, 10, 4, 0, 0))).toBe(1);
+    expect(daysBetween(new Date(2026, 10, 10, 9), new Date(2026, 10, 3, 21))).toBe(-7);
+    expect(daysBetween(new Date(2026, 11, 31), new Date(2027, 0, 1))).toBe(1);
+  });
+
+  // New York's clocks: forward on March 8, 2026, back on November 1.
+  it('counts 7 across either change of the clocks', () => {
+    vi.stubEnv('TZ', 'America/New_York');
+    expect(daysBetween(new Date(2026, 9, 31, 0, 30), new Date(2026, 10, 7))).toBe(7);
+    expect(daysBetween(new Date(2026, 2, 7, 0, 30), new Date(2026, 2, 14))).toBe(7);
+  });
+});
+
+describe('the day of a moment, as read on screen', () => {
+  it.each(['America/New_York', 'UTC', 'Asia/Tokyo'])('is the local day in %s, late and early', (zone) => {
+    vi.stubEnv('TZ', zone);
+    expect(dayOf(new Date(2026, 10, 3, 21).getTime())).toBe('November 3, 2026');
+    expect(dayOf(new Date(2026, 10, 3, 0, 30).getTime())).toBe('November 3, 2026');
   });
 });

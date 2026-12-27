@@ -7,6 +7,7 @@
 // they are not drawn): Only times tables in Math, what a set of 10 draws on, and Time me. Nothing here touches the network.
 
 import { useEffect, useMemo, useState } from 'react';
+import { dayOf } from '../../core/calendar-day';
 import { TIMES, type MathsFamily, type SetPool } from '../../learn/maths';
 import { settle, type Meets } from '../../learn/table-family';
 import {
@@ -55,8 +56,6 @@ const POOLS: readonly { pool: SetPool; label: string; line: string }[] = [
 ];
 
 const ANY_WARNING = 'Any asks tables your child has not met. For most children that is too much.';
-
-const dayOf = (ms: number): string => new Date(ms).toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric', timeZone: 'UTC' });
 
 function Switch({ id, name, hint, note, on, onToggle }: { id: string; name: string; hint: string; note?: string; on: boolean; onToggle: () => void }) {
   return (

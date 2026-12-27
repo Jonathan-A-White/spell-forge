@@ -1,7 +1,7 @@
 // mw-w87e3oc.2, AC3: Grown-ups > Math: Times tables shows a tick for each table, x0 to x12, to open or close one.
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { db } from '../../src/data/db';
 import { ParentScreen } from '../../src/worlds/grown-ups/parent-screen';
@@ -16,7 +16,10 @@ beforeEach(async () => {
   localStorage.clear();
   keep = memoryKeep();
 });
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.unstubAllEnvs();
+});
 
 async function openRow(): Promise<void> {
   render(<TimesTablesRow profileId="p1" keep={keep} />);
@@ -143,6 +146,14 @@ describe('the three controls under the ticks', () => {
     expect(await screen.findByText('Turned on November 3, 2026.')).toBeInTheDocument();
   });
 
+  // mw-r3lxnc9.90: the day is the phone's own, not UTC's. The gate runs in UTC, so the case sets a zone west of it.
+  it('turned on at 9 in the evening in New York, it names that day and not the next', async () => {
+    vi.stubEnv('TZ', 'America/New_York');
+    await keep.save({ placement: null, tries: {}, tables: [2], focus: 'times-tables', focusSince: new Date(2026, 10, 3, 21).getTime() });
+    await openRow();
+    expect(await screen.findByText('Turned on November 3, 2026.')).toBeInTheDocument();
+  });
+
   it('a pool is kept when chosen, and the ticks stay as they were', async () => {
     await keep.save({ placement: null, tries: {}, tables: [3, 5] });
     await openRow();
@@ -229,6 +240,15 @@ describe('the times of a ticked table', () => {
       '12 of 13, November 4, 2026',
       '13 of 13 in 52 seconds, November 3, 2026',
     ]);
+  });
+
+  // mw-r3lxnc9.90: the day is the phone's own, not UTC's. The gate runs in UTC, so the case sets a zone west of it.
+  it('lists a round played at 9 in the evening in New York under that day and not the next', async () => {
+    vi.stubEnv('TZ', 'America/New_York');
+    const evening = { right: 13, of: 13, ms: 41_000, at: new Date(2026, 10, 3, 21).getTime() };
+    await openReport({ facts: {}, times: { '2': { best: evening, runs: [evening] } } });
+    const rounds = within(screen.getByTestId('times-2')).getAllByRole('listitem').map((li) => li.textContent);
+    expect(rounds).toEqual(['13 of 13 in 41 seconds, November 3, 2026']);
   });
 
   it('says how many of the 13 facts of the table are fast', async () => {

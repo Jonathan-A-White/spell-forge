@@ -5,6 +5,7 @@
 // no round, no usual time) and the facts still are. It shows no product, and it reads what it is given: it loads and writes nothing. It is the report of any table family (its
 // `family`, the times tables when absent): its tables, rows and facts, named in its own words. Under it all, once Learn has taught a fact, 'New facts' (new-facts.tsx).
 import { useState } from 'react';
+import { dayOf } from '../../core/calendar-day';
 import { FACT_KEEP, TIMES, factLevel, type MathsFamily } from '../../learn/maths';
 import { allFacts, dueCount, tableFastCount, type Meets } from '../../learn/table-family';
 import { FactSquare, MAX_LOOK_AT } from '../maths/fact-square';
@@ -31,8 +32,6 @@ export interface TimesTablesReportProps {
 const TAP = { minHeight: 'var(--sf-tap-target-size)' } as const;
 
 const plural = (n: number, one: string, many: string): string => `${n} ${n === 1 ? one : many}`;
-
-const dayOf = (ms: number): string => new Date(ms).toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric', timeZone: 'UTC' });
 
 /** The line of facts due: 'No facts are due for a check.', '1 fact is due for a check.', '12 facts are due for a check.' */
 function dueWords(due: number): string {
