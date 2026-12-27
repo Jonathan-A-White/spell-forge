@@ -77,10 +77,10 @@ export function TroubleWords({
                   {repeatOffenders.map((tw) => (
                     <div
                       key={tw.wordId}
-                      className="bg-red-500/10 border border-red-500/20 rounded-lg px-4 py-3 flex items-center justify-between"
+                      className="bg-red-500/10 border border-red-500/20 rounded-lg px-4 py-3 flex flex-wrap items-center justify-between gap-x-2"
                     >
                       <span className="text-sm font-medium text-red-700">{tw.word}</span>
-                      <span className="text-xs font-bold text-red-600 bg-red-500/20 px-2 py-0.5 rounded-full">
+                      <span className="ml-auto text-xs font-bold text-red-600 bg-red-500/20 px-2 py-0.5 rounded-full">
                         {tw.missedCount}x missed
                       </span>
                     </div>
@@ -99,10 +99,10 @@ export function TroubleWords({
                   {singleMisses.map((tw) => (
                     <div
                       key={tw.wordId}
-                      className="bg-sf-surface border border-sf-border rounded-lg px-4 py-3 flex items-center justify-between"
+                      className="bg-sf-surface border border-sf-border rounded-lg px-4 py-3 flex flex-wrap items-center justify-between gap-x-2"
                     >
                       <span className="text-sm font-medium text-sf-heading">{tw.word}</span>
-                      <span className="text-xs text-sf-muted">
+                      <span className="ml-auto text-xs text-sf-muted">
                         {new Date(tw.testDates[0]).toLocaleDateString()}
                       </span>
                     </div>

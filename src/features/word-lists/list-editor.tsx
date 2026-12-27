@@ -184,16 +184,17 @@ export function ListEditor({ list, existingWords, ocrManager, profileId, onCreat
 
   return (
     <div className="min-h-screen bg-sf-bg p-4 max-w-lg md:max-w-4xl lg:max-w-6xl mx-auto">
-      <div className="flex items-center justify-between gap-3 mb-6">
+      {/* One row at the usual sizes, the heading breaking between its words. With large text Save goes under, at the right (mw-r3lxnc9.95). */}
+      <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
         <button onClick={onCancel} className="sf-tap-both text-sf-muted hover:text-sf-secondary">
           Cancel
         </button>
-        <h1 className="text-xl font-bold text-sf-heading">
+        <h1 className="grow basis-24 max-w-max text-xl font-bold text-sf-heading">
           {list ? 'Edit List' : 'New Word List'}
         </h1>
         <button
           onClick={handleSave}
-          className="sf-tap-both text-sf-muted hover:text-sf-secondary font-bold"
+          className="sf-tap-both ml-auto text-sf-muted hover:text-sf-secondary font-bold"
           disabled={name.trim() === '' || wordCount === 0}
         >
           Save

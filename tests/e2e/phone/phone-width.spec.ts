@@ -471,3 +471,184 @@ test.describe('the word-list screens', () => {
     await measured('the delete-list dialog', 'targets-delete-list', page.getByTestId('delete-confirm-dialog'));
   });
 });
+
+// mw-r3lxnc9.95: with the High Visibility sizes (text 32 px, tap target 72 px, letter spacing 0.15em) New Word List's heading row and the update bar ran
+// off a 360 px phone. At the default sizes each stays one row at 390.
+async function newPhone(page: Page): Promise<void> {
+  await noTapGuard(page);
+  await page.goto('/spell-forge/');
+  await expect(page.getByRole('heading', { name: 'Welcome to Kestrel!' })).toBeVisible();
+  await page.getByPlaceholder('Enter your name').fill('Rowan');
+  await page.getByRole('button', { name: 'Next' }).click();
+  await page.getByRole('button', { name: 'Start Forging!' }).click();
+  await leaveTheDoor(page);
+  await expect(page.getByRole('heading', { name: 'Hey, Rowan!' })).toBeVisible();
+}
+
+async function tapHighVisibility(page: Page): Promise<void> {
+  await fromHome(page, 'settings');
+  await page.getByRole('button', { name: /High Visibility/ }).click();
+  await expect
+    .poll(() => page.evaluate(() => ['--sf-font-size', '--sf-tap-target-size', '--sf-letter-spacing'].map((name) => document.documentElement.style.getPropertyValue(name))))
+    .toEqual(['32px', '72px', '0.15em']);
+  await page.getByRole('button', { name: 'Go back' }).click();
+  await expect(page.getByRole('heading', { name: 'Hey, Rowan!' })).toBeVisible();
+}
+
+/** Each element of a row and every element inside it: its box, and the words broken over two lines (a word whose letters stand on more than one). */
+async function measureRow(row: Locator) {
+  await row.page().evaluate(() => document.getAnimations().forEach((animation) => animation instanceof CSSTransition && animation.finish()));
+  return row.evaluate((el) => {
+    const broken: string[] = [];
+    const texts = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    for (let node = texts.nextNode(); node; node = texts.nextNode()) {
+      for (const word of node.textContent!.matchAll(/\S+/g)) {
+        const range = document.createRange();
+        range.setStart(node, word.index!);
+        range.setEnd(node, word.index! + word[0].length);
+        if (new Set([...range.getClientRects()].map((rect) => Math.round(rect.top))).size > 1) broken.push(word[0]);
+      }
+    }
+    const children = [...el.querySelectorAll('*')].map((child) => {
+      const { left, right, top, bottom, width, height } = child.getBoundingClientRect();
+      return { name: `${child.tagName} ${child.textContent}`, tag: child.tagName, left, right, top, bottom, width, height };
+    });
+    const box = document.querySelector('[data-scroll-box]')!;
+    return { children, broken, over: box.scrollWidth - box.clientWidth, page: document.documentElement.scrollWidth };
+  });
+}
+
+/** Whether the boxes all stand side by side on one row: each one's middle is at the same height. */
+const oneRow = (boxes: { top: number; bottom: number }[]) => {
+  const middles = boxes.map((box) => (box.top + box.bottom) / 2);
+  return Math.max(...middles) - Math.min(...middles) <= 2;
+};
+
+async function openNewWordList(page: Page): Promise<Locator> {
+  await fromHome(page, 'my-words');
+  await page.getByRole('button', { name: 'Create Word List' }).click();
+  const heading = page.getByRole('heading', { name: 'New Word List' });
+  await expect(heading).toBeVisible();
+  return heading.locator('..');
+}
+
+test('New Word List\'s heading row is inside a 360x740 phone at High Visibility sizes, with nothing to slide sideways (mw-r3lxnc9.95)', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 740 });
+  await newPhone(page);
+  await tapHighVisibility(page);
+  const row = await openNewWordList(page);
+
+  const measured = await measureRow(row);
+  expect.soft(measured.over, 'the scroll box').toBe(0);
+  expect.soft(measured.page, 'the page').toBeLessThanOrEqual(360);
+  expect.soft(measured.broken, 'words broken over two lines').toEqual([]);
+  expect(measured.children.map((child) => child.name)).toEqual(['BUTTON Cancel', 'H1 New Word List', 'BUTTON Save']);
+  for (const child of measured.children) {
+    expect.soft(child.left, child.name).toBeGreaterThanOrEqual(0);
+    expect.soft(child.right, child.name).toBeLessThanOrEqual(360);
+    if (child.tag !== 'BUTTON') continue;
+    expect.soft(child.width, `${child.name}: wide`).toBeGreaterThanOrEqual(72);
+    expect.soft(child.height, `${child.name}: high`).toBeGreaterThanOrEqual(72);
+  }
+  await shot(page, 'new-list-large-360');
+});
+
+test('New Word List\'s heading row is one line at 390 at the default sizes (mw-r3lxnc9.95)', async ({ page }) => {
+  await newPhone(page);
+  const row = await openNewWordList(page);
+
+  const measured = await measureRow(row);
+  expect(measured.children).toHaveLength(3);
+  expect(oneRow(measured.children)).toBe(true);
+  // one button high (the heading's words may stand on two lines inside it), and Save at the row's right end
+  expect((await row.boundingBox())!.height).toBeLessThanOrEqual(56);
+  expect(Math.abs(measured.children[2].right - (390 - 16))).toBeLessThanOrEqual(1);
+  await shot(page, 'new-list-390');
+});
+
+/**
+ * A newer build waiting, which the preview cannot make (one build is served, and the phone specs block workers): the browser's registration is
+ * answered by a stand-in that holds a waiting worker, and the changelog cannot be read, so the app's own code offers the build (start-updates.ts).
+ */
+async function aBuildWaits(page: Page): Promise<Locator> {
+  await page.route('**/changelog.json*', (route) => route.abort());
+  await page.addInitScript(() => {
+    const worker = { scriptURL: new URL('/spell-forge/sw.js', location.href).href, state: 'installed', postMessage() {}, addEventListener() {}, removeEventListener() {} };
+    const registration = Object.assign(new EventTarget(), { waiting: worker, installing: null, active: worker, update: () => Promise.resolve() });
+    Object.defineProperty(navigator.serviceWorker, 'controller', { get: () => worker });
+    navigator.serviceWorker.register = () => Promise.resolve(registration as unknown as ServiceWorkerRegistration);
+  });
+  return page.getByRole('status').filter({ hasText: 'A new version of Kestrel is ready.' });
+}
+
+test('the update bar is inside a 360x740 phone at High Visibility sizes (mw-r3lxnc9.95, .96)', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 740 });
+  const bar = await aBuildWaits(page);
+  await newPhone(page);
+  await expect(bar).toBeVisible();
+  await tapHighVisibility(page);
+  await expect(bar).toBeVisible();
+
+  const measured = await measureRow(bar);
+  expect.soft(measured.page, 'the page').toBeLessThanOrEqual(360);
+  expect.soft(measured.broken, 'words broken over two lines').toEqual([]);
+  expect(measured.children.filter((child) => child.tag === 'BUTTON').map((child) => child.name)).toEqual(['BUTTON Update now', 'BUTTON Later']);
+  expect(measured.children.map((child) => child.name)).toContain('SPAN A new version of Kestrel is ready.');
+  for (const child of measured.children) {
+    expect.soft(child.left, child.name).toBeGreaterThanOrEqual(0);
+    expect.soft(child.right, child.name).toBeLessThanOrEqual(360);
+    if (child.tag === 'BUTTON') expect.soft(child.height, `${child.name}: high`).toBeGreaterThanOrEqual(72);
+  }
+  await shot(page, 'update-bar-large-360');
+});
+
+test('the update bar is one row at 390 at the default sizes (mw-r3lxnc9.95, .96)', async ({ page }) => {
+  const bar = await aBuildWaits(page);
+  await newPhone(page);
+  await expect(bar).toBeVisible();
+
+  const measured = await measureRow(bar);
+  const pieces = measured.children.filter((child) => child.tag === 'SPAN' || child.tag === 'BUTTON');
+  expect(pieces).toHaveLength(3);
+  expect(oneRow(pieces)).toBe(true);
+  // as before: the sentence in three lines at most beside the buttons, 8 px above and below
+  expect((await bar.boundingBox())!.height).toBeLessThanOrEqual(76);
+  await shot(page, 'update-bar-390');
+});
+
+// The story's sweep of the other heading and word rows found three that ran off at the same sizes: the marks' legend on Record Test Results, a long word
+// with its date on Trouble Words, and Conversations' heading row.
+test('Record Test Results, Trouble Words and Conversations have nothing to slide sideways at High Visibility sizes, at 360x740 (mw-r3lxnc9.95)', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 740 });
+  await newPhone(page);
+  const open = (view: string) => page.evaluate((v) => window.dispatchEvent(new PopStateEvent('popstate', { state: { sfView: v } })), view);
+  const sideways = async (screen: string) => {
+    await page.evaluate(() => document.getAnimations().forEach((animation) => animation instanceof CSSTransition && animation.finish()));
+    const over = await page.locator('[data-scroll-box]').evaluate((box) => box.scrollWidth - box.clientWidth);
+    expect.soft(over, screen).toBe(0);
+  };
+  await tapHighVisibility(page);
+  await openNewWordList(page);
+  await page.getByPlaceholder('e.g., Week 12').fill('Week 1');
+  await page.locator('textarea').fill('uncharacteristically\nbridge');
+  await page.locator('input[type="date"]').fill(await page.evaluate(() => new Date().toLocaleDateString('en-CA')));
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+
+  await page.locator('[data-testid^="list-menu-"]').click();
+  await page.getByRole('button', { name: 'Record Test Results', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Record Test Results' })).toBeVisible();
+  await sideways('Record Test Results');
+  await page.getByRole('button', { name: 'Save Results', exact: true }).click();
+  await page.getByRole('button', { name: 'Save Anyway', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Practice These', exact: true })).toBeVisible();
+
+  await open('word-lists');
+  await page.getByRole('button', { name: 'Test history', exact: true }).click();
+  await page.getByRole('button', { name: 'Trouble Words', exact: true }).click();
+  await expect(page.getByText('uncharacteristically', { exact: true })).toBeVisible();
+  await sideways('Trouble Words');
+
+  await open('conversations');
+  await expect(page.getByRole('heading', { name: 'Conversations' })).toBeVisible();
+  await sideways('Conversations');
+});

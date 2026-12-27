@@ -9,7 +9,7 @@ import { updateBarShownOn } from './update-views';
 
 export const UPDATE_STUCK_WORDS = 'Close the app and open it again to finish the update.';
 
-const BAR_CLASS = 'flex items-center justify-center gap-3 px-3 py-2 text-sm bg-sf-primary text-sf-primary-text';
+const BAR_CLASS = 'flex flex-wrap items-center justify-center gap-x-3 gap-y-1 px-3 py-2 text-sm bg-sf-primary text-sf-primary-text';
 
 export function UpdateBanner({ view }: { view: string }) {
   const state = useUpdateState();
@@ -25,20 +25,23 @@ export function UpdateBanner({ view }: { view: string }) {
   const updating = state === 'updating';
   return (
     <div role="status" className={BAR_CLASS}>
-      <span>A new version of Kestrel is ready.</span>
-      <button
-        type="button"
-        onClick={applyUpdate}
-        disabled={updating}
-        className="sf-tap-high bg-white text-sf-primary font-bold px-3 py-1 rounded-lg whitespace-nowrap disabled:opacity-70"
-      >
-        {updating ? 'Updating…' : 'Update now'}
-      </button>
-      {updating ? null : (
-        <button type="button" onClick={() => setDismissed(true)} className="sf-tap-high opacity-70 hover:opacity-100 px-2 py-1">
-          Later
+      {/* The sentence beside the buttons while it has 7rem to stand in; with large text the buttons go under it (mw-r3lxnc9.95). */}
+      <span className="grow basis-28 max-w-max">A new version of Kestrel is ready.</span>
+      <div className="flex flex-wrap items-center justify-center gap-3">
+        <button
+          type="button"
+          onClick={applyUpdate}
+          disabled={updating}
+          className="sf-tap-high bg-white text-sf-primary font-bold px-3 py-1 rounded-lg whitespace-nowrap disabled:opacity-70"
+        >
+          {updating ? 'Updating…' : 'Update now'}
         </button>
-      )}
+        {updating ? null : (
+          <button type="button" onClick={() => setDismissed(true)} className="sf-tap-high opacity-70 hover:opacity-100 px-2 py-1">
+            Later
+          </button>
+        )}
+      </div>
     </div>
   );
 }

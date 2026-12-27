@@ -124,7 +124,7 @@ export function RecordTestResults({
         {/* Instructions */}
         <div className="bg-sf-surface rounded-xl border border-sf-border p-4">
           <p className="text-sm text-sf-heading font-medium mb-1">Tap each word to mark it:</p>
-          <div className="flex items-center gap-4 text-xs text-sf-muted">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-sf-muted">
             <span className="flex items-center gap-1.5">
               <span className="w-3 h-3 rounded-full bg-green-500" /> Correct
             </span>

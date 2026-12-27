@@ -61,7 +61,7 @@ export function Conversations({ store, onBack }: ConversationsProps) {
     <div className="min-h-screen bg-sf-bg p-4 max-w-lg mx-auto space-y-4">
       {open === undefined ? (
         <>
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-center justify-between">
             <button type="button" onClick={onBack} className={button} style={tapSize}>
               Back
             </button>
