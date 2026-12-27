@@ -1,5 +1,19 @@
 [
   {
+    "version": "0.2.145",
+    "date": "2026-12-27",
+    "story": "mw-r3lxnc9.92",
+    "kind": "fixed",
+    "text": "Back and Forward no longer leave an empty page after the app reloads, and Back no longer skips a screen opened after pressing Back on Home."
+  },
+  {
+    "version": "0.2.145",
+    "date": "2026-12-27",
+    "story": "mw-r3lxnc9.53",
+    "kind": "fixed",
+    "text": "When the phone cannot save a change to a setting, a learner or a word list, the screen now says so."
+  },
+  {
     "version": "0.2.144",
     "date": "2026-12-27",
     "story": "mw-r3lxnc9.93",
