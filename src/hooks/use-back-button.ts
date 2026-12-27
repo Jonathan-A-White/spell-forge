@@ -13,22 +13,22 @@ import { useEffect, useRef, useCallback } from 'react';
  *
  * When the user is on the home screen and presses back, the hook
  * re-pushes a history entry so the app stays open.
+ *
+ * An entry may name a screen that cannot be drawn: one an older build left, or
+ * one whose choice a reload dropped. `canShow` judges it; such an entry is
+ * renamed to home where it lies (a pushed one would bring Back to it again).
  */
 export function useBackButton<V extends string>(
   view: V,
   setView: (v: V) => void,
   homeView: V,
   transientViews: V[] = [],
+  canShow: (name: string) => boolean = () => true,
 ) {
-  const isPopstateNav = useRef(false);
   const historySeeded = useRef(false);
 
+  // After Back or Forward the entry already names the view (handlePopstate sees to it), so nothing is pushed then.
   useEffect(() => {
-    if (isPopstateNav.current) {
-      isPopstateNav.current = false;
-      return;
-    }
-
     // Don't push transient views (loading, db-blocked, etc.) into history.
     if (transientViews.includes(view)) {
       return;
@@ -60,17 +60,20 @@ export function useBackButton<V extends string>(
       const state = event.state as { sfView?: V } | null;
 
       if (state?.sfView && state.sfView !== '__guard__') {
-        isPopstateNav.current = true;
-        setView(state.sfView);
+        if (canShow(state.sfView)) {
+          setView(state.sfView);
+        } else {
+          setView(homeView);
+          window.history.replaceState({ ...state, sfView: homeView }, '');
+        }
       } else {
         // Hit the guard entry or left the app's history — stay on home
         // and re-push so subsequent back presses are caught too.
-        isPopstateNav.current = true;
         setView(homeView);
         window.history.pushState({ sfView: homeView }, '');
       }
     },
-    [setView, homeView],
+    [setView, homeView, canShow],
   );
 
   useEffect(() => {
