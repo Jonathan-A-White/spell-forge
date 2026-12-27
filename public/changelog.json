@@ -1,5 +1,12 @@
 [
   {
+    "version": "0.2.144",
+    "date": "2026-12-27",
+    "story": "mw-r3lxnc9.93",
+    "kind": "fixed",
+    "text": "In the times tables playground the large fact stays on one line, so the dots no longer jump down while your finger is dragging them."
+  },
+  {
     "version": "0.2.143",
     "date": "2026-12-27",
     "story": "mw-r3lxnc9.90",
