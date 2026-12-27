@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import type { WordList, Word, WordStats, WordLearningProgress, TestResult } from '../../contracts/types';
 import { computeProgressPercent } from '../../core/mastery';
+import { useSaid } from '../said';
 import { QrShare } from './qr-share';
 import { cleanWordText } from './add-words';
 
@@ -12,9 +13,10 @@ interface WordListDetailProps {
   stats: WordStats[];
   learningProgress: WordLearningProgress[];
   testResult: TestResult | null;
-  onUpdateWord: (wordId: string, newText: string) => void;
-  onDeleteWord: (wordId: string) => void;
-  onAddWord: (text: string) => void;
+  /** These three reject when nothing was saved. */
+  onUpdateWord: (wordId: string, newText: string) => void | Promise<void>;
+  onDeleteWord: (wordId: string) => void | Promise<void>;
+  onAddWord: (text: string) => void | Promise<void>;
   onBack: () => void;
   onEditList: (list: WordList) => void;
   onRecordTestResults?: (list: WordList) => void;
@@ -42,6 +44,7 @@ export function WordListDetail({
   const [newWordText, setNewWordText] = useState('');
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [showQrShare, setShowQrShare] = useState(false);
+  const { tell, line } = useSaid();
 
   const startEditing = (word: Word) => {
     setEditingWordId(word.id);
@@ -50,9 +53,15 @@ export function WordListDetail({
 
   const saveEdit = () => {
     if (!editingWordId) return;
+    const wordId = editingWordId;
     const trimmed = cleanWordText(editText);
-    if (trimmed && trimmed !== words.find((w) => w.id === editingWordId)?.text) {
-      onUpdateWord(editingWordId, trimmed);
+    if (trimmed && trimmed !== words.find((w) => w.id === wordId)?.text) {
+      void tell(wordId, () => onUpdateWord(wordId, trimmed), 'The word could not be saved, so please try again.').then((saved) => {
+        // Not saved: the field comes back with what he typed.
+        if (saved) return;
+        setEditingWordId(wordId);
+        setEditText(trimmed);
+      });
     }
     setEditingWordId(null);
     setEditText('');
@@ -71,8 +80,10 @@ export function WordListDetail({
       setNewWordText('');
       return;
     }
-    onAddWord(trimmed);
     setNewWordText('');
+    void tell('add', () => onAddWord(trimmed), 'The word could not be added, so please try again.').then((saved) => {
+      if (!saved) setNewWordText((typed) => typed || trimmed);
+    });
   };
 
   const pct = computeProgressPercent(words, stats, learningProgress);
@@ -185,6 +196,7 @@ export function WordListDetail({
             Add
           </button>
         </div>
+        {line('add')}
 
         {/* Word list */}
         {words.length === 0 ? (
@@ -198,60 +210,62 @@ export function WordListDetail({
               const isEditing = editingWordId === word.id;
 
               return (
-                <div
-                  key={word.id}
-                  className="bg-sf-surface rounded-lg border border-sf-border px-4 py-3 flex items-center gap-3 hover:border-sf-border-strong transition-all"
-                >
-                  {isEditing ? (
-                    <>
-                      <input
-                        type="text"
-                        value={editText}
-                        onChange={(e) => setEditText(e.target.value)}
-                        onKeyDown={(e) => {
-                          if (e.key === 'Enter') saveEdit();
-                          if (e.key === 'Escape') cancelEdit();
-                        }}
-                        className="flex-1 min-w-0 px-2 py-1 rounded bg-sf-bg border border-sf-primary text-sf-heading text-sm focus:outline-none"
-                        autoFocus
-                      />
-                      <button
-                        onClick={saveEdit}
-                        className="sf-tap-both p-1.5 rounded text-green-600 hover:bg-green-500/10 transition-colors"
-                        aria-label="Save"
-                      >
-                        <CheckIcon />
-                      </button>
-                      <button
-                        onClick={cancelEdit}
-                        className="sf-tap-both p-1.5 rounded text-sf-muted hover:bg-sf-surface-hover transition-colors"
-                        aria-label="Cancel"
-                      >
-                        <CloseIcon />
-                      </button>
-                    </>
-                  ) : (
-                    <>
-                      <span className={`w-2 h-2 rounded-full flex-shrink-0 ${getBucketDot(bucket)}`} />
-                      <button
-                        onClick={() => startEditing(word)}
-                        className="sf-tap-high flex-1 min-w-0 break-words text-left text-sf-heading text-sm hover:text-sf-secondary transition-colors"
-                        aria-label={`Edit word: ${word.text}`}
-                      >
-                        {word.text}
-                      </button>
-                      <span className={`text-[10px] px-2 py-0.5 rounded-full ${getBucketStyle(bucket)}`}>
-                        {bucket}
-                      </span>
-                      <button
-                        onClick={() => setConfirmDeleteId(word.id)}
-                        className="sf-tap-both p-1.5 rounded text-sf-muted hover:text-red-500 hover:bg-red-500/10 transition-colors"
-                        aria-label={`Delete ${word.text}`}
-                      >
-                        <TrashIcon />
-                      </button>
-                    </>
-                  )}
+                <div key={word.id}>
+                  <div
+                    className="bg-sf-surface rounded-lg border border-sf-border px-4 py-3 flex items-center gap-3 hover:border-sf-border-strong transition-all"
+                  >
+                    {isEditing ? (
+                      <>
+                        <input
+                          type="text"
+                          value={editText}
+                          onChange={(e) => setEditText(e.target.value)}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter') saveEdit();
+                            if (e.key === 'Escape') cancelEdit();
+                          }}
+                          className="flex-1 min-w-0 px-2 py-1 rounded bg-sf-bg border border-sf-primary text-sf-heading text-sm focus:outline-none"
+                          autoFocus
+                        />
+                        <button
+                          onClick={saveEdit}
+                          className="sf-tap-both p-1.5 rounded text-green-600 hover:bg-green-500/10 transition-colors"
+                          aria-label="Save"
+                        >
+                          <CheckIcon />
+                        </button>
+                        <button
+                          onClick={cancelEdit}
+                          className="sf-tap-both p-1.5 rounded text-sf-muted hover:bg-sf-surface-hover transition-colors"
+                          aria-label="Cancel"
+                        >
+                          <CloseIcon />
+                        </button>
+                      </>
+                    ) : (
+                      <>
+                        <span className={`w-2 h-2 rounded-full flex-shrink-0 ${getBucketDot(bucket)}`} />
+                        <button
+                          onClick={() => startEditing(word)}
+                          className="sf-tap-high flex-1 min-w-0 break-words text-left text-sf-heading text-sm hover:text-sf-secondary transition-colors"
+                          aria-label={`Edit word: ${word.text}`}
+                        >
+                          {word.text}
+                        </button>
+                        <span className={`text-[10px] px-2 py-0.5 rounded-full ${getBucketStyle(bucket)}`}>
+                          {bucket}
+                        </span>
+                        <button
+                          onClick={() => setConfirmDeleteId(word.id)}
+                          className="sf-tap-both p-1.5 rounded text-sf-muted hover:text-red-500 hover:bg-red-500/10 transition-colors"
+                          aria-label={`Delete ${word.text}`}
+                        >
+                          <TrashIcon />
+                        </button>
+                      </>
+                    )}
+                  </div>
+                  {line(word.id)}
                 </div>
               );
             })}
@@ -286,7 +300,8 @@ export function WordListDetail({
               </button>
               <button
                 onClick={() => {
-                  onDeleteWord(confirmDeleteId);
+                  const wordId = confirmDeleteId;
+                  void tell(wordId, () => onDeleteWord(wordId), 'The word could not be deleted, so please try again.');
                   setConfirmDeleteId(null);
                 }}
                 className={`sf-tap-high px-4 py-2 rounded-lg text-sm font-bold text-white bg-red-500 hover:bg-red-600 transition-colors`}

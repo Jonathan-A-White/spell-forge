@@ -12,6 +12,7 @@ import { dayToDate } from '../core/calendar-day';
 import { addWordsToList, cleanWordText, normalizeWords } from '../features/word-lists/add-words';
 import { forgetSettledPhotoImports } from '../features/word-lists/photo-import';
 import type { QrWordListPayload } from '../features/word-lists/qr-codec';
+import { afterSaved, orUndo } from './after-write';
 import { eventBus } from './services';
 import type { Learner } from './use-learner';
 import type { ViewId } from './worlds';
@@ -59,51 +60,67 @@ export function useLists(learner: Learner, setView: (view: ViewId) => void) {
   const [practiceWordFilter, setPracticeWordFilter] = useState<Set<string> | null>(null);
   const [selectedWordId, setSelectedWordId] = useState<string | null>(null);
 
+  // Every handle* below rejects when what he asked for was not saved, and the screen that asked says so (mw-r3lxnc9.53). The lists are
+  // read again either way, so the screen shows what is saved.
+  const thenShow = useCallback(
+    async <T,>(write: () => Promise<T>): Promise<T> => {
+      try {
+        return await write();
+      } finally {
+        await afterSaved(refreshListData);
+      }
+    },
+    [refreshListData],
+  );
+
   const handleSaveList = useCallback(
     async (name: string, words: string[], testDate: Date | null, _source?: string, language?: string) => {
       if (!activeProfile) return;
 
-      if (editingList) {
-        // Update existing list metadata (include language if provided)
-        await wordListRepo.update(editingList.id, { name, testDate, ...(language ? { language } : {}) });
+      await thenShow(async () => {
+        if (editingList) {
+          // Update existing list metadata (include language if provided)
+          await wordListRepo.update(editingList.id, { name, testDate, ...(language ? { language } : {}) });
 
-        // Diff words: remove deleted, add new, keep existing
-        const existingWords = await wordRepo.getByListId(editingList.id);
-        const newTexts = new Set(words);
+          // Diff words: remove deleted, add new, keep existing
+          const existingWords = await wordRepo.getByListId(editingList.id);
+          const newTexts = new Set(words);
 
-        // Delete words that were removed
-        for (const existing of existingWords) {
-          if (!newTexts.has(existing.text)) {
-            await wordRepo.delete(existing.id);
+          // Delete words that were removed
+          for (const existing of existingWords) {
+            if (!newTexts.has(existing.text)) {
+              await wordRepo.delete(existing.id);
+            }
           }
+
+          // Add words that are new
+          await addWordsToList({ listId: editingList.id, profileId: activeProfile.id, words });
+          // Saving ends a photo import's 'Read on this device' note.
+          await afterSaved(() => forgetSettledPhotoImports(editingList.id));
+        } else {
+          // Create new list
+          const list = await wordListRepo.create({
+            profileId: activeProfile.id,
+            name,
+            language: language ?? 'en',
+            testDate,
+            createdAt: new Date(),
+            source: 'manual',
+            active: true,
+            archived: false,
+          });
+
+          await orUndo(
+            () => addWordsToList({ listId: list.id, profileId: activeProfile.id, words }),
+            () => wordListRepo.delete(list.id),
+          );
         }
+      });
 
-        // Add words that are new
-        await addWordsToList({ listId: editingList.id, profileId: activeProfile.id, words });
-        // Saving ends a photo import's 'Read on this device' note.
-        await forgetSettledPhotoImports(editingList.id);
-
-        setEditingList(null);
-      } else {
-        // Create new list
-        const list = await wordListRepo.create({
-          profileId: activeProfile.id,
-          name,
-          language: language ?? 'en',
-          testDate,
-          createdAt: new Date(),
-          source: 'manual',
-          active: true,
-          archived: false,
-        });
-
-        await addWordsToList({ listId: list.id, profileId: activeProfile.id, words });
-      }
-
-      await refreshListData();
+      setEditingList(null);
       setView('word-lists');
     },
-    [activeProfile, editingList, refreshListData, setView],
+    [activeProfile, editingList, thenShow, setView],
   );
 
   // The editor's first photo for a new list: the list is saved with no words, and the editor goes on editing it.
@@ -121,7 +138,7 @@ export function useLists(learner: Learner, setView: (view: ViewId) => void) {
         archived: false,
       });
       setEditingList(list);
-      await refreshListData();
+      await afterSaved(refreshListData);
       return list;
     },
     [activeProfile, refreshListData],
@@ -129,70 +146,71 @@ export function useLists(learner: Learner, setView: (view: ViewId) => void) {
 
   const handleDeleteList = useCallback(
     async (listId: string) => {
-      await wordListRepo.delete(listId);
-      await refreshListData();
+      await thenShow(() => wordListRepo.delete(listId));
     },
-    [refreshListData],
+    [thenShow],
   );
 
   const handleQrImport = useCallback(
     async (payload: QrWordListPayload) => {
       if (!activeProfile) return;
 
-      // Check for an existing list with the same name to prevent duplicates
-      const existingLists = await wordListRepo.getByProfileId(activeProfile.id);
-      const duplicate = existingLists.find(
-        (l) => !l.archived && l.name.trim().toLowerCase() === payload.n.trim().toLowerCase(),
-      );
+      await thenShow(async () => {
+        // Check for an existing list with the same name to prevent duplicates
+        const existingLists = await wordListRepo.getByProfileId(activeProfile.id);
+        const duplicate = existingLists.find(
+          (l) => !l.archived && l.name.trim().toLowerCase() === payload.n.trim().toLowerCase(),
+        );
 
-      if (duplicate) {
-        // List already exists — just make sure it's active and navigate to it
-        if (!duplicate.active) {
-          await wordListRepo.update(duplicate.id, { active: true });
+        if (duplicate) {
+          // List already exists — just make sure it's active
+          if (!duplicate.active) {
+            await wordListRepo.update(duplicate.id, { active: true });
+          }
+          return;
         }
-        await refreshListData();
-        setView('word-lists');
-        return;
-      }
 
-      const testDate = payload.t ? dayToDate(payload.t) : null;
-      const list = await wordListRepo.create({
-        profileId: activeProfile.id,
-        name: payload.n,
-        language: 'en',
-        testDate,
-        createdAt: new Date(),
-        source: 'import',
-        active: true,
-        archived: false,
+        const testDate = payload.t ? dayToDate(payload.t) : null;
+        const list = await wordListRepo.create({
+          profileId: activeProfile.id,
+          name: payload.n,
+          language: 'en',
+          testDate,
+          createdAt: new Date(),
+          source: 'import',
+          active: true,
+          archived: false,
+        });
+
+        // A half list would be taken for the whole one the next time: its name is what is matched.
+        await orUndo(
+          async () => {
+            for (const wordText of normalizeWords(payload.w)) {
+              const word = newWord(activeProfile.id, list.id, wordText);
+              await wordRepo.create(word);
+              await statsRepo.create(newStats(activeProfile.id, word.id));
+            }
+          },
+          () => wordListRepo.delete(list.id),
+        );
       });
-
-      for (const wordText of normalizeWords(payload.w)) {
-        const word = newWord(activeProfile.id, list.id, wordText);
-        await wordRepo.create(word);
-        await statsRepo.create(newStats(activeProfile.id, word.id));
-      }
-
-      await refreshListData();
       setView('word-lists');
     },
-    [activeProfile, refreshListData, setView],
+    [activeProfile, thenShow, setView],
   );
 
   const handleArchiveList = useCallback(
     async (listId: string) => {
-      await wordListRepo.archive(listId);
-      await refreshListData();
+      await thenShow(() => wordListRepo.archive(listId));
     },
-    [refreshListData],
+    [thenShow],
   );
 
   const handleUnarchiveList = useCallback(
     async (listId: string) => {
-      await wordListRepo.unarchive(listId);
-      await refreshListData();
+      await thenShow(() => wordListRepo.unarchive(listId));
     },
-    [refreshListData],
+    [thenShow],
   );
 
   const handleSaveTestResults = useCallback(
@@ -204,74 +222,86 @@ export function useLists(learner: Learner, setView: (view: ViewId) => void) {
         : 0;
       const finalPercent = overridePercent ?? calculatedPercent;
 
-      const testResult = await testResultRepo.create({
-        wordListId: viewingList.id,
-        profileId: activeProfile.id,
-        testDate: viewingList.testDate ?? new Date(),
-        recordedAt: new Date(),
-        wordResults,
-        calculatedPercent,
-        overridePercent,
-        finalPercent,
+      const testResult = await thenShow(async () => {
+        const result = await testResultRepo.create({
+          wordListId: viewingList.id,
+          profileId: activeProfile.id,
+          testDate: viewingList.testDate ?? new Date(),
+          recordedAt: new Date(),
+          wordResults,
+          calculatedPercent,
+          overridePercent,
+          finalPercent,
+        });
+
+        // The result and the demotions go back when the rest fails, so a second try does not count the test twice.
+        const demoted: WordStats[] = [];
+        await orUndo(
+          async () => {
+            // Demote words that were wrong on the test
+            const wrongWordIds = wordResults.filter((w) => !w.correct).map((w) => w.wordId);
+            for (const wordId of wrongWordIds) {
+              const stats = allStats.find((s) => s.wordId === wordId);
+              if (stats) {
+                const demotion = computeTestDemotion(stats);
+                if (demotion) {
+                  await statsRepo.update(stats.id, demotion);
+                  demoted.push(stats);
+                }
+              }
+            }
+
+            // Archive the list automatically after recording results past test date
+            const now = new Date();
+            now.setHours(0, 0, 0, 0);
+            const testDateNorm = viewingList.testDate ? new Date(viewingList.testDate) : null;
+            if (testDateNorm) testDateNorm.setHours(0, 0, 0, 0);
+            if (testDateNorm && testDateNorm.getTime() < now.getTime()) {
+              await wordListRepo.archive(viewingList.id);
+            }
+          },
+          async () => {
+            for (const before of demoted) await statsRepo.update(before.id, before);
+            await testResultRepo.delete(result.id);
+          },
+        );
+        return result;
       });
 
-      // Demote words that were wrong on the test
-      const wrongWordIds = wordResults.filter((w) => !w.correct).map((w) => w.wordId);
-      for (const wordId of wrongWordIds) {
-        const stats = allStats.find((s) => s.wordId === wordId);
-        if (stats) {
-          const demotion = computeTestDemotion(stats);
-          if (demotion) {
-            await statsRepo.update(stats.id, demotion);
-          }
-        }
-      }
-
       eventBus.emit({ type: 'test:recorded', payload: { testResult, wordListId: viewingList.id } });
-      await refreshListData();
-
-      // Prompt to archive if past test date
-      const now = new Date();
-      now.setHours(0, 0, 0, 0);
-      const testDateNorm = viewingList.testDate ? new Date(viewingList.testDate) : null;
-      if (testDateNorm) testDateNorm.setHours(0, 0, 0, 0);
-      if (testDateNorm && testDateNorm.getTime() < now.getTime()) {
-        // Archive the list automatically after recording results past test date
-        await wordListRepo.archive(viewingList.id);
-        await refreshListData();
-      }
-
       setViewingTestResult(testResult);
       setView('test-result-detail');
     },
-    [activeProfile, viewingList, allStats, refreshListData, setView],
+    [activeProfile, viewingList, allStats, thenShow, setView],
   );
 
   const handleUpdateWord = useCallback(
     async (wordId: string, newText: string) => {
-      await wordRepo.update(wordId, { text: cleanWordText(newText) });
-      await refreshListData();
+      await thenShow(() => wordRepo.update(wordId, { text: cleanWordText(newText) }));
     },
-    [refreshListData],
+    [thenShow],
   );
 
   const handleDeleteWord = useCallback(
     async (wordId: string) => {
-      await wordRepo.delete(wordId);
-      await refreshListData();
+      await thenShow(() => wordRepo.delete(wordId));
     },
-    [refreshListData],
+    [thenShow],
   );
 
   const handleAddWordToList = useCallback(
     async (text: string) => {
       if (!activeProfile || !viewingList) return;
       const word = newWord(activeProfile.id, viewingList.id, cleanWordText(text));
-      await wordRepo.create(word);
-      await statsRepo.create(newStats(activeProfile.id, word.id));
-      await refreshListData();
+      await thenShow(async () => {
+        const stored = await wordRepo.create(word);
+        await orUndo(
+          () => statsRepo.create(newStats(activeProfile.id, word.id)),
+          () => wordRepo.delete(stored.id),
+        );
+      });
     },
-    [activeProfile, viewingList, refreshListData],
+    [activeProfile, viewingList, thenShow],
   );
 
   return {

@@ -1,8 +1,9 @@
 // src/features/word-lists/word-lists-view.tsx — Per-profile word list overview
 
-import { useState, useRef, useEffect, useCallback } from 'react';
+import { Fragment, useState, useRef, useEffect, useCallback } from 'react';
 import type { WordList, Word, WordStats, WordLearningProgress, TestResult } from '../../contracts/types';
 import { computeProgressPercent } from '../../core/mastery';
+import { useSaid } from '../said';
 import { QrShare } from './qr-share';
 import { PdfExportDialog } from './pdf-export-dialog';
 import { usePhotoImportStatus } from './photo-import';
@@ -16,9 +17,10 @@ interface WordListsViewProps {
   onAddList: () => void;
   onViewList?: (list: WordList) => void;
   onEditList: (list: WordList) => void;
-  onDeleteList: (listId: string) => void;
-  onArchiveList?: (listId: string) => void;
-  onUnarchiveList?: (listId: string) => void;
+  /** These three reject when nothing was changed. */
+  onDeleteList: (listId: string) => void | Promise<void>;
+  onArchiveList?: (listId: string) => void | Promise<void>;
+  onUnarchiveList?: (listId: string) => void | Promise<void>;
   onImportFromCamera?: () => void;
   onImportFromQr?: () => void;
   onRecordTestResults?: (list: WordList) => void;
@@ -53,6 +55,10 @@ export function WordListsView({
   const archivedLists = wordLists.filter((l) => l.archived);
   const [openMenuId, setOpenMenuId] = useState<string | null>(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const { tell, line } = useSaid();
+  /** Does it to this list; a failure is said by the list. */
+  const change = (listId: string, work: (id: string) => void | Promise<void>, done: string) =>
+    void tell(listId, () => work(listId), `The list could not be ${done}, so please try again.`);
   const [shareListId, setShareListId] = useState<string | null>(null);
   const [pdfExportListId, setPdfExportListId] = useState<string | null>(null);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -159,158 +165,160 @@ export function WordListsView({
                 const pct = computeProgressPercent(words, listStats, listLp);
 
                 return (
-                  <div
-                    key={list.id}
-                    className="bg-sf-surface rounded-xl border border-sf-border p-4 hover:border-sf-border-strong transition-all cursor-pointer"
-                    onClick={() => onViewList?.(list)}
-                    role="button"
-                    tabIndex={0}
-                    onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') onViewList?.(list); }}
-                  >
-                    <div className="flex items-start justify-between mb-2">
-                      <div className="min-w-0 flex-1">
-                        <p className="font-bold text-sf-heading">{list.name}</p>
-                        <p className="text-xs text-sf-muted mt-0.5">
-                          {words.length} word{words.length !== 1 ? 's' : ''}
-                          {list.testDate && (
-                            <> · Test: {new Date(list.testDate).toLocaleDateString()}</>
-                          )}
-                        </p>
-                        <PhotoImportNote listId={list.id} />
-                      </div>
-                      <div className="flex items-center gap-1.5" onClick={(e) => e.stopPropagation()}>
-                        {(() => {
-                          const tr = testResultMap.get(list.id);
-                          if (tr) {
+                  <div key={list.id}>
+                    <div
+                      className="bg-sf-surface rounded-xl border border-sf-border p-4 hover:border-sf-border-strong transition-all cursor-pointer"
+                      onClick={() => onViewList?.(list)}
+                      role="button"
+                      tabIndex={0}
+                      onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') onViewList?.(list); }}
+                    >
+                      <div className="flex items-start justify-between mb-2">
+                        <div className="min-w-0 flex-1">
+                          <p className="font-bold text-sf-heading">{list.name}</p>
+                          <p className="text-xs text-sf-muted mt-0.5">
+                            {words.length} word{words.length !== 1 ? 's' : ''}
+                            {list.testDate && (
+                              <> · Test: {new Date(list.testDate).toLocaleDateString()}</>
+                            )}
+                          </p>
+                          <PhotoImportNote listId={list.id} />
+                        </div>
+                        <div className="flex items-center gap-1.5" onClick={(e) => e.stopPropagation()}>
+                          {(() => {
+                            const tr = testResultMap.get(list.id);
+                            if (tr) {
+                              return (
+                                <span className={`text-xs font-bold px-2 py-1 rounded-full ${
+                                  tr.finalPercent >= 90 ? 'bg-green-500/20 text-green-700' :
+                                  tr.finalPercent >= 70 ? 'bg-yellow-500/20 text-yellow-700' :
+                                  'bg-red-500/20 text-red-700'
+                                }`} title={`Test score: ${tr.finalPercent}%`}>
+                                  {tr.finalPercent}%
+                                </span>
+                              );
+                            }
                             return (
                               <span className={`text-xs font-bold px-2 py-1 rounded-full ${
-                                tr.finalPercent >= 90 ? 'bg-green-500/20 text-green-700' :
-                                tr.finalPercent >= 70 ? 'bg-yellow-500/20 text-yellow-700' :
-                                'bg-red-500/20 text-red-700'
-                              }`} title={`Test score: ${tr.finalPercent}%`}>
-                                {tr.finalPercent}%
+                                pct >= 90 ? 'bg-green-500/20 text-green-700' :
+                                pct >= 50 ? 'bg-yellow-500/20 text-yellow-700' :
+                                'bg-sf-track text-sf-muted'
+                              }`}>
+                                {pct}%
                               </span>
                             );
-                          }
-                          return (
-                            <span className={`text-xs font-bold px-2 py-1 rounded-full ${
-                              pct >= 90 ? 'bg-green-500/20 text-green-700' :
-                              pct >= 50 ? 'bg-yellow-500/20 text-yellow-700' :
-                              'bg-sf-track text-sf-muted'
-                            }`}>
-                              {pct}%
-                            </span>
-                          );
-                        })()}
-                        <div className="relative" ref={openMenuId === list.id ? menuRef : undefined}>
-                          <button
-                            onClick={() => setOpenMenuId(openMenuId === list.id ? null : list.id)}
-                            className="sf-tap-both p-1.5 rounded-lg text-sf-muted hover:text-sf-secondary hover:bg-sf-surface-hover transition-all"
-                            aria-label={`Actions for ${list.name}`}
-                            data-testid={`list-menu-${list.id}`}
-                          >
-                            <MoreIcon />
-                          </button>
-                          {openMenuId === list.id && (
-                            <div className="absolute right-0 top-full mt-1 w-36 bg-sf-surface border border-sf-border rounded-lg shadow-lg z-10 py-1" data-testid={`list-dropdown-${list.id}`}>
-                              <button
-                                onClick={() => { closeMenu(); setShareListId(list.id); }}
-                                className="sf-tap-high w-full text-left px-3 py-2 text-sm text-sf-heading hover:bg-sf-surface-hover transition-colors"
-                                data-testid={`share-list-${list.id}`}
-                              >
-                                Share QR
-                              </button>
-                              <button
-                                onClick={() => { closeMenu(); setPdfExportListId(list.id); }}
-                                className="sf-tap-high w-full text-left px-3 py-2 text-sm text-sf-heading hover:bg-sf-surface-hover transition-colors"
-                                data-testid={`pdf-export-${list.id}`}
-                              >
-                                Print PDF
-                              </button>
-                              {(() => {
-                                const existingResult = testResultMap.get(list.id);
-                                const canRecord = onRecordTestResults && !existingResult && list.testDate &&
-                                  new Date(list.testDate).setHours(0,0,0,0) <= new Date().setHours(0,0,0,0);
-                                if (canRecord) {
-                                  return (
-                                    <button
-                                      onClick={() => { closeMenu(); onRecordTestResults(list); }}
-                                      className="sf-tap-high w-full text-left px-3 py-2 text-sm text-green-600 font-medium hover:bg-sf-surface-hover transition-colors"
-                                      data-testid={`record-results-${list.id}`}
-                                    >
-                                      Record Test Results
-                                    </button>
-                                  );
-                                }
-                                if (existingResult && onViewTestResult) {
-                                  return (
-                                    <button
-                                      onClick={() => { closeMenu(); onViewTestResult(existingResult); }}
-                                      className="sf-tap-high w-full text-left px-3 py-2 text-sm text-sf-heading hover:bg-sf-surface-hover transition-colors"
-                                      data-testid={`view-results-${list.id}`}
-                                    >
-                                      View Test Results
-                                    </button>
-                                  );
-                                }
-                                return null;
-                              })()}
-                              <button
-                                onClick={() => { closeMenu(); onEditList(list); }}
-                                className="sf-tap-high w-full text-left px-3 py-2 text-sm text-sf-heading hover:bg-sf-surface-hover transition-colors"
-                                data-testid={`edit-list-${list.id}`}
-                              >
-                                Edit
-                              </button>
-                              {onArchiveList && (
+                          })()}
+                          <div className="relative" ref={openMenuId === list.id ? menuRef : undefined}>
+                            <button
+                              onClick={() => setOpenMenuId(openMenuId === list.id ? null : list.id)}
+                              className="sf-tap-both p-1.5 rounded-lg text-sf-muted hover:text-sf-secondary hover:bg-sf-surface-hover transition-all"
+                              aria-label={`Actions for ${list.name}`}
+                              data-testid={`list-menu-${list.id}`}
+                            >
+                              <MoreIcon />
+                            </button>
+                            {openMenuId === list.id && (
+                              <div className="absolute right-0 top-full mt-1 w-36 bg-sf-surface border border-sf-border rounded-lg shadow-lg z-10 py-1" data-testid={`list-dropdown-${list.id}`}>
                                 <button
-                                  onClick={() => { closeMenu(); onArchiveList(list.id); }}
+                                  onClick={() => { closeMenu(); setShareListId(list.id); }}
                                   className="sf-tap-high w-full text-left px-3 py-2 text-sm text-sf-heading hover:bg-sf-surface-hover transition-colors"
-                                  data-testid={`archive-list-${list.id}`}
+                                  data-testid={`share-list-${list.id}`}
                                 >
-                                  Archive
+                                  Share QR
                                 </button>
-                              )}
-                              <button
-                                onClick={() => { closeMenu(); setConfirmDeleteId(list.id); }}
-                                className="sf-tap-high w-full text-left px-3 py-2 text-sm text-red-500 hover:bg-sf-surface-hover transition-colors"
-                                data-testid={`delete-list-${list.id}`}
-                              >
-                                Delete
-                              </button>
-                            </div>
-                          )}
+                                <button
+                                  onClick={() => { closeMenu(); setPdfExportListId(list.id); }}
+                                  className="sf-tap-high w-full text-left px-3 py-2 text-sm text-sf-heading hover:bg-sf-surface-hover transition-colors"
+                                  data-testid={`pdf-export-${list.id}`}
+                                >
+                                  Print PDF
+                                </button>
+                                {(() => {
+                                  const existingResult = testResultMap.get(list.id);
+                                  const canRecord = onRecordTestResults && !existingResult && list.testDate &&
+                                    new Date(list.testDate).setHours(0,0,0,0) <= new Date().setHours(0,0,0,0);
+                                  if (canRecord) {
+                                    return (
+                                      <button
+                                        onClick={() => { closeMenu(); onRecordTestResults(list); }}
+                                        className="sf-tap-high w-full text-left px-3 py-2 text-sm text-green-600 font-medium hover:bg-sf-surface-hover transition-colors"
+                                        data-testid={`record-results-${list.id}`}
+                                      >
+                                        Record Test Results
+                                      </button>
+                                    );
+                                  }
+                                  if (existingResult && onViewTestResult) {
+                                    return (
+                                      <button
+                                        onClick={() => { closeMenu(); onViewTestResult(existingResult); }}
+                                        className="sf-tap-high w-full text-left px-3 py-2 text-sm text-sf-heading hover:bg-sf-surface-hover transition-colors"
+                                        data-testid={`view-results-${list.id}`}
+                                      >
+                                        View Test Results
+                                      </button>
+                                    );
+                                  }
+                                  return null;
+                                })()}
+                                <button
+                                  onClick={() => { closeMenu(); onEditList(list); }}
+                                  className="sf-tap-high w-full text-left px-3 py-2 text-sm text-sf-heading hover:bg-sf-surface-hover transition-colors"
+                                  data-testid={`edit-list-${list.id}`}
+                                >
+                                  Edit
+                                </button>
+                                {onArchiveList && (
+                                  <button
+                                    onClick={() => { closeMenu(); change(list.id, onArchiveList, 'archived'); }}
+                                    className="sf-tap-high w-full text-left px-3 py-2 text-sm text-sf-heading hover:bg-sf-surface-hover transition-colors"
+                                    data-testid={`archive-list-${list.id}`}
+                                  >
+                                    Archive
+                                  </button>
+                                )}
+                                <button
+                                  onClick={() => { closeMenu(); setConfirmDeleteId(list.id); }}
+                                  className="sf-tap-high w-full text-left px-3 py-2 text-sm text-red-500 hover:bg-sf-surface-hover transition-colors"
+                                  data-testid={`delete-list-${list.id}`}
+                                >
+                                  Delete
+                                </button>
+                              </div>
+                            )}
+                          </div>
                         </div>
                       </div>
-                    </div>
-                    {/* Progress bar */}
-                    <div className="w-full bg-sf-track rounded-full h-2">
-                      <div
-                        className="bg-gradient-to-r from-sf-primary to-sf-track-fill h-2 rounded-full transition-all"
-                        style={{ width: `${pct}%` }}
-                      />
-                    </div>
-                    {/* Word preview */}
-                    {words.length > 0 && (
-                      <div className="flex flex-wrap gap-1.5 mt-3">
-                        {words.slice(0, 8).map((w) => {
-                          const bucket = getWordCategory(w.id, statsMap, learningMap);
-                          return (
-                            <span
-                              key={w.id}
-                              className={`text-xs px-2 py-0.5 rounded-full ${getBucketStyle(bucket)}`}
-                            >
-                              {w.text}
-                            </span>
-                          );
-                        })}
-                        {words.length > 8 && (
-                          <span className="text-xs text-sf-muted px-2 py-0.5">
-                            +{words.length - 8} more
-                          </span>
-                        )}
+                      {/* Progress bar */}
+                      <div className="w-full bg-sf-track rounded-full h-2">
+                        <div
+                          className="bg-gradient-to-r from-sf-primary to-sf-track-fill h-2 rounded-full transition-all"
+                          style={{ width: `${pct}%` }}
+                        />
                       </div>
-                    )}
+                      {/* Word preview */}
+                      {words.length > 0 && (
+                        <div className="flex flex-wrap gap-1.5 mt-3">
+                          {words.slice(0, 8).map((w) => {
+                            const bucket = getWordCategory(w.id, statsMap, learningMap);
+                            return (
+                              <span
+                                key={w.id}
+                                className={`text-xs px-2 py-0.5 rounded-full ${getBucketStyle(bucket)}`}
+                              >
+                                {w.text}
+                              </span>
+                            );
+                          })}
+                          {words.length > 8 && (
+                            <span className="text-xs text-sf-muted px-2 py-0.5">
+                              +{words.length - 8} more
+                            </span>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                    {line(list.id)}
                   </div>
                 );
               })}
@@ -323,6 +331,7 @@ export function WordListsView({
             <h2 className="text-sm font-bold text-sf-muted uppercase tracking-wider mb-3">
               Archived
             </h2>
+            {archivedLists.map((list) => <Fragment key={list.id}>{line(list.id)}</Fragment>)}
             <div className="space-y-2 opacity-60">
               {archivedLists.map((list) => {
                 const words = allWords.filter((w) => w.listId === list.id);
@@ -371,7 +380,7 @@ export function WordListsView({
                             })()}
                             {onUnarchiveList && (
                               <button
-                                onClick={() => { closeMenu(); onUnarchiveList(list.id); }}
+                                onClick={() => { closeMenu(); change(list.id, onUnarchiveList, 'unarchived'); }}
                                 className="sf-tap-high w-full text-left px-3 py-2 text-sm text-sf-heading hover:bg-sf-surface-hover transition-colors"
                                 data-testid={`unarchive-list-${list.id}`}
                               >
@@ -444,7 +453,7 @@ export function WordListsView({
               </button>
               <button
                 onClick={() => {
-                  onDeleteList(confirmDeleteId);
+                  change(confirmDeleteId, onDeleteList, 'deleted');
                   setConfirmDeleteId(null);
                 }}
                 className="sf-tap-high px-4 py-2 rounded-lg text-sm font-bold text-white bg-red-500 hover:bg-red-600 transition-colors"

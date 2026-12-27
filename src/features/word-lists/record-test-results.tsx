@@ -4,11 +4,13 @@ import { useState } from 'react';
 import type { Word, WordList, TestWordResult } from '../../contracts/types';
 import { FormDoor, type FormTutor } from '../tutor/form-door';
 import { TEST_RESULTS_FORM, saveTestResultsCommand } from '../tutor/form-commands';
+import { useSaid } from '../said';
 
 interface RecordTestResultsProps {
   list: WordList;
   words: Word[];
-  onSave: (wordResults: TestWordResult[], overridePercent: number | null) => void;
+  /** Rejects when the results were not saved. */
+  onSave: (wordResults: TestWordResult[], overridePercent: number | null) => void | Promise<void>;
   onCancel: () => void;
   /** Offers 'Let the tutor do it' for the teacher's grade (the marks on each word stay by hand); Send saves as Save Results does. No door when absent. */
   tutor?: FormTutor;
@@ -28,6 +30,7 @@ export function RecordTestResults({
   const [useOverride, setUseOverride] = useState(false);
   const [overrideValue, setOverrideValue] = useState('');
   const [showConfirm, setShowConfirm] = useState(false);
+  const { tell, line } = useSaid();
 
   const markedCount = Array.from(results.values()).filter((v) => v !== null).length;
   const correctCount = Array.from(results.values()).filter((v) => v === true).length;
@@ -67,7 +70,7 @@ export function RecordTestResults({
       word: w.text,
       correct: results.get(w.id) === true,
     }));
-    onSave(wordResults, override);
+    return tell('save', () => onSave(wordResults, override), 'The test results could not be saved, so please try again.');
   };
 
   const handleSave = () => {
@@ -75,7 +78,7 @@ export function RecordTestResults({
       ? Math.min(100, Math.max(0, parseInt(overrideValue, 10)))
       : null;
 
-    save(isNaN(override as number) ? null : override);
+    void save(isNaN(override as number) ? null : override);
   };
 
   /** What the tutor fills in is shown in the fields as if he had typed it. */
@@ -236,6 +239,7 @@ export function RecordTestResults({
         >
           Save Results
         </button>
+        {line('save')}
       </div>
 
       {/* Confirmation dialog for unmarked words */}

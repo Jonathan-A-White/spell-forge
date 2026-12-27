@@ -2,10 +2,12 @@
 
 import { useState, useRef, useEffect, useCallback } from 'react';
 import { Html5Qrcode } from 'html5-qrcode';
+import { useSaid } from '../said';
 import { decodeQrPayload, type QrWordListPayload } from './qr-codec';
 
 interface QrImportProps {
-  onImport: (payload: QrWordListPayload) => void;
+  /** Rejects when the list was not imported. */
+  onImport: (payload: QrWordListPayload) => void | Promise<void>;
   onCancel: () => void;
   existingListNames?: string[];
 }
@@ -19,6 +21,7 @@ export function QrImport({ onImport, onCancel, existingListNames = [] }: QrImpor
   const scannerRef = useRef<Html5Qrcode | null>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const startedRef = useRef(false);
+  const { tell, line } = useSaid();
 
   const stopScanner = useCallback(async () => {
     const scanner = scannerRef.current;
@@ -194,12 +197,13 @@ export function QrImport({ onImport, onCancel, existingListNames = [] }: QrImpor
 
             <div className="flex flex-col gap-3 mt-4">
               <button
-                onClick={() => onImport(payload)}
+                onClick={() => void tell('import', () => onImport(payload), 'The list could not be imported, so please try again.')}
                 className="sf-tap-high bg-sf-primary hover:bg-sf-primary-hover text-sf-primary-text font-bold py-3 px-8 rounded-xl transition-colors shadow-md"
                 data-testid="qr-import-confirm"
               >
                 {isDuplicate ? 'Use Existing List' : `Import ${payload.w.length} Word${payload.w.length !== 1 ? 's' : ''}`}
               </button>
+              {line('import')}
               <button
                 onClick={() => { stopScanner(); onCancel(); }}
                 className="sf-tap-high text-sf-muted hover:text-sf-secondary py-2 text-sm"

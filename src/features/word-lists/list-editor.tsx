@@ -4,6 +4,7 @@ import { useState, useCallback, useEffect, useMemo, useRef } from 'react';
 import type { WordList } from '../../contracts/types';
 import { dateToDay, dayToDate } from '../../core/calendar-day';
 import { wordListRepo, wordRepo } from '../../data/repositories';
+import { useSaid } from '../said';
 import { cleanImportedList } from '../../ocr';
 import type { OcrManager } from '../../ocr';
 import { getAllLanguages, getLanguageConfig, DEFAULT_LANGUAGE } from '../../i18n/language-registry.ts';
@@ -13,15 +14,18 @@ import { normalizeWords } from './add-words';
 import { startPhotoImport, usePhotoImportStatus } from './photo-import';
 import { isDefaultListName, photoListName } from './list-name';
 
+const LIST_UNSAVED = 'The list could not be saved, so please try again.';
+
 interface ListEditorProps {
   list?: WordList | null;
   existingWords: string[];
   ocrManager?: OcrManager | null;
   /** Whose list this is; a photo import needs it. */
   profileId?: string;
-  /** Saves a new list with no words yet, so a photo has a list to fill; the editor goes on editing it. */
+  /** Saves a new list with no words yet, so a photo has a list to fill; the editor goes on editing it. Rejects when it was not saved. */
   onCreateList?: (name: string, testDate: Date | null, language: string) => Promise<WordList>;
-  onSave: (name: string, words: string[], testDate: Date | null, source?: WordList['source'], language?: string) => void;
+  /** Rejects when the list was not saved. */
+  onSave: (name: string, words: string[], testDate: Date | null, source?: WordList['source'], language?: string) => void | Promise<void>;
   onCancel: () => void;
   /** Offers 'Let the tutor do it' on the form: the tutor asks and fills the fields, and Send saves as Save does. No door when absent. */
   tutor?: FormTutor;
@@ -39,6 +43,7 @@ export function ListEditor({ list, existingWords, ocrManager, profileId, onCreat
   const [importError, setImportError] = useState('');
   const [createdList, setCreatedList] = useState<WordList | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const { tell, line } = useSaid();
 
   // The list a photo fills: this one, or the one saved for the first photo of a new list.
   const savedList = list ?? createdList;
@@ -55,8 +60,8 @@ export function ListEditor({ list, existingWords, ocrManager, profileId, onCreat
   /** The one save: the Save button and the tutor's Send both end here. */
   const submit = useCallback((saved: ListValues) => {
     const source = usedCamera ? 'camera' as const : undefined;
-    onSave(saved.name, saved.words, saved.testDate, source, saved.language);
-  }, [usedCamera, onSave]);
+    return tell('save', () => onSave(saved.name, saved.words, saved.testDate, source, saved.language), LIST_UNSAVED);
+  }, [usedCamera, onSave, tell]);
 
   const handleSave = useCallback(() => {
     let saved: ListValues;
@@ -65,7 +70,7 @@ export function ListEditor({ list, existingWords, ocrManager, profileId, onCreat
     } catch {
       return; // a List Name and at least one word are needed
     }
-    submit(saved);
+    void submit(saved);
   }, [name, wordsText, testDate, language, submit]);
 
   const saveCommand = useMemo(() => saveListCommand(submit), [submit]);
@@ -125,7 +130,12 @@ export function ListEditor({ list, existingWords, ocrManager, profileId, onCreat
       let target = savedList;
       if (!target) {
         if (!onCreateList) return;
-        target = await onCreateList(name.trim() || photoListName(new Date()), dayToDate(testDate), language);
+        let made = null as WordList | null;
+        const create = async () => {
+          made = await onCreateList(name.trim() || photoListName(new Date()), dayToDate(testDate), language);
+        };
+        if (!(await tell('save', create, LIST_UNSAVED)) || !made) return;
+        target = made;
         setCreatedList(target);
         // The field shows the name the list was saved under, so Save works once the words land.
         setName(target.name);
@@ -141,7 +151,7 @@ export function ListEditor({ list, existingWords, ocrManager, profileId, onCreat
       // Reset input so the same file can be re-selected
       input.value = '';
     }
-  }, [ocrManager, profileId, savedList, onCreateList, name, testDate, language, absorbLandedWords, absorbListName]);
+  }, [ocrManager, profileId, savedList, onCreateList, name, testDate, language, absorbLandedWords, absorbListName, tell]);
 
   // Words that land while the editor is open, once the import stops reading.
   const wasReading = useRef(false);
@@ -191,6 +201,7 @@ export function ListEditor({ list, existingWords, ocrManager, profileId, onCreat
       </div>
 
       <div className="space-y-4">
+        {line('save')}
         {tutor && (
           <FormDoor
             form={LIST_FORM}
