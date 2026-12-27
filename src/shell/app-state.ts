@@ -13,7 +13,7 @@ import { useLearner } from './use-learner';
 import { useLists } from './use-lists';
 import { useProfileActions } from './use-profile-actions';
 import { useBoot } from './use-boot';
-import { HOME_VIEW, TRANSIENT_VIEWS, openView, viewRoute, type ViewId } from './worlds';
+import { HOME_VIEW, TRANSIENT_VIEWS, VIEWS, openView, viewRoute, type ViewId } from './worlds';
 
 export function useAppState() {
   const [view, setView] = useState<ViewId>('loading');
@@ -52,9 +52,26 @@ export function useAppState() {
     };
   }, []);
 
+  // What Back and Forward may open: a screen this build has, with the choice it draws from still made (a reload drops it).
+  const { selectedWordId, viewingList, viewingTestResult } = lists;
+  const canShow = useCallback(
+    (name: string) => {
+      const entry = VIEWS.find((v) => v.id === name);
+      if (!entry || TRANSIENT_VIEWS.includes(entry.id)) return false;
+      const choices: Partial<Record<ViewId, unknown>> = {
+        'word-detail': selectedWordId,
+        'word-list-detail': viewingList,
+        'record-test-results': viewingList,
+        'test-result-detail': viewingTestResult,
+      };
+      return !(entry.id in choices) || !!choices[entry.id];
+    },
+    [selectedWordId, viewingList, viewingTestResult],
+  );
+
   // Sync view state with browser history so the OS back button
   // navigates within the app instead of closing it.
-  useBackButton(view, setView, HOME_VIEW, TRANSIENT_VIEWS as ViewId[]);
+  useBackButton(view, setView, HOME_VIEW, TRANSIENT_VIEWS as ViewId[], canShow);
 
   // Keep the place he is at, so a reopen lands there (declared after useBackButton: the entry is pushed first).
   useEffect(() => {
