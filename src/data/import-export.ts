@@ -172,7 +172,7 @@ export async function exportProfile(profileId: string): Promise<ExportPayload> {
   const words = await wordRepo.getByProfileId(profileId);
   const wordStats = await statsRepo.getByProfileId(profileId);
   const sessionLogs = await sessionRepo.getByProfileId(profileId);
-  const streakData = await streakRepo.get(profileId) ?? {
+  const streakData = await streakRepo.getStored(profileId) ?? {
     profileId,
     currentStreak: 0,
     longestStreak: 0,

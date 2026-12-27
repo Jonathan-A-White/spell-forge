@@ -64,6 +64,11 @@ function runEndingAt(last: string, countedDays: Iterable<string>): { length: num
 }
 
 export const streakRepo = {
+  /** The row as it is kept, for the backup. A screen reads `get`, which shows a broken streak as 0. */
+  async getStored(profileId: string): Promise<StreakData | null> {
+    return (await db.streaks.get(profileId)) ?? null;
+  },
+
   async get(profileId: string, now: Date = new Date()): Promise<StreakData | null> {
     const streak = await db.streaks.get(profileId);
     if (!streak) return null;

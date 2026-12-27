@@ -11,7 +11,9 @@ import {
   learningProgressRepo,
   coinRepo,
 } from '../../src/data/repositories';
-import { exportProfile, importProfile } from '../../src/data/import-export';
+import { exportProfile, importProfile, parseExportJson } from '../../src/data/import-export';
+import { createRewards } from '../../src/rewards';
+import { createEventBus } from '../../src/contracts/events';
 import type {
   Profile,
   WordList,
@@ -854,6 +856,44 @@ describe('import/export', () => {
       const profile = await profileRepo.getById(profileId);
       expect(profile).not.toBeNull();
     });
+  });
+});
+
+// A backup carries the streak as it is stored, not the 0 it is shown as after a missed weekday (mw-r3lxnc9.97).
+describe('a backup made after a missed weekday', () => {
+  const rewards = createRewards({ bus: createEventBus() });
+  let profileId: string;
+
+  /** A sitting answered at ten on that day of January 2026, paid now. */
+  const sat = (day: number) => {
+    const endedAt = new Date(2026, 0, day, 10).getTime();
+    return rewards.earn(profileId, { kind: 'sitting', subject: 'spelling', answered: 5, right: 4, startedAt: endedAt - 60_000, endedAt });
+  };
+
+  beforeEach(async () => {
+    profileId = (await profileRepo.create(makeProfileData())).id;
+    // Mon 5 to Thu 8 is the longest run (4); Thu 15, Fri 16 and Mon 19 are the newest (3). Tue 20 is not paid yet.
+    for (const day of [5, 6, 7, 8, 15, 16, 19]) await sat(day);
+  });
+
+  it('holds the streak as it is stored', async () => {
+    const { streakData } = await exportProfile(profileId);
+    expect(streakData.currentStreak).toBe(3);
+    expect(streakData.longestStreak).toBe(4);
+    expect(streakData.lastSessionDate).toEqual(new Date(2026, 0, 19, 10));
+  });
+
+  it.each(['replace', 'merge'] as const)('goes on from the stored count after a %s restore, shown as 0 until then', async (strategy) => {
+    expect((await streakRepo.get(profileId))!.currentStreak).toBe(0);
+    const file = JSON.stringify(await exportProfile(profileId));
+    await db.delete();
+    await db.open();
+    await importProfile(parseExportJson(file), strategy);
+    expect((await streakRepo.get(profileId))!.currentStreak).toBe(0);
+
+    await sat(20); // the sitting kept from the missed day
+
+    expect((await db.streaks.get(profileId))!.currentStreak).toBe(4);
   });
 });
 
