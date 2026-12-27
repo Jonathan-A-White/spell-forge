@@ -1,5 +1,12 @@
 [
   {
+    "version": "0.2.149",
+    "date": "2026-12-27",
+    "story": "mw-r3lxnc9.98",
+    "kind": "fixed",
+    "text": "A practice that runs past midnight now shows on the calendar on the day it ended, the same day the streak counts."
+  },
+  {
     "version": "0.2.148",
     "date": "2026-12-27",
     "story": "mw-r3lxnc9.97",
