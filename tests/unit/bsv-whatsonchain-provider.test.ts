@@ -1,4 +1,4 @@
-import { describe, it, expect, vi } from 'vitest';
+import { describe, it, expect, vi, afterEach } from 'vitest';
 import { WhatsOnChainProvider } from '../../src/bsv/whatsonchain-provider';
 import { ChainError } from '../../src/bsv/chain-error';
 import type { ChainConfig } from '../../src/bsv/config';
@@ -388,5 +388,72 @@ describe('WhatsOnChainProvider', () => {
     expect(caught).toBeInstanceOf(ChainError);
     expect((caught as Error).message).toContain(`/address/${address}/unspent`);
     expect((caught as Error).message).toContain('unexpected response shape');
+  });
+});
+
+describe('WhatsOnChainProvider: a server that goes silent (mw-svm3a3g)', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  const silentFetch = () => vi.fn<typeof fetch>(() => new Promise<Response>(() => {}));
+  const endlessBodyFetch = () =>
+    vi.fn<typeof fetch>(() => Promise.resolve(new Response(new ReadableStream(), { status: 200 })));
+
+  /** What `request` has ended in so far: the value it rejected with, or undefined while it is still waiting. */
+  function watch(request: Promise<unknown>): { error?: unknown } {
+    const outcome: { error?: unknown } = {};
+    request.catch((error: unknown) => {
+      outcome.error = error;
+    });
+    return outcome;
+  }
+
+  it.each([
+    ['a fetch that never answers', silentFetch],
+    ['a 200 whose body never ends', endlessBodyFetch],
+  ])('rejects a read after 30 s on %s: no status, one fetch, the signal aborted', async (_name, makeFetch) => {
+    vi.useFakeTimers();
+    const fetchFn = makeFetch();
+    const provider = new WhatsOnChainProvider(testConfig, fetchFn, noopDelay());
+
+    const outcome = watch(provider.getUtxos(address));
+    await vi.advanceTimersByTimeAsync(29_999);
+    expect(outcome.error).toBeUndefined();
+    expect(fetchFn.mock.calls[0][1]?.signal?.aborted).toBe(false);
+
+    await vi.advanceTimersByTimeAsync(1);
+    expect(outcome.error).toBeInstanceOf(ChainError);
+    expect((outcome.error as ChainError).status).toBeUndefined();
+    expect((outcome.error as Error).message).toBe('WhatsOnChain did not answer in 30 s');
+    expect(fetchFn.mock.calls[0][1]?.signal?.aborted).toBe(true);
+
+    await vi.advanceTimersByTimeAsync(120_000);
+    expect(fetchFn).toHaveBeenCalledTimes(1);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('leaves no timer pending after a request answered in time', async () => {
+    vi.useFakeTimers();
+    const fetchFn = vi.fn<typeof fetch>().mockResolvedValueOnce(jsonResponse(unspentFixture));
+    const provider = new WhatsOnChainProvider(testConfig, fetchFn, noopDelay());
+
+    await provider.getUtxos(address);
+
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('leaves no timer pending after a refused fetch, a 429 and an error reply', async () => {
+    vi.useFakeTimers();
+    const fetchFn = vi
+      .fn<typeof fetch>()
+      .mockRejectedValueOnce(new TypeError('Failed to fetch'))
+      .mockResolvedValueOnce(new Response('rate limited', { status: 429 }))
+      .mockResolvedValueOnce(new Response('boom', { status: 500 }));
+    const provider = new WhatsOnChainProvider(testConfig, fetchFn, noopDelay());
+
+    await expect(provider.getUtxos(address)).rejects.toThrow(/WhatsOnChain said 500/);
+
+    expect(vi.getTimerCount()).toBe(0);
   });
 });

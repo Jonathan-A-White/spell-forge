@@ -1,4 +1,4 @@
-import { describe, it, expect, vi } from 'vitest';
+import { describe, it, expect, vi, afterEach } from 'vitest';
 import { cleanWords, normalizeWhitespace, filterImportWords } from '../../src/ocr/utils.ts';
 import { cleanImportedList } from '../../src/ocr/import-clean.ts';
 import { DEVICE_READ_TEXT, DEVICE_READ_WORDS } from '../fixtures/ocr/unit-2-week-5-device-read';
@@ -933,6 +933,68 @@ describe('RemoteOcrProvider', () => {
     await expect(provider.extractWords(new Blob())).rejects.toThrow('500');
 
     fetchSpy.mockRestore();
+  });
+});
+
+describe('RemoteOcrProvider: a server that goes silent (mw-svm3a3g)', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  });
+
+  const silent = () => new Promise<Response>(() => {});
+  const endlessBody = () => Promise.resolve(new Response(new ReadableStream(), { status: 200 }));
+
+  it.each([
+    ['a fetch that never answers', silent],
+    ['a 200 whose body never ends', endlessBody],
+  ])('rejects after 30 s on %s, and aborts the request', async (_name, answer) => {
+    vi.useFakeTimers();
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(answer);
+    const provider = new RemoteOcrProvider('https://ocr.example.com/api');
+
+    let failure: unknown;
+    provider.extractWords(new Blob(['img'])).catch((error: unknown) => {
+      failure = error;
+    });
+    await vi.advanceTimersByTimeAsync(29_999);
+    expect(failure).toBeUndefined();
+
+    await vi.advanceTimersByTimeAsync(1);
+    expect(failure).toEqual(new Error('Remote OCR server did not answer in 30 s'));
+    expect(fetchSpy.mock.calls[0][1]?.signal?.aborted).toBe(true);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it.each([
+    ['a fetch that never answers', silent],
+    ['a 200 whose body never ends', endlessBody],
+  ])('lets the manager give the low-confidence local words after %s', async (_name, answer) => {
+    vi.useFakeTimers();
+    vi.spyOn(globalThis, 'fetch').mockImplementation(answer);
+    const local = new LocalOcrProvider(async () => ({ text: 'badge edge judge', confidence: 0.24 }));
+    const manager = new OcrManagerImpl(local, new RemoteOcrProvider('https://ocr.example.com/api'), {
+      confidenceThreshold: 0.5,
+    });
+
+    let result: unknown;
+    void manager.extractWords(new Blob(['img'])).then((read) => {
+      result = read;
+    });
+    await vi.advanceTimersByTimeAsync(30_000);
+
+    expect(result).toMatchObject({ source: 'local', words: ['badge', 'edge', 'judge'] });
+  });
+
+  it('leaves no timer pending after an answer in time', async () => {
+    vi.useFakeTimers();
+    vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
+      new Response(JSON.stringify({ text: 'apple', confidence: 0.9 }), { status: 200 }),
+    );
+
+    await new RemoteOcrProvider('https://ocr.example.com/api').extractWords(new Blob(['img']));
+
+    expect(vi.getTimerCount()).toBe(0);
   });
 });
 

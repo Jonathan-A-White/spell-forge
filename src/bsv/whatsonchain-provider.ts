@@ -18,6 +18,10 @@ const MAX_ERROR_BODY_CHARS = 200;
 // apart, regardless of source (observed live 2026-09-23, mw-0ym9.17).
 const MIN_REQUEST_SPACING_MS = 350;
 
+// How long one attempt may take, over the answer AND its body: fetch has no limit of its
+// own, so a server that takes the request and then says nothing would hold the caller for ever.
+const REQUEST_LIMIT_MS = 30_000;
+
 // WhatsOnChain's /tx/{txid}/hex index lags a few seconds behind /address/{addr}/unspent
 // after a broadcast, so a spend right after a mint or write can see a 404 on a txid whose
 // output is already spendable (observed live 2026-09-23, mw-b00z.6 and mw-b00z.12).
@@ -31,6 +35,30 @@ type FetchFn = typeof globalThis.fetch;
 type DelayFn = (ms: number) => Promise<void>;
 
 const defaultDelay: DelayFn = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/**
+ * Runs one attempt under REQUEST_LIMIT_MS. At the limit the request is aborted and this
+ * rejects with a ChainError that has no status: a broadcast may have been accepted.
+ */
+async function withinRequestLimit<T>(attempt: (signal: AbortSignal) => Promise<T>): Promise<T> {
+  const abort = new AbortController();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const limit = new Promise<never>((_resolve, reject) => {
+    timer = setTimeout(() => {
+      // Rejected before the abort, so this error wins over the fetch's own AbortError.
+      reject(new ChainError(`WhatsOnChain did not answer in ${REQUEST_LIMIT_MS / 1000} s`));
+      abort.abort();
+    }, REQUEST_LIMIT_MS);
+  });
+  try {
+    return await Promise.race([attempt(abort.signal), limit]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/** How one attempt ended, when it did not throw: with the body read, or in a way worth another try. */
+type Attempt<T> = { body: T } | { unreachable: unknown } | { rateLimited: true };
 
 interface WhatsOnChainUnspent {
   tx_hash: string;
@@ -150,8 +178,7 @@ export class WhatsOnChainProvider implements ChainProvider {
 
     for (let attempt = 1; attempt <= TX_HEX_NOT_FOUND_MAX_ATTEMPTS; attempt++) {
       try {
-        const response = await this.request(path);
-        return (await response.text()).trim();
+        return (await this.request(path, (response) => response.text())).trim();
       } catch (error) {
         const isRetryableNotFound = error instanceof ChainError && error.status === 404;
         if (!isRetryableNotFound || attempt === TX_HEX_NOT_FOUND_MAX_ATTEMPTS) throw error;
@@ -165,59 +192,63 @@ export class WhatsOnChainProvider implements ChainProvider {
 
   async broadcast(txHex: string): Promise<string> {
     await this.waitForRequestSlot();
-    const response = await this.request('/tx/raw', {
+    const reply = await this.request('/tx/raw', (response) => response.text(), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ txhex: txHex }),
     });
-    const body = (await response.text()).trim();
-    return body.replace(/^"|"$/g, '');
+    return reply.trim().replace(/^"|"$/g, '');
   }
 
   private async getJson<T>(path: string): Promise<T> {
-    const response = await this.request(path);
-    return (await response.json()) as T;
+    return this.request(path, async (response) => (await response.json()) as T);
   }
 
-  private async request(path: string, init?: RequestInit): Promise<Response> {
+  /**
+   * Sends one request and reads its body, both inside the time limit. A refused fetch and a
+   * 429 are tried again; an attempt that reached the limit is not (three would be 90 s of
+   * silence), nor is any other failure.
+   */
+  private async request<T>(path: string, read: (response: Response) => Promise<T>, init?: RequestInit): Promise<T> {
     const url = `${this.config.providerBaseUrl}${path}`;
     let retryDelayMs = INITIAL_RETRY_DELAY_MS;
 
     for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
-      let response: Response;
-      try {
-        response = await this.fetchFn(url, init);
-      } catch (error) {
-        // A rejected fetch is indistinguishable here from a 429: WhatsOnChain's rate-limit
-        // reply carries no CORS header, so a real browser sees a cross-origin network error
-        // (TypeError) rather than a status 429 (mw-0ym9.17). Retry it the same way.
-        if (attempt === MAX_ATTEMPTS) {
+      const outcome = await withinRequestLimit<Attempt<T>>(async (signal) => {
+        let response: Response;
+        try {
+          response = await this.fetchFn(url, { ...init, signal });
+        } catch (error) {
+          return { unreachable: error };
+        }
+
+        if (response.status === 429) return { rateLimited: true };
+
+        if (!response.ok) {
+          const bodyText = (await response.text()).trim().slice(0, MAX_ERROR_BODY_CHARS);
+          const suffix = bodyText ? `: ${bodyText}` : '';
+          throw new ChainError(`WhatsOnChain said ${response.status}${suffix}`, { status: response.status });
+        }
+
+        return { body: await read(response) };
+      });
+
+      if ('body' in outcome) return outcome.body;
+
+      // A rejected fetch is indistinguishable here from a 429: WhatsOnChain's rate-limit
+      // reply carries no CORS header, so a real browser sees a cross-origin network error
+      // (TypeError) rather than a status 429 (mw-0ym9.17). Retry it the same way.
+      if (attempt === MAX_ATTEMPTS) {
+        if ('unreachable' in outcome) {
           throw new ChainError(
             'Could not reach WhatsOnChain after 3 tries (offline, or rate-limited: its 429 reply carries no CORS header)',
-            { cause: error },
+            { cause: outcome.unreachable },
           );
         }
-        await this.delay(retryDelayMs);
-        retryDelayMs *= 2;
-        continue;
+        break;
       }
-
-      if (response.status === 429) {
-        if (attempt === MAX_ATTEMPTS) {
-          throw new ChainError('WhatsOnChain rate-limited the request (429) after retries');
-        }
-        await this.delay(retryDelayMs);
-        retryDelayMs *= 2;
-        continue;
-      }
-
-      if (!response.ok) {
-        const bodyText = (await response.text()).trim().slice(0, MAX_ERROR_BODY_CHARS);
-        const suffix = bodyText ? `: ${bodyText}` : '';
-        throw new ChainError(`WhatsOnChain said ${response.status}${suffix}`, { status: response.status });
-      }
-
-      return response;
+      await this.delay(retryDelayMs);
+      retryDelayMs *= 2;
     }
 
     throw new ChainError('WhatsOnChain rate-limited the request (429) after retries');
