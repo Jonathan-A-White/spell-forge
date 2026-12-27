@@ -9,8 +9,7 @@ import { Shell } from '../../src/shell/Shell';
 import { AppProvider } from '../../src/shell/app-context';
 import { useApp } from '../../src/shell/app-state';
 import { setLicenceStatus } from '../../src/shell/licence-gate';
-import { shareApp } from '../../src/shell/share-app';
-import { appLink } from '../../src/share/share-out';
+import { SharePanel } from '../../src/features/settings/share-panel';
 import { db } from '../../src/data/db';
 import { profileRepo } from '../../src/data/repositories';
 import { DEFAULT_SETTINGS } from '../../src/accessibility/defaults';
@@ -213,11 +212,12 @@ describeFeature(feature, ({ Scenario, BeforeEachScenario }) => {
       share = vi.fn().mockResolvedValue(undefined);
       vi.stubGlobal('navigator', { share, clipboard: { writeText: vi.fn() } });
     });
-    When('SpellForge shares itself', async () => {
-      expect(await shareApp()).toBe('shared');
+    When('SpellForge shares itself', () => {
+      render(createElement(SharePanel, { onBack: () => {} }));
+      fireEvent.click(screen.getByRole('button', { name: /Share via/ }));
     });
     Then("the share sheet is given the app's link", () => {
-      expect(share).toHaveBeenCalledWith(expect.objectContaining({ url: appLink() }));
+      expect(share).toHaveBeenCalledWith(expect.objectContaining({ url: 'https://kestrel.allmymind.org/' }));
     });
   });
 });

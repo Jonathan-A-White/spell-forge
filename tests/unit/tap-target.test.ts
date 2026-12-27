@@ -18,7 +18,6 @@ const SMALL_BY_DESIGN: { file: string; holds: string; button: string; why: strin
   { file: 'src/features/practice/custom-keyboard.tsx', holds: 'max-w-[10%]', button: 'a letter key', why: 'ten to a row of the keyboard' },
   { file: 'src/features/practice/custom-keyboard.tsx', holds: 'aria-label="Backspace"', button: 'Backspace', why: "a key in the keyboard's bottom letter row" },
   { file: 'src/features/practice/custom-keyboard.tsx', holds: 'aria-label="Space"', button: 'Space', why: "a key of the keyboard, the keys' height" },
-  { file: 'src/features/practice/letter-bank.tsx', holds: 'handleLetterTap', button: 'a letter tile', why: 'sized to fit all the letters in the tile grid' },
   { file: 'src/features/practice/unscramble-drag-drop.tsx', holds: 'handleTileClick', button: 'a letter tile', why: 'sized to fit all the letters in the tile grid' },
   { file: 'src/features/dashboard/practice-calendar.tsx', holds: 'aspect-square', button: 'a calendar day', why: "seven to a week of the month's grid" },
   { file: 'src/worlds/maths/playground/Playground.tsx', holds: 'playground-fact', button: 'the fact in the playground', why: '48 px and the whole width; Hear it above does the same, and a taller line pushes the board off the screen' },
