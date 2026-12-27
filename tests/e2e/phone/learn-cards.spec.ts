@@ -292,7 +292,7 @@ for (const size of [
     await button('Learn the ×2 table').click();
     await expect(fact).toHaveText('2 × 6 = 12');
     await toTheEnd(page, { misses: ['2 × 0', '2 × 2', '2 × 7', '2 × 9'] });
-    await expect(page.getByText('Good work. More tomorrow.')).toBeVisible();
+    await expect(page.getByText('Good work. That is enough for now.')).toBeVisible();
     await expect(button('More facts')).toHaveCount(0);
     await fits('the early end');
     await keepShot('tired');

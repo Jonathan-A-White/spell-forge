@@ -59,7 +59,7 @@ export const TRICKY_LINE = 'This one is tricky. It comes back another day.';
 /** Under the facts he worked on, when one of them is in for today and so is asked again. */
 export const TOMORROW_LINE = 'See if they are still there tomorrow.';
 /** The whole of what a sitting that ended early says: he was worn out. */
-export const TIRED_LINE = 'Good work. More tomorrow.';
+export const TIRED_LINE = 'Good work. That is enough for now.';
 /** After the day's last sitting of new facts. */
 export const ALL_TODAY_LINE = 'That is all the new facts for today.';
 /** What the tick on a fact at the end means, for a screen reader. */
@@ -175,7 +175,7 @@ function stillLearning({ facts }: Meets, now: number): string[] {
 
 /**
  * The facts (by key) the next sitting teaches, `atOnceNext` of them: first those already begun (lost, put down or left; one put down only from the next day), then those of the table he
- * does not know, unlike each other and unlike those still being learned and `before`, which it passes by.
+ * does not know, unlike each other and unlike those still being learned and `before`, which it passes by. A fact begun that is too like one already taken waits for a later sitting.
  */
 export function factsToLearn(
   family: RoundsFamily,
@@ -187,8 +187,11 @@ export function factsToLearn(
   const { alikeMost } = MEET_RULES;
   const count = atOnceNext(meets, now);
   const waiting = begun(meets, now, dayOf);
+  const again: string[] = [];
   // one that slipped in this sitting's check comes before an older one begun
-  const again = [...waiting.filter((fact) => slipped.includes(fact)), ...waiting.filter((fact) => !slipped.includes(fact))].slice(0, count);
+  for (const fact of [...waiting.filter((one) => slipped.includes(one)), ...waiting.filter((one) => !slipped.includes(one))]) {
+    if (again.length < count && again.every((other) => alike(family, fact, other) <= alikeMost)) again.push(fact);
+  }
   const learning = [...new Set([...before, ...stillLearning(meets, now), ...again])];
   const fresh = pickNew(family, table, { records, marks, tableMarks, solid, learning, count: count - again.length, alikeMost }).map((row) => factKey(family, table, row));
   // pickNew takes a look-alike alone rather than nothing: with a fact begun there is something, and the look-alike waits
@@ -245,10 +248,13 @@ export function cardOf({ check, sitting }: CardRun): SittingCard {
   return check.mend ? { kind: 'mend', fact, otherWay: false } : { kind: 'ask', fact, cold: true };
 }
 
+/** Has he missed enough sure facts running to be worn out? So from that miss on, though its mend is still to tap. */
+const wornOut = ({ sureMisses }: Check): boolean => sureMisses >= MEET_RULES.tiredAt;
+
 /** The sitting once its check is over: the facts to teach, those that slipped among them, and the known ones asked in the check counted as asked. */
 function afterCheck(run: CardRun, check: Check): CardRun {
   const { family, knows, at, known, knownAsked, sureMisses } = check;
-  const tired = sureMisses >= MEET_RULES.tiredAt;
+  const tired = wornOut(check);
   const checked = run.checked ?? [];
   const slipped = checked.filter(({ right }) => !right).map(({ fact }) => fact);
   // one still there is no new fact, though what was read before the check does not know it yet
@@ -262,7 +268,7 @@ function afterCheck(run: CardRun, check: Check): CardRun {
 /** The check after its card is done. */
 function onward(run: CardRun, check: Check): CardRun {
   const [, ...rest] = check.cards;
-  if (check.sureMisses >= MEET_RULES.tiredAt || rest.length === 0) return afterCheck(run, check);
+  if (wornOut(check) || rest.length === 0) return afterCheck(run, check);
   return { ...run, check: { ...check, cards: rest, mend: false }, dealt: true };
 }
 
@@ -321,7 +327,8 @@ export const moreCards = (family: RoundsFamily, knows: Knows, run: CardRun, now:
 export const cardsOver = (run: CardRun): boolean => cardOf(run).kind === 'end';
 
 /** What the sitting did, as it is kept: in its check only the known facts asked (the owed ones are kept as they are answered). */
-export const resultOf = ({ check, sitting }: CardRun): SittingResult => (check ? { tired: false, facts: [], known: [...check.knownAsked] } : sittingResult(sitting));
+export const resultOf = ({ check, sitting }: CardRun): SittingResult =>
+  check ? { tired: wornOut(check), facts: [], known: [...check.knownAsked] } : sittingResult(sitting);
 
 /** What the phone checked between two states of a run: the fact, whether it was asked cold, and whether it was owed a check; null when the card was no asking. */
 export function answerOf(before: CardRun, after: CardRun): (Answer & { cold: boolean; owed: boolean }) | null {

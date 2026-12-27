@@ -296,7 +296,7 @@ for (const size of [
       }
       expect(showMes, 'the sitting ends early').toBeLessThan(8);
     }
-    await expect(over).toContainText('Good work. More tomorrow.');
+    await expect(over).toContainText('Good work. That is enough for now.');
     await expect(named(page, 'More facts')).toHaveCount(0);
     await fits(page, 'the early end');
     await keep('early-end');

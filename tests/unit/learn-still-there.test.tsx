@@ -307,7 +307,7 @@ describe('AC3: one that slipped', () => {
     // every asking missed: the fact he knows first, then the check, then the next fact he knows: two sure ones running end it
     const shown = await play(() => true);
     expect(shown.map((card) => card.kind)).toEqual(['ask', 'mend', 'ask', 'mend', 'ask', 'mend']);
-    expect(screen.getByTestId('learn-over')).toHaveTextContent('Good work. More tomorrow.');
+    expect(screen.getByTestId('learn-over')).toHaveTextContent('Good work. That is enough for now.');
     expect(screen.getByTestId('learn-over').textContent).not.toMatch(/still there|came back/);
     await waitFor(() => expect(paid.some((earning) => earning.kind === 'sitting')).toBe(true));
     expect((await facts.load()).facts).toEqual(records);

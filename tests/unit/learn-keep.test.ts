@@ -388,3 +388,92 @@ describe('mw-r3lxnc9.61: a fact taken as known that he misses is taught from the
     expect((await meets.load()).facts['1x3']).toMatchObject({ meetings: [], before: 0 });
   });
 });
+
+describe('mw-r3lxnc9.87: a check left on the mend of a sure miss', () => {
+  const owedFacts = ['3x6', '3x7', '3x8'];
+  const oweCheck = (): Meets => ({
+    ...emptyMeets(),
+    facts: Object.fromEntries(owedFacts.map((fact) => [fact, { meetings: [{ at: NOW - DAY, way: 'coins' as const, asks: 3, misses: 0, in: true }], before: 0 }])),
+  });
+
+  /** Records at know it: the two of the file, and those given. */
+  const knowing = (...more: string[]): FactsKept['facts'] => ({
+    ...records,
+    ...Object.fromEntries(more.map((fact, i) => [fact, { last: [true], review: nextReview(undefined, true, NOW - 2 * DAY + i) }])),
+  });
+
+  /** Plays the check of three owed facts, missing what `missed` says, and leaves it on the mend of the `nth` miss of a fact with a record. */
+  async function leaveOnMend(had: FactsKept['facts'], missed: (fact: string) => boolean, nth: number) {
+    facts = memoryFactStore({ facts: had, times: {} });
+    meets = memoryMeetStore(oweCheck());
+    const keeper = sittingKeeper(stores());
+    let run = startCards(TIMES, knows({ records: had, meets: await meets.load() }), NOW)!;
+    let sure = 0;
+    for (let taps = 0; taps < 30; taps += 1) {
+      const card = cardOf(run);
+      if (card.kind !== 'ask' && card.kind !== 'mend') break;
+      if (card.kind === 'mend' && card.fact in had && ++sure === nth) break;
+      const next = tapCard(run, card.kind === 'mend' ? 'mended' : missed(card.fact) ? 'miss' : 'right');
+      const answer = answerOf(run, next);
+      if (answer?.owed) keeper.checked(answer, NOW);
+      else if (answer) keeper.answered(answer, NOW);
+      run = next;
+    }
+    expect(cardOf(run).kind).toBe('mend');
+    const result = resultOf(run);
+    await keeper.over({ ...result, left: true }, NOW);
+    return result;
+  }
+
+  it('on the second sure miss he is worn out: the records are unchanged and no missed fact is kept', async () => {
+    // every known fact he can be asked has a record, so that two sure ones stand next to each other; the owed one between them is missed too
+    const had = knowing('0x3', '1x3', '2x3');
+    const result = await leaveOnMend(had, () => true, 2);
+    expect(result.known.filter(({ right }) => !right)).toHaveLength(2);
+    expect(result.tired).toBe(true);
+    expect((await facts.load()).facts).toEqual(had);
+    expect(Object.values((await meets.load()).facts).filter((one) => one?.missed !== undefined)).toEqual([]);
+  });
+
+  it('on the first sure miss what he missed is kept', async () => {
+    // 0 x 3 is probably known and has no record; the second sure fact asked is missed, after it
+    const had = knowing('1x3', '2x3');
+    let asked = 0;
+    const result = await leaveOnMend(had, (fact) => fact === '0x3' || (fact in had && ++asked === 2), 1);
+    expect(result.tired).toBe(false);
+    const after = (await facts.load()).facts;
+    const [{ fact: lost }] = result.known.filter(({ fact, right }) => !right && fact in had);
+    expect(after[lost].last).toEqual([true, false]);
+    expect((await meets.load()).facts['0x3']).toMatchObject({ meetings: [], before: 0 });
+  });
+});
+
+describe('mw-r3lxnc9.88: facts already begun are kept apart from each other', () => {
+  /** Begun by being missed as ones he knows, the first given the oldest. */
+  const begunOf = (...all: string[]): Meets => ({
+    ...emptyMeets(),
+    facts: Object.fromEntries(all.map((fact, i) => [fact, { meetings: [], before: 0, missed: NOW - DAY + i }])),
+  });
+  const teach = (keptMeets: Meets, over: Partial<Knows> = {}) => factsToLearn(TIMES, knows({ meets: keptMeets, ...over }), [], NOW);
+  /** Every row of x3 marked known but those given. */
+  const allBut = (...open: number[]): Knows['marks'] => Object.fromEntries(TIMES.rows.filter((row) => !open.includes(row)).map((row) => [String(row), 'known']));
+
+  it('gives only the first of two look-alikes, and the unlike fact after them in the second place', () => {
+    expect(teach(begunOf('3x4', '3x7'), { marks: allBut() })).toEqual(['3x4']);
+    expect(teach(begunOf('3x4', '3x7', '3x9'), { marks: allBut() })).toEqual(['3x4', '3x9']);
+  });
+
+  it('gives the second place to a new fact when no other one begun is unlike', () => {
+    expect(teach(begunOf('3x4', '3x7'), { marks: allBut(9) })).toEqual(['3x4', '3x9']);
+  });
+
+  it('gives the one passed over in the next sitting', () => {
+    const kept = begunOf('3x4', '3x7');
+    const after: Meets = { ...kept, facts: { ...kept.facts, '3x4': { meetings: [{ at: NOW, way: 'coins', asks: 3, misses: 0, in: true }], before: 0 } } };
+    expect(teach(after, { marks: allBut() })).toEqual(['3x7']);
+  });
+
+  it('always gives one fact begun alone', () => {
+    expect(teach(begunOf('3x7'), { marks: allBut() })).toEqual(['3x7']);
+  });
+});
