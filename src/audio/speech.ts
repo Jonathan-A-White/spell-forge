@@ -5,7 +5,7 @@
 
 import { isSpeaking, isSupported, speak, stop, subscribe, whenDone } from 'voice-kit/speech';
 import { getLanguageConfig } from '../i18n/language-registry.ts';
-import { findVoice, normaliseLang, primaryOf, rankVoice, speechVoiceURI } from './voice.ts';
+import { findVoice, primaryOf, rankVoice, speechVoiceURI } from './voice.ts';
 
 /** Who the words (and the warm-up's blank) are, in the kit: a new one replaces the old, and the tutor's bar does not show for it. */
 export const WORD_SPEECH_KEY = 'word';
@@ -47,13 +47,6 @@ export function onVoicesChanged(callback: () => void): () => void {
   const synth = window.speechSynthesis;
   synth.addEventListener('voiceschanged', callback);
   return () => synth.removeEventListener('voiceschanged', callback);
-}
-
-/** True when the device lists a voice for this app language ('en', 'es'). */
-export function hasVoicesForLanguage(languageCode: string): boolean {
-  if (!isSupported()) return false;
-  const prefix = getLanguageConfig(languageCode).code;
-  return window.speechSynthesis.getVoices().some((v) => normaliseLang(v.lang).startsWith(prefix));
 }
 
 // ─── Warm-up ────────────────────────────────────────────────
