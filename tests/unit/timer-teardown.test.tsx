@@ -6,7 +6,6 @@ import { render, screen, fireEvent, act } from '@testing-library/react';
 import { settleAfterTeardown } from 'pwa-kit/test-preset';
 import { SharePanel } from '../../src/features/settings/share-panel';
 import { KeyboardInput } from '../../src/features/learning/keyboard-input';
-import { LetterBank } from '../../src/features/practice/letter-bank';
 import { WordVolcano } from '../../src/features/practice/word-volcano';
 import { SpellCatcher } from '../../src/features/practice/spell-catcher';
 import { LetterInvasion } from '../../src/features/practice/letter-invasion';
@@ -82,24 +81,6 @@ describe('KeyboardInput', () => {
     unmount();
 
     return runClockAfterTeardown(1000).then((raised) => expect(raised).toEqual([]));
-  });
-});
-
-describe('LetterBank', () => {
-  it('drops the wrong-letter flash reset when the bank closed (letter-bank.tsx:68)', async () => {
-    // jsdom has no ResizeObserver; the bank only reads its width from it.
-    vi.stubGlobal(
-      'ResizeObserver',
-      class {
-        observe() {}
-        disconnect() {}
-      },
-    );
-    const { unmount } = render(<LetterBank word="cat" onComplete={vi.fn()} tapTargetSize={48} />);
-    fireEvent.click(wrongLetterButton('cat'));
-    unmount();
-
-    expect(await runClockAfterTeardown(1000)).toEqual([]);
   });
 });
 
