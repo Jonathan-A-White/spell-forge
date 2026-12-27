@@ -1,11 +1,10 @@
 // src/shell/use-lists.ts: the word lists, their words and the test results: which one a screen is on, and what saving,
 // deleting, importing and recording do. The Shell's state, kept out of App.tsx.
 import { useState, useCallback } from 'react';
-import { v4 as uuidv4 } from 'uuid';
 import type { WordList, Word, WordStats, TestResult, TestWordResult } from '../contracts/types';
 import { wordListRepo } from '../data/repositories/word-list-repo';
 import { wordRepo } from '../data/repositories/word-repo';
-import { statsRepo } from '../data/repositories/stats-repo';
+import { newStats, statsRepo } from '../data/repositories/stats-repo';
 import { testResultRepo } from '../data/repositories/test-result-repo';
 import { computeTestDemotion } from '../core/spaced-rep';
 import { dayToDate } from '../core/calendar-day';
@@ -17,29 +16,9 @@ import { eventBus } from './services';
 import type { Learner } from './use-learner';
 import type { ViewId } from './worlds';
 
-/** A fresh word's stats: never asked, in the 'new' bucket. */
-function newStats(profileId: string, wordId: string): Omit<WordStats, 'id'> {
+// No id: wordRepo.create makes it, so the stored row's is the only one there is.
+function newWord(profileId: string, listId: string, text: string): Omit<Word, 'id'> {
   return {
-    wordId,
-    profileId,
-    lastAsked: null,
-    timesAsked: 0,
-    timesWrong: 0,
-    timesStruggledRight: 0,
-    timesEasyRight: 0,
-    consecutiveCorrect: 0,
-    consecutiveWrong: 0,
-    longestCorrectStreak: 0,
-    currentBucket: 'new',
-    nextReviewDate: new Date(),
-    difficultyScore: 0.5,
-    techniqueHistory: [],
-  };
-}
-
-function newWord(profileId: string, listId: string, text: string): Word {
-  return {
-    id: uuidv4(),
     listId,
     profileId,
     text,
@@ -186,9 +165,8 @@ export function useLists(learner: Learner, setView: (view: ViewId) => void) {
         await orUndo(
           async () => {
             for (const wordText of normalizeWords(payload.w)) {
-              const word = newWord(activeProfile.id, list.id, wordText);
-              await wordRepo.create(word);
-              await statsRepo.create(newStats(activeProfile.id, word.id));
+              const stored = await wordRepo.create(newWord(activeProfile.id, list.id, wordText));
+              await statsRepo.create(newStats(activeProfile.id, stored.id));
             }
           },
           () => wordListRepo.delete(list.id),
@@ -296,7 +274,7 @@ export function useLists(learner: Learner, setView: (view: ViewId) => void) {
       await thenShow(async () => {
         const stored = await wordRepo.create(word);
         await orUndo(
-          () => statsRepo.create(newStats(activeProfile.id, word.id)),
+          () => statsRepo.create(newStats(activeProfile.id, stored.id)),
           () => wordRepo.delete(stored.id),
         );
       });

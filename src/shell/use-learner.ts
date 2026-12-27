@@ -87,6 +87,10 @@ export function useLearner(setView: (view: ViewId) => void, landingRef: MutableR
     localStorage.setItem('sf-last-profile', profile.id);
 
     try {
+      // Before the stats are read: a word added before mw-r3lxnc9.105 has its row under no word's id. A mend that fails is tried
+      // at the next load.
+      await statsRepo.mendProfile(profile.id).catch(() => undefined);
+
       const [words, stats, lists, streak, lp, tr] = await Promise.all([
         wordRepo.getByProfileId(profile.id),
         statsRepo.getByProfileId(profile.id),
