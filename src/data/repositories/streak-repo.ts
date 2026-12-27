@@ -1,5 +1,6 @@
 import { db } from '../db';
 import { daysBetween } from '../../core/calendar-day';
+import { sittingDay } from '../../core/sitting-day';
 import type { StreakData, DayProgress } from '../../contracts/types';
 
 function toISODate(d: Date): string {
@@ -141,8 +142,8 @@ export const streakRepo = {
 
     for (const s of sessions) {
       if (s.endedAt && s.wordsAttempted >= 2) {
-        // the day he answered, as the streak counts it
-        const d = toISODate(s.endedAt);
+        // the day he answered, as the streak and the calendar count it
+        const d = toISODate(sittingDay(s));
         completedDates.add(d);
         sessionCountByDate.set(d, (sessionCountByDate.get(d) ?? 0) + 1);
       }

@@ -4,6 +4,7 @@ import { useState, useEffect, useMemo } from 'react';
 import { useAlive } from 'pwa-kit/alive';
 import type { SessionLog, StreakData } from '../../contracts/types';
 import { sessionRepo } from '../../data/repositories/session-repo';
+import { sittingDay } from '../../core/sitting-day';
 import { DayDetailView } from './day-detail-view';
 import { countSittings } from './sitting-counts';
 
@@ -35,7 +36,7 @@ export function PracticeCalendar({ profileId, streakData, onBack }: PracticeCale
   const sessionsByDate = useMemo(() => {
     const map = new Map<string, SessionLog[]>();
     for (const session of sessions) {
-      const date = session.startedAt instanceof Date ? session.startedAt : new Date(session.startedAt);
+      const date = sittingDay(session);
       if (isNaN(date.getTime())) continue;
       const key = toDateKey(date);
       const existing = map.get(key);
@@ -92,7 +93,7 @@ export function PracticeCalendar({ profileId, streakData, onBack }: PracticeCale
   const earliestSessionMonth = useMemo(() => {
     let earliest: Date | null = null;
     for (const session of sessions) {
-      const date = session.startedAt instanceof Date ? session.startedAt : new Date(session.startedAt);
+      const date = sittingDay(session);
       if (isNaN(date.getTime())) continue;
       if (!earliest || date < earliest) earliest = date;
     }
