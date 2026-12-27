@@ -1,5 +1,12 @@
 [
   {
+    "version": "0.2.143",
+    "date": "2026-12-27",
+    "story": "mw-r3lxnc9.90",
+    "kind": "fixed",
+    "text": "the times tables report now gives an evening round its right day, and the days to a test are no longer one too many when the clocks go back."
+  },
+  {
     "version": "0.2.142",
     "date": "2026-12-27",
     "story": "mw-r3lxnc9.89",
