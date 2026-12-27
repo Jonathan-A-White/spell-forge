@@ -35,6 +35,25 @@ export interface PlaygroundProps {
 
 type Arrival = 'before' | 'arriving' | 'done';
 
+/** The longest words a picture with dots in it can have. */
+const WIDEST_WORDS = pictureWords({ rows: MAX_SIDE, cols: MAX_SIDE });
+
+/** How wide the longest fact the board can show, '12 × 12 = 144', is in its own type sizes: measured 7.94 in the bold system face, 9.07 in OpenDyslexic. */
+const WIDEST_FACT_EM = { plain: 8.2, openDyslexic: 9.3 };
+/** How many letters that fact has, each of which also takes the letter spacing of the settings. */
+const WIDEST_FACT_LETTERS = 13;
+
+/**
+ * The fact line's type: 48 px, or smaller where the longest fact would not be one line between the window's 1rem margins. It hangs on the window and the
+ * settings only, never on the fact, so nothing moves or changes size under his finger. The em in it is the column's, whose letter spacing the line has.
+ * The box stays 48 px high whatever the type.
+ */
+function factType(): CSSProperties {
+  const face = document.documentElement.style.getPropertyValue('--sf-font-family');
+  const widest = face.includes('OpenDyslexic') ? WIDEST_FACT_EM.openDyslexic : WIDEST_FACT_EM.plain;
+  return { fontSize: `min(3rem, calc((100vw - 2rem - ${WIDEST_FACT_LETTERS} * var(--sf-letter-spacing, 0em)) / ${widest}))`, lineHeight: '3rem' };
+}
+
 const TAP: CSSProperties = { minHeight: 'var(--sf-tap-target-size)', minWidth: 'var(--sf-tap-target-size)' };
 const QUIET = 'px-4 rounded-xl border border-sf-border bg-sf-surface text-sf-text font-medium disabled:opacity-40';
 const SIDES = Array.from({ length: MAX_SIDE }, (_, i) => i + 1);
@@ -157,7 +176,7 @@ export function Playground({ fact: given, onClose, speak, doneLabel = 'Done', on
           </button>
         </div>
 
-        <button onClick={hear} data-testid="playground-fact" className="text-center text-5xl font-bold" style={{ background: 'none', border: 0 }}>
+        <button onClick={hear} data-testid="playground-fact" className="text-center font-bold whitespace-nowrap" style={{ background: 'none', border: 0, ...factType() }}>
           <span style={{ color: 'var(--sf-color-secondary)' }}>{fact.rows}</span>
           {' × '}
           <span style={{ color: 'var(--sf-color-primary)' }}>{fact.cols}</span>
@@ -166,8 +185,11 @@ export function Playground({ fact: given, onClose, speak, doneLabel = 'Done', on
             {productOf(fact)}
           </span>
         </button>
-        <p data-testid="playground-words" className="text-center text-lg text-sf-text">
-          {words}
+        {/* as high as the widest words are, unseen in the same place, so that large or wide letters that wrap them at 12 × 12 do not move the board */}
+        <p data-widest={WIDEST_WORDS} className="grid text-center text-lg text-sf-text before:invisible before:content-[attr(data-widest)] before:[grid-area:1/1]">
+          <span data-testid="playground-words" className="[grid-area:1/1]">
+            {words}
+          </span>
         </p>
         <p role="status" className="sr-only">
           {factSentence(resting)}. {restingWords}

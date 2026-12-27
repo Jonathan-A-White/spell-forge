@@ -552,3 +552,97 @@ test('"Find it in the x4 table" from a wrong 2 × 4 in Math lands on The 4 times
   await shot(page, 'playground-lookup');
   expect(pageErrors).toEqual([]);
 });
+
+/** The settings presets the fact line is measured in, and what each puts in --sf-letter-spacing. */
+const PRESET_SPACING = { 'High Visibility': '0.15em', 'Dyslexia Friendly': '0.1em' };
+
+/** A new child with ×1, ×2 and ×4 open, in a preset of Settings when one is named, on the Times tables list: its "Playground" button opens 2 × 4. */
+async function onTheTablesList(page: Page, preset?: keyof typeof PRESET_SPACING): Promise<Locator> {
+  await noTapGuard(page);
+  await page.goto('/spell-forge/');
+  await expect(page.getByRole('heading', { name: 'Welcome to Kestrel!' })).toBeVisible();
+  await page.getByPlaceholder('Enter your name').fill('Rowan');
+  await page.getByRole('button', { name: 'Next' }).click();
+  await page.getByRole('button', { name: 'Start Forging!' }).click();
+  await leaveTheDoor(page);
+  await expect(page.getByRole('heading', { name: 'Hey, Rowan!' })).toBeVisible();
+  await page.evaluate(async () => {
+    const profileId = await new Promise<string>((resolve, reject) => {
+      const open = indexedDB.open('SpellForgeDB');
+      open.onerror = () => reject(open.error);
+      open.onsuccess = () => {
+        const all = open.result.transaction('profiles').objectStore('profiles').getAll();
+        all.onerror = () => reject(all.error);
+        all.onsuccess = () => resolve((all.result[0] as { id: string }).id);
+      };
+    });
+    localStorage.setItem(`sf-maths-keep:${profileId}`, JSON.stringify({ placement: null, tries: {}, tables: [1, 2, 4] }));
+  });
+  if (preset) {
+    await fromHome(page, 'settings');
+    await page.getByRole('button', { name: new RegExp(preset) }).click();
+    await expect.poll(() => page.evaluate(() => document.documentElement.style.getPropertyValue('--sf-letter-spacing'))).toBe(PRESET_SPACING[preset]);
+    await page.getByRole('button', { name: 'Go back' }).click();
+  }
+  await fromHome(page, 'math');
+  await page.getByRole('button', { name: 'Times tables', exact: true }).click();
+  await page.getByRole('button', { name: 'See the tables' }).click();
+  return page.getByRole('button', { name: 'Playground' });
+}
+
+/** The fact line, its words' left and right, and the board's top, all from the top of the dialog's content (however far it is scrolled). */
+async function factLine(dialog: Locator) {
+  return dialog.evaluate((el) => {
+    const line = el.querySelector('[data-testid="playground-fact"]')!;
+    const words = document.createRange();
+    words.selectNodeContents(line);
+    const parts = [...words.getClientRects()];
+    const box = line.getBoundingClientRect();
+    return {
+      height: box.height,
+      top: box.top + el.scrollTop,
+      size: getComputedStyle(line).fontSize,
+      left: Math.min(...parts.map((part) => part.left)),
+      right: Math.max(...parts.map((part) => part.right)),
+      board: el.querySelector('svg[role="img"]')!.getBoundingClientRect().top + el.scrollTop,
+    };
+  });
+}
+
+for (const preset of [undefined, 'High Visibility', 'Dyslexia Friendly'] as const) {
+  test(`the fact is one line that moves nothing from 2 × 4 to 12 × 12, at 320, 360, 390 and 412 wide in ${preset ?? 'the default'} settings (mw-r3lxnc9.93)`, async ({ page }) => {
+    const pageErrors: string[] = [];
+    page.on('pageerror', (error) => pageErrors.push(error.message));
+    const door = await onTheTablesList(page, preset);
+
+    for (const size of [{ width: 360, height: 740 }, { width: 320, height: 740 }, { width: 390, height: 844 }, { width: 412, height: 892 }]) {
+      await page.setViewportSize(size);
+      await door.click();
+      const dialog = page.getByRole('dialog', { name: /Playground: 2 × 4/ });
+      await expect(dialog).toHaveAttribute('data-arrival', 'done');
+      await expect(factShown(page)).toHaveText('2 × 4 = 8');
+      const small = await factLine(dialog);
+
+      for (let n = 2; n < 12; n += 1) await dialog.getByRole('button', { name: 'One more row', exact: true }).click();
+      for (let n = 4; n < 12; n += 1) await dialog.getByRole('button', { name: 'One more in each row' }).click();
+      await expect(factShown(page)).toHaveText('12 × 12 = 144');
+      const big = await factLine(dialog);
+
+      const where = `at ${size.width}x${size.height}`;
+      expect(big.height, `the fact line's height at 12 × 12 ${where}`).toBe(small.height);
+      expect(small.height, `the fact line has not grown ${where}`).toBeLessThanOrEqual(48);
+      expect(big.top, `the fact line's top at 12 × 12 ${where}`).toBe(small.top);
+      expect(big.size, `one type size for every fact ${where}`).toBe(small.size);
+      expect(big.board, `the board's top at 12 × 12 ${where}`).toBe(small.board);
+      for (const line of [small, big]) {
+        expect(line.left, `the fact's left ${where}`).toBeGreaterThanOrEqual(0);
+        expect(line.right, `the fact's right ${where}`).toBeLessThanOrEqual(size.width);
+      }
+      if (size.width === 320) await shot(page, `playground-fact-320${preset ? `-${preset.toLowerCase().replace(' ', '-')}` : ''}`);
+
+      await page.keyboard.press('Escape');
+      await expect(page.getByRole('dialog')).toHaveCount(0);
+    }
+    expect(pageErrors).toEqual([]);
+  });
+}
