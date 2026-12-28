@@ -1,5 +1,19 @@
 [
   {
+    "version": "0.2.152",
+    "date": "2026-12-28",
+    "story": "mw-r3lxnc9.103",
+    "kind": "fixed",
+    "text": "In the times tables playground the Done button stays on the screen when large letters are on."
+  },
+  {
+    "version": "0.2.152",
+    "date": "2026-12-28",
+    "story": "mw-r3lxnc9.104",
+    "kind": "fixed",
+    "text": "When saving a word list or a test result fails partway, nothing is left half saved."
+  },
+  {
     "version": "0.2.151",
     "date": "2026-12-28",
     "story": "mw-r3lxnc9.107",
