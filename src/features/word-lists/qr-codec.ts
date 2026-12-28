@@ -27,6 +27,9 @@ const MAX_WORDS = 100;
 /** Maximum total payload size in bytes */
 const MAX_PAYLOAD_BYTES = 2500;
 
+/** A list this app will not encode; its message is written for the screen. */
+export class QrListError extends Error {}
+
 /**
  * Encode a word list into a QR code data URL (PNG image).
  * Throws if the word list is too large for a QR code.
@@ -37,10 +40,10 @@ export async function encodeWordListToQr(
   testDate?: Date | null,
 ): Promise<string> {
   if (words.length === 0) {
-    throw new Error('Cannot create QR code for an empty word list');
+    throw new QrListError('Cannot create QR code for an empty word list');
   }
   if (words.length > MAX_WORDS) {
-    throw new Error(`Too many words for a QR code (${words.length}). Maximum is ${MAX_WORDS}.`);
+    throw new QrListError(`Too many words for a QR code (${words.length}). Maximum is ${MAX_WORDS}.`);
   }
 
   const payload: QrWordListPayload = {
@@ -55,7 +58,7 @@ export async function encodeWordListToQr(
   const json = MAGIC_PREFIX + JSON.stringify(payload);
 
   if (new TextEncoder().encode(json).length > MAX_PAYLOAD_BYTES) {
-    throw new Error('Word list is too large for a single QR code. Try removing some words.');
+    throw new QrListError('Word list is too large for a single QR code. Try removing some words.');
   }
 
   return QRCode.toDataURL(json, {
