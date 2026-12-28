@@ -115,6 +115,7 @@ beforeEach(async () => {
 
 afterEach(() => {
   vi.useRealTimers();
+  vi.restoreAllMocks();
 });
 
 describe('sending a photo to the factory', () => {
@@ -348,6 +349,24 @@ describe('words landing in the list', () => {
     expect(word).toMatchObject({ text: 'apple', listId, profileId });
     const stats = await statsRepo.getByWordId(word.id);
     expect(stats).toMatchObject({ profileId, currentBucket: 'new', timesAsked: 0 });
+  });
+
+  it('lands nothing when a stats row cannot be written, so the next pass gives every word one (mw-r3lxnc9.104)', async () => {
+    await wordListRepo.update(listId, { name: 'Photo list 1 Oct' });
+    const deps = makeDeps({ readAnswer: vi.fn(async (): Promise<Read> => ({ answer: { status: 'answered', answer: { words: ['cat', 'dog'], title: 'Week 9' } } as GristAnswer<WordListAnswer>, next: 1 })) });
+    await start(deps);
+    const create = statsRepo.create.bind(statsRepo);
+    const failing = vi.spyOn(statsRepo, 'create').mockImplementationOnce(create).mockRejectedValue(new Error('full'));
+
+    await expect(pollPhotoImports(minutes(1), deps)).rejects.toThrow('full');
+    expect((await wordListRepo.getById(listId))?.name).toBe('Photo list 1 Oct');
+    expect(await wordTexts()).toEqual([]);
+    expect(await db.wordStats.count()).toBe(0);
+    failing.mockRestore();
+    await pollPhotoImports(minutes(1), deps);
+    expect((await wordListRepo.getById(listId))?.name).toBe('Week 9');
+    expect(await wordTexts()).toEqual(['cat', 'dog']);
+    expect(await db.wordStats.count()).toBe(2);
   });
 });
 
