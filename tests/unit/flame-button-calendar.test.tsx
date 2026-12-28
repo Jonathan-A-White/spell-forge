@@ -3,6 +3,7 @@ import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { HomeScreen } from '../../src/features/dashboard/home-screen';
 import { PracticeCalendar } from '../../src/features/dashboard/practice-calendar';
 import { db } from '../../src/data/db';
+import { answerDay } from '../../src/core/sitting-day';
 import { paulProfile } from '../fixtures/profiles';
 import { paulStreak, completedSession } from '../fixtures/session-histories';
 import { week12List, sampleWords, createWordStats } from '../fixtures/word-lists';
@@ -265,5 +266,118 @@ describe('PracticeCalendar — a sitting across midnight', () => {
     expect(marked('April', 9)).toBeInTheDocument();
     expect(marked('April', 10)).not.toBeInTheDocument();
     expect(monthNumber('Days this month')).toBe('1');
+  });
+});
+
+// ─── PracticeCalendar: the words of a sitting across midnight (mw-r3lxnc9.120) ─
+
+describe('PracticeCalendar — the words of a sitting across midnight', () => {
+  beforeEach(async () => {
+    await Promise.all([db.sessionLogs.clear(), db.words.clear(), db.wordStats.clear()]);
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-04-15T12:00:00'));
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  const sat = (id: string, from: string, to: string, attempted: number) =>
+    db.sessionLogs.add({
+      ...completedSession,
+      id,
+      profileId: paulProfile.id,
+      startedAt: new Date(from),
+      endedAt: new Date(to),
+      wordsAttempted: attempted,
+      wordsCorrect: attempted,
+    });
+
+  const answered = async (text: string, at: string) => {
+    const id = `word-${text}`;
+    await db.words.add({ ...sampleWords[0], id, text, profileId: paulProfile.id });
+    await db.wordStats.add(
+      createWordStats(id, paulProfile.id, {
+        techniqueHistory: [
+          { techniqueId: 'spelling-input', timestamp: new Date(at), correct: true, responseTimeMs: 1200, struggled: false, scaffoldingUsed: false },
+        ],
+      }),
+    );
+  };
+
+  const openDay = async (day: number) => {
+    render(<PracticeCalendar profileId={paulProfile.id} streakData={null} onBack={vi.fn()} />);
+    fireEvent.click(await screen.findByRole('button', { name: `View details for April ${day}` }));
+    await waitFor(() => expect(screen.queryByText('Loading word details...')).not.toBeInTheDocument());
+  };
+
+  const wordsAttempted = () => screen.getByText('Words attempted').previousElementSibling?.textContent;
+  /** The words of the day's timeline, top to bottom. */
+  const timeline = () =>
+    [...screen.getByText('Attempt Timeline').nextElementSibling!.querySelectorAll('li span.font-medium')].map((e) => e.textContent);
+
+  it('lists a word answered at 23:56 in the next day of a sitting ending 00:05', async () => {
+    await sat('across-midnight', '2026-04-09T23:55:00', '2026-04-10T00:05:00', 2);
+    await answered('before', '2026-04-09T23:56:00');
+    await answered('after', '2026-04-10T00:02:00');
+    await openDay(10);
+
+    expect(timeline()).toEqual(['before', 'after']);
+    expect(wordsAttempted()).toBe('2');
+  });
+
+  it('does not list that word on the day before, which has a sitting of its own', async () => {
+    await sat('afternoon', '2026-04-09T15:00:00', '2026-04-09T15:07:00', 1);
+    await sat('across-midnight', '2026-04-09T23:55:00', '2026-04-10T00:05:00', 1);
+    await answered('afternoon', '2026-04-09T15:02:00');
+    await answered('before', '2026-04-09T23:56:00');
+    await openDay(9);
+
+    expect(timeline()).toEqual(['afternoon']);
+    expect(wordsAttempted()).toBe('1');
+  });
+
+  it('keeps a word answered in no sitting on its own day', async () => {
+    await sat('afternoon', '2026-04-09T15:00:00', '2026-04-09T15:07:00', 1);
+    await answered('afternoon', '2026-04-09T15:02:00');
+    await answered('loose', '2026-04-09T23:56:00');
+    await openDay(9);
+
+    expect(timeline()).toEqual(['afternoon', 'loose']);
+  });
+});
+
+// ─── answerDay: the day an answer belongs to (mw-r3lxnc9.120) ───
+
+describe('answerDay', () => {
+  const sitting = (from: string, to: string | null) => ({ startedAt: new Date(from), endedAt: to === null ? null : new Date(to) });
+  const dayOfAnswer = (at: string, ...sittings: ReturnType<typeof sitting>[]) => answerDay(new Date(at), sittings).toDateString();
+  const day9 = new Date('2026-04-09T12:00:00').toDateString();
+  const day10 = new Date('2026-04-10T12:00:00').toDateString();
+
+  it('puts a word at 23:56 of a sitting ending 00:05 on the new day', () => {
+    expect(dayOfAnswer('2026-04-09T23:56:00', sitting('2026-04-09T23:55:00', '2026-04-10T00:05:00'))).toBe(day10);
+  });
+
+  it('keeps a word at 23:56 of a sitting ending 23:58 on the old day', () => {
+    expect(dayOfAnswer('2026-04-09T23:56:00', sitting('2026-04-09T23:55:00', '2026-04-09T23:58:00'))).toBe(day9);
+  });
+
+  it('keeps an answer in no sitting on its own day', () => {
+    expect(dayOfAnswer('2026-04-09T23:56:00', sitting('2026-04-09T23:57:00', '2026-04-10T00:05:00'))).toBe(day9);
+    expect(dayOfAnswer('2026-04-09T23:56:00')).toBe(day9);
+  });
+
+  it('takes the day a sitting with no end began', () => {
+    expect(dayOfAnswer('2026-04-09T23:55:00', sitting('2026-04-09T23:55:00', null))).toBe(day9);
+    expect(dayOfAnswer('2026-04-10T00:02:00', sitting('2026-04-09T23:55:00', null))).toBe(day10);
+  });
+
+  it('takes the sitting begun last when one left and finished later spans another, in either order', () => {
+    const resumed = sitting('2026-04-09T14:00:00', '2026-04-10T16:00:00');
+    const between = sitting('2026-04-09T15:00:00', '2026-04-09T15:07:00');
+    expect(dayOfAnswer('2026-04-09T15:02:00', resumed, between)).toBe(day9);
+    expect(dayOfAnswer('2026-04-09T15:02:00', between, resumed)).toBe(day9);
+    expect(dayOfAnswer('2026-04-09T14:02:00', resumed, between)).toBe(day10);
   });
 });
