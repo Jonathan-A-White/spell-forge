@@ -35,8 +35,9 @@ export interface PlaygroundProps {
 
 type Arrival = 'before' | 'arriving' | 'done';
 
-/** The longest words a picture with dots in it can have. */
+/** The longest words a picture with dots in it can have, and the longest of empty rows: fewer letters, but drawn wider in some faces. */
 const WIDEST_WORDS = pictureWords({ rows: MAX_SIDE, cols: MAX_SIDE });
+const WIDEST_EMPTY_WORDS = pictureWords({ rows: MAX_SIDE, cols: 0 });
 
 /** How wide the longest fact the board can show, '12 × 12 = 144', is in its own type sizes: measured 7.94 in the bold system face, 9.07 in OpenDyslexic. */
 const WIDEST_FACT_EM = { plain: 8.2, openDyslexic: 9.3 };
@@ -185,8 +186,12 @@ export function Playground({ fact: given, onClose, speak, doneLabel = 'Done', on
             {productOf(fact)}
           </span>
         </button>
-        {/* as high as the widest words are, unseen in the same place, so that large or wide letters that wrap them at 12 × 12 do not move the board */}
-        <p data-widest={WIDEST_WORDS} className="grid text-center text-lg text-sf-text before:invisible before:content-[attr(data-widest)] before:[grid-area:1/1]">
+        {/* as high as the taller of the two widest sentences, unseen in the same place, so that large or wide letters that wrap one do not move the board */}
+        <p
+          data-widest={WIDEST_WORDS}
+          data-widest-empty={WIDEST_EMPTY_WORDS}
+          className="grid text-center text-lg text-sf-text before:invisible before:content-[attr(data-widest)] before:[grid-area:1/1] after:invisible after:content-[attr(data-widest-empty)] after:[grid-area:1/1]"
+        >
           <span data-testid="playground-words" className="[grid-area:1/1]">
             {words}
           </span>

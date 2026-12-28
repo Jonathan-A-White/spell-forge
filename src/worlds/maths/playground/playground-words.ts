@@ -12,13 +12,15 @@ export const factName = (fact: Fact): string => `${fact.rows} × ${fact.cols}`;
 export const factSentence = (fact: Fact): string => `${factName(fact)} = ${productOf(fact)}`;
 
 /**
- * The words under the fact that say the picture: '3 rows of 4', '1 row of 4', '3 rows of 1', '4 rows of 4. A square.', 'No rows. Nothing to count.',
- * '3 empty rows. Nothing to count.', and, just after Turn it and until he next moves the picture, 'Turned. Still 12.'
+ * The words under the fact that say the picture: '3 rows of 4', '1 row of 4', '3 rows of 1', '4 rows of 4. A square.', 'No rows. No dots.',
+ * '3 empty rows. No dots.', and, just after Turn it and until he next moves the picture, 'Turned. Still 12.'
+ * None has more letters than the sentence of 12 × 12. The line keeps the height of that one and of 12 empty rows (Playground.tsx, data-widest), so a
+ * sentence drawn taller than both would move the board.
  */
 export function pictureWords(fact: Fact, options: { turned?: boolean } = {}): string {
   if (options.turned) return `Turned. Still ${productOf(fact)}.`;
-  if (fact.rows === 0) return 'No rows. Nothing to count.';
-  if (fact.cols === 0) return `${fact.rows} empty ${plural(fact.rows, 'row', 'rows')}. Nothing to count.`;
+  if (fact.rows === 0) return 'No rows. No dots.';
+  if (fact.cols === 0) return `${fact.rows} empty ${plural(fact.rows, 'row', 'rows')}. No dots.`;
   const rows = `${fact.rows} ${plural(fact.rows, 'row', 'rows')} of ${fact.cols}`;
   return fact.rows === fact.cols ? `${rows}. A square.` : rows;
 }

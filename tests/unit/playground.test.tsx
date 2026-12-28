@@ -196,12 +196,12 @@ describe('the words for each kind of picture', () => {
   it('no rows', () => {
     open();
     click('One row fewer', 2);
-    expect(wordsText()).toBe('No rows. Nothing to count.');
+    expect(wordsText()).toBe('No rows. No dots.');
   });
   it('empty rows', () => {
     open();
     click('One fewer in each row', 4);
-    expect(wordsText()).toBe('2 empty rows. Nothing to count.');
+    expect(wordsText()).toBe('2 empty rows. No dots.');
   });
   it('1 row', () => {
     open();
