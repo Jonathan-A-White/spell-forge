@@ -13,6 +13,7 @@ import { useVisibleInterval } from '../../shell/visible-interval';
 import { GristInFlight } from '../../grist';
 import { MathLoop, type MathLoopProps } from './math-loop';
 import { GrownUps } from '../../worlds/grown-ups/GrownUps';
+import { useSaid } from '../said';
 import { ReadingLoop } from './reading-loop';
 import { SayAgainButton, Waiting } from './pictures';
 import { SharedPicture } from './shared-picture';
@@ -45,6 +46,7 @@ interface Snapshot {
 type View = { kind: 'tutor' } | { kind: 'parent' };
 
 const STOPPED = 'Stopped for now. Your work is kept.';
+const UNSAVED = 'That could not be saved, so please try again.';
 
 const START_PROMPT = 'Take a photo of your problem';
 
@@ -79,6 +81,7 @@ export function TutorScreen({ profile, onBack, onProfileChange, deps = {}, share
   const [mathsStarted, setMathsStarted] = useState(false);
   /** What the session ended on (its closing line), kept on screen: the ended session is no longer the active one. */
   const [farewell, setFarewell] = useState<string | null>(null);
+  const { tell, line } = useSaid();
   usePauseTutorOnLeave();
   // the Grown-ups screen is another screen: the tutor pauses, and Resume waits on the way back
   useEffect(() => {
@@ -190,15 +193,22 @@ export function TutorScreen({ profile, onBack, onProfileChange, deps = {}, share
   }, [snapshot, turnedAway, turnedAwayId, sayTurnedAway]);
 
   const startOver = useCallback(async () => {
-    if (session) await tutorRepo.endSession(session.id);
-    setRetyping(null);
-  }, [session]);
+    await tell(
+      'again',
+      async () => {
+        if (session) await tutorRepo.endSession(session.id);
+        setRetyping(null);
+      },
+      UNSAVED,
+    );
+  }, [session, tell]);
 
+  // The farewell shows before the write, or the start screen would show (and speak) as the session ends; a failed write takes it back.
   const stopForNow = useCallback(async () => {
     if (!session) return;
     setFarewell(STOPPED);
-    await tutorRepo.endSession(session.id);
-  }, [session]);
+    if (!(await tell('stop', () => tutorRepo.endSession(session.id), UNSAVED))) setFarewell(null);
+  }, [session, tell]);
 
   const startAnother = useCallback(() => {
     setFarewell(null);
@@ -207,9 +217,18 @@ export function TutorScreen({ profile, onBack, onProfileChange, deps = {}, share
 
   const applyCorrection = useCallback(async () => {
     if (!session || !retyping?.trim()) return;
-    await tutorRepo.addCorrection({ sessionId: session.id, strictness: session.strictness, text: retyping.trim() });
-    setRetyping(null);
-  }, [session, retyping]);
+    await tell(
+      'correction',
+      async () => {
+        await tutorRepo.addCorrection({ sessionId: session.id, strictness: session.strictness, text: retyping.trim() });
+        setRetyping(null);
+      },
+      UNSAVED,
+    );
+  }, [session, retyping, tell]);
+
+  // tell() takes the last sentence away, so it is not there when he opens the box again
+  const cancelRetype = () => void tell('correction', () => setRetyping(null), UNSAVED);
 
   const header = (
     <div className="bg-sf-surface border-b border-sf-border px-4 py-3">
@@ -234,7 +253,10 @@ export function TutorScreen({ profile, onBack, onProfileChange, deps = {}, share
   // 'Stop for now'. Under the reading loop it is handed to the loop, which keeps it inside its pinned footer (the footer is sticky
   // inside its parent, and a button after that parent let the footer go at the end of the Shell's scroll box: mw-g2cslw4.87).
   const stop = session && farewell === null && retyping === null && (
-    <button onClick={() => void stopForNow()} className={`${SECONDARY} mt-6`} style={TAP}>Stop for now</button>
+    <>
+      <button onClick={() => void stopForNow()} className={`${SECONDARY} mt-6`} style={TAP}>Stop for now</button>
+      {line('stop')}
+    </>
   );
   let stopInReading = false;
 
@@ -270,8 +292,9 @@ export function TutorScreen({ profile, onBack, onProfileChange, deps = {}, share
         />
         <div className="flex gap-3">
           <button onClick={() => void applyCorrection()} disabled={!retyping.trim()} className={PRIMARY} style={TAP}>Use this</button>
-          <button onClick={() => setRetyping(null)} className={SECONDARY} style={TAP}>Cancel</button>
+          <button onClick={cancelRetype} className={SECONDARY} style={TAP}>Cancel</button>
         </div>
+        {line('correction')}
       </div>
     );
   } else if (current && answeredText) {
@@ -306,6 +329,7 @@ export function TutorScreen({ profile, onBack, onProfileChange, deps = {}, share
           <button onClick={() => void startOver()} className={PRIMARY} style={TAP}>Try again</button>
           {turnedAway && <SayAgainButton onClick={sayTurnedAway} className={SECONDARY} style={TAP} />}
         </div>
+        {line('again')}
         <TutorSpeechBar />
       </div>
     );
