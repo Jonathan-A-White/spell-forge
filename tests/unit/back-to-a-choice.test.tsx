@@ -134,9 +134,17 @@ describe('the list editor on an existing list', () => {
     await shows('Word Lists');
   });
 
-  it('after the phone Back, "+ New" opens an empty list, not the one he left', async () => {
+});
+
+describe('a list left by the phone Back', () => {
+  it('is not what "Add More Words" on Progress opens next', async () => {
+    await addList();
+    localStorage.setItem('sf-trail', JSON.stringify(['/spelling/progress', '/spelling/word-lists']));
+    open();
+    await editTheList();
     await back();
-    await tap('+ New');
+    await back();
+    await tap('Add More Words');
     await shows('New Word List');
     expect(screen.queryByDisplayValue('Week 12')).not.toBeInTheDocument();
   });
