@@ -3,6 +3,9 @@
 
 import { useEffect, useRef, useCallback } from 'react';
 
+/** What this app writes on a history entry (src/shell/last-route.ts adds `i`, its place in the trail). */
+type Entry = { sfView?: string; i?: number; sfReloaded?: boolean };
+
 /**
  * Maps the app's state-based navigation to `window.history` so
  * the browser / OS back button navigates within the app instead
@@ -17,6 +20,10 @@ import { useEffect, useRef, useCallback } from 'react';
  * An entry may name a screen that cannot be drawn: one an older build left, or
  * one whose choice a reload dropped. `canShow` judges it; such an entry is
  * renamed to home where it lies (a pushed one would bring Back to it again).
+ *
+ * A reload on a screen `isKept` refuses lands him on a kept one, with the history
+ * still there: its entry is renamed to that screen, and so are the entries right
+ * under it that cannot be drawn, so Back does not send him Home from it.
  */
 export function useBackButton<V extends string>(
   view: V,
@@ -24,8 +31,11 @@ export function useBackButton<V extends string>(
   homeView: V,
   transientViews: V[] = [],
   canShow: (name: string) => boolean = () => true,
+  isKept: (name: string) => boolean = () => true,
 ) {
   const historySeeded = useRef(false);
+  /** Where a reload left him: the lowest entry renamed to the screen it landed him on. */
+  const reloaded = useRef<{ i: number; view: V } | null>(null);
 
   // After Back or Forward the entry already names the view (handlePopstate sees to it), so nothing is pushed then.
   useEffect(() => {
@@ -35,11 +45,17 @@ export function useBackButton<V extends string>(
     }
 
     if (!historySeeded.current) {
-      // A cold open already rebuilt the history under this view (src/shell/last-route.ts): its guard is there.
-      const current = window.history.state as { sfView?: string; i?: number } | null;
-      if (current?.sfView === view && typeof current.i === 'number') {
-        historySeeded.current = true;
-        return;
+      // A cold open already rebuilt the history under this view (src/shell/last-route.ts), and a reload kept it: its guard is there.
+      const current = window.history.state as Entry | null;
+      if (current?.sfView && current.sfView !== '__guard__' && typeof current.i === 'number') {
+        const landed = current.sfView !== view && !isKept(current.sfView) && isKept(view);
+        if (landed) window.history.replaceState({ ...current, sfView: view, sfReloaded: true }, '');
+        // sfReloaded: a second reload finds the entry already renamed.
+        if (landed || (current.sfReloaded && current.sfView === view)) reloaded.current = { i: current.i, view };
+        if (landed || current.sfView === view) {
+          historySeeded.current = true;
+          return;
+        }
       }
       // First real (non-transient) view — seed history with a guard entry
       // underneath so that pressing back on the home screen triggers
@@ -53,15 +69,21 @@ export function useBackButton<V extends string>(
         window.history.pushState({ sfView: view }, '');
       }
     }
-  }, [view, transientViews]);
+  }, [view, transientViews, isKept]);
 
   const handlePopstate = useCallback(
     (event: PopStateEvent) => {
-      const state = event.state as { sfView?: V } | null;
+      const state = event.state as Entry | null;
 
       if (state?.sfView && state.sfView !== '__guard__') {
+        const from = reloaded.current;
         if (canShow(state.sfView)) {
-          setView(state.sfView);
+          if (from && state.i !== undefined && state.i < from.i) reloaded.current = null;
+          setView(state.sfView as V);
+        } else if (from && state.i === from.i - 1) {
+          reloaded.current = { i: state.i, view: from.view };
+          setView(from.view);
+          window.history.replaceState({ ...state, sfView: from.view, sfReloaded: true }, '');
         } else {
           setView(homeView);
           window.history.replaceState({ ...state, sfView: homeView }, '');

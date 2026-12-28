@@ -5,7 +5,7 @@
 // A route that no longer exists is let go, and a reopen with nothing to go back to lands on the fallback boot gives (the door, or
 // Home while the licence is known to be missing: landing.ts). Home is a place he can be and stays in the trail, but a cold open
 // never lands on it: it lands on the fallback with Home left under it, one Back away (mw-79en7t.84).
-import { HOME_VIEW, TRANSIENT_VIEWS, viewAtRoute, viewRoute, type ViewId } from './worlds';
+import { HOME_VIEW, TRANSIENT_VIEWS, VIEWS, viewAtRoute, viewRoute, type ViewId } from './worlds';
 
 const ROUTE_KEY = 'sf-last-route';
 const TRAIL_KEY = 'sf-trail';
@@ -38,6 +38,12 @@ function store(): Storage | undefined {
 export function isKeptRoute(route: string): boolean {
   const entry = viewAtRoute(route);
   return !!entry && !NOT_KEPT.includes(entry.id as ViewId);
+}
+
+/** The same by the screen's name, as a history entry holds it. */
+export function isKeptView(name: string): boolean {
+  const entry = VIEWS.find((v) => v.id === name);
+  return !!entry && isKeptRoute(entry.route);
 }
 
 function entryState(): EntryState {
@@ -149,9 +155,12 @@ export function restoreLastRoute(fallback: ViewId = HOME_VIEW): ViewId {
   const view = viewAtRoute(here)!.id as ViewId;
   const state = entryState();
   if (typeof state?.i === 'number' && state.sfView !== GUARD) {
-    trail = entries;
+    // A reload on a screen that is not kept: its entry lies above the kept places, and is counted as one, so Back from it
+    // writes over the right ones.
+    const on = VIEWS.find((v) => v.id === state.sfView);
+    trail = on && !isKeptRoute(on.route) ? [...entries, on.route] : entries;
     cursor = state.i;
-    base = cursor - (entries.length - 1);
+    base = cursor - (trail.length - 1);
     return view;
   }
 
