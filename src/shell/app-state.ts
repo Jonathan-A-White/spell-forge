@@ -52,10 +52,27 @@ export function useAppState() {
     };
   }, []);
 
-  // What Back and Forward may open: a screen this build has, with the choice it draws from still made (a reload drops it).
-  const { selectedWordId, viewingList, viewingTestResult } = lists;
-  const canShow = useCallback(
+  const { selectedWordId, viewingList, viewingTestResult, editingList, practiceWordFilter } = lists;
+  // A list to edit, and words chosen to practise, are let go when he leaves their screen by any way, so the next open
+  // of a new list or of Practice is not given them.
+  useEffect(() => {
+    if (view !== 'list-editor' && editingList) setEditingList(null);
+    if (view !== 'practice' && practiceWordFilter) setPracticeWordFilter(null);
+  }, [view, editingList, practiceWordFilter, setEditingList, setPracticeWordFilter]);
+
+  // The editor and Practice also open with no choice (a new list, every word), so their history entry says which it was.
+  const choiceOf = useCallback(
     (name: string) => {
+      if (name === 'list-editor') return editingList?.id;
+      if (name === 'practice' && practiceWordFilter) return [...practiceWordFilter].sort().join();
+      return undefined;
+    },
+    [editingList, practiceWordFilter],
+  );
+
+  // What Back and Forward may open: a screen this build has, with the choice it draws from still made (leaving or a reload drops it).
+  const canShow = useCallback(
+    (name: string, on?: string) => {
       const entry = VIEWS.find((v) => v.id === name);
       if (!entry || TRANSIENT_VIEWS.includes(entry.id)) return false;
       const choices: Partial<Record<ViewId, unknown>> = {
@@ -64,14 +81,14 @@ export function useAppState() {
         'record-test-results': viewingList,
         'test-result-detail': viewingTestResult,
       };
-      return !(entry.id in choices) || !!choices[entry.id];
+      return on === choiceOf(entry.id) && (!(entry.id in choices) || !!choices[entry.id]);
     },
-    [selectedWordId, viewingList, viewingTestResult],
+    [selectedWordId, viewingList, viewingTestResult, choiceOf],
   );
 
   // Sync view state with browser history so the OS back button
   // navigates within the app instead of closing it.
-  useBackButton(view, setView, HOME_VIEW, TRANSIENT_VIEWS as ViewId[], canShow, isKeptView);
+  useBackButton(view, setView, HOME_VIEW, TRANSIENT_VIEWS as ViewId[], canShow, isKeptView, choiceOf(view));
 
   // Keep the place he is at, so a reopen lands there (declared after useBackButton: the entry is pushed first).
   useEffect(() => {
@@ -81,19 +98,15 @@ export function useAppState() {
   // Navigate back through browser history instead of hardcoding destinations.
   // Performs cleanup for the current view before navigating.
   const goBack = useCallback(() => {
-    if (view === 'practice') {
-      setPracticeWordFilter(null);
-    } else if (view === 'learning') {
+    if (view === 'learning') {
       refreshListData();
-    } else if (view === 'list-editor') {
-      setEditingList(null);
     } else if (view === 'word-list-detail') {
       setViewingList(null);
     } else if (view === 'test-result-detail') {
       setViewingTestResult(null);
     }
     window.history.back();
-  }, [view, refreshListData, setPracticeWordFilter, setEditingList, setViewingList, setViewingTestResult]);
+  }, [view, refreshListData, setViewingList, setViewingTestResult]);
 
   /** Opens a screen by its id or route, the way a tutor "go" answer asks; false when there is no such screen. */
   const go = useCallback((id: string) => openView(id, setView), []);
