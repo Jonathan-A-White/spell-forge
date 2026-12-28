@@ -702,3 +702,64 @@ for (const preset of [undefined, 'High Visibility', 'Dyslexia Friendly'] as cons
     expect(pageErrors).toEqual([]);
   });
 }
+
+/** What is on the screen at the middle of 'Done', just under it, and where 'Done' and the controls above it are. Nothing is scrolled to read it. */
+async function footOfThePlayground(dialog: Locator) {
+  return dialog.evaluate((el) => {
+    const done = [...el.querySelectorAll('button')].find((button) => button.textContent === 'Done')!;
+    const box = done.getBoundingClientRect();
+    const middle = box.left + box.width / 2;
+    const above = [...el.querySelectorAll('button')].filter((button) => button.textContent === 'Turn it' || button.closest('[role="group"]') !== null);
+    const under = document.elementFromPoint(middle, box.bottom + 4);
+    return {
+      done: { x: middle, y: box.top + box.height / 2, top: box.top, bottom: box.bottom },
+      onTop: document.elementFromPoint(middle, box.top + box.height / 2) === done,
+      showsThroughUnder: under?.closest('button, svg, p, [role="group"]') != null,
+      above: above.map((button) => ({ name: button.getAttribute('aria-label') ?? button.textContent ?? '', bottom: button.getBoundingClientRect().bottom })),
+      window: window.innerHeight,
+    };
+  });
+}
+
+for (const preset of ['High Visibility', 'Dyslexia Friendly'] as const) {
+  test(`'Done' is in a small phone's window on opening, in ${preset} settings (mw-r3lxnc9.103)`, async ({ page }) => {
+    const pageErrors: string[] = [];
+    page.on('pageerror', (error) => pageErrors.push(error.message));
+    const door = await onTheTablesList(page, preset);
+
+    for (const size of [{ width: 360, height: 740 }, { width: 320, height: 740 }, { width: 390, height: 844 }]) {
+      const where = `at ${size.width}x${size.height}`;
+      await page.setViewportSize(size);
+      await door.click();
+      const dialog = page.getByRole('dialog', { name: /Playground: 2 × 4/ });
+      await expect(dialog).toHaveAttribute('data-arrival', 'done');
+
+      const opening = await footOfThePlayground(dialog);
+      expect(opening.window).toBe(size.height);
+      expect(opening.done.top, `'Done' is inside the window's top ${where}`).toBeGreaterThanOrEqual(0);
+      expect(opening.done.bottom, `'Done' is inside the window's bottom ${where}`).toBeLessThanOrEqual(size.height);
+      expect(opening.onTop, `nothing lies over 'Done' ${where}`).toBe(true);
+      expect(opening.showsThroughUnder, `nothing shows under 'Done' ${where}`).toBe(false);
+      if (size.width === 320) await shot(page, `playground-done-320-${preset.toLowerCase().replace(' ', '-')}`);
+
+      // scrolled to the end, the controls above 'Done' are clear of it
+      await dialog.evaluate((el) => el.scrollTo({ top: el.scrollHeight, behavior: 'instant' }));
+      const end = await footOfThePlayground(dialog);
+      expect(end.above.map((one) => one.name), 'Turn it and the four steppers').toHaveLength(5);
+      for (const one of end.above) expect(one.bottom, `${one.name} is clear above 'Done' ${where}`).toBeLessThanOrEqual(end.done.top);
+
+      // the focus moved to a control behind 'Done' brings it clear
+      await dialog.evaluate((el) => el.scrollTo({ top: 0, behavior: 'instant' }));
+      await dialog.getByRole('button', { name: 'Turn it' }).evaluate((button) => button.focus());
+      const focused = await footOfThePlayground(dialog);
+      expect(focused.above.find((one) => one.name === 'Turn it')!.bottom, `'Turn it' with the focus is clear above 'Done' ${where}`).toBeLessThanOrEqual(focused.done.top + 0.5); // a scroll rests on whole pixels
+
+      // a finger on 'Done' as it lies on opening: no locator, which would scroll to it first
+      await dialog.evaluate((el) => el.scrollTo({ top: 0, behavior: 'instant' }));
+      const { done } = await footOfThePlayground(dialog);
+      await page.touchscreen.tap(done.x, done.y);
+      await expect(page.getByRole('dialog')).toHaveCount(0);
+    }
+    expect(pageErrors).toEqual([]);
+  });
+}
