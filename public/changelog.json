@@ -1,5 +1,12 @@
 [
   {
+    "version": "0.2.151",
+    "date": "2026-12-28",
+    "story": "mw-r3lxnc9.107",
+    "kind": "fixed",
+    "text": "When a tutor setting, note or correction cannot be saved, the screen now says so and keeps what you typed."
+  },
+  {
     "version": "0.2.150",
     "date": "2026-12-28",
     "story": "mw-r3lxnc9.111",
