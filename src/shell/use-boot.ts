@@ -7,6 +7,7 @@ import type { AccessibilitySettings } from '../contracts/types';
 import { openDatabase } from '../data/db';
 import { profileRepo } from '../data/repositories/profile-repo';
 import { shareIdFromHash, takeShare } from '../share/share-target';
+import { afterSaved } from './after-write';
 import type { SharedItem } from '../share/share-target';
 import { restoreLastRoute } from './last-route';
 import { DOOR_VIEW, landingView } from './landing';
@@ -108,11 +109,14 @@ export function useBoot(learner: Learner, setView: (view: ViewId) => void, landi
     [selectProfile, landingRef],
   );
 
+  // Rejects only when the learner was not saved, which the welcome screen says (src/features/said).
   const handleOnboardingComplete = useCallback(
     async (name: string, themeId: string, settings: AccessibilitySettings) => {
       const profile = await profileRepo.createLearner(name, themeId, settings);
-      setProfiles([profile]);
-      await pickProfile(profile);
+      await afterSaved(async () => {
+        setProfiles([profile]);
+        await pickProfile(profile);
+      });
     },
     [pickProfile, setProfiles],
   );

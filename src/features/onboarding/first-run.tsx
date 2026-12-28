@@ -4,9 +4,11 @@ import { useState, useCallback } from 'react';
 import type { AccessibilitySettings } from '../../contracts/types';
 import { DEFAULT_SETTINGS } from '../../accessibility/defaults';
 import { themeEngine } from '../../themes/engine';
+import { useSaid } from '../said';
 
 interface FirstRunProps {
-  onComplete: (name: string, themeId: string, settings: AccessibilitySettings) => void;
+  /** Rejects only when the learner was not saved. */
+  onComplete: (name: string, themeId: string, settings: AccessibilitySettings) => unknown;
 }
 
 export function FirstRun({ onComplete }: FirstRunProps) {
@@ -14,11 +16,17 @@ export function FirstRun({ onComplete }: FirstRunProps) {
   const [name, setName] = useState('');
   const [themeId, setThemeId] = useState('dragon-forge');
   const themes = themeEngine.getAllThemes();
+  const said = useSaid();
+  const { tell } = said;
 
   const handleFinish = useCallback(() => {
     if (name.trim() === '') return;
-    onComplete(name.trim(), themeId, { ...DEFAULT_SETTINGS });
-  }, [name, themeId, onComplete]);
+    void tell(
+      'start',
+      () => onComplete(name.trim(), themeId, { ...DEFAULT_SETTINGS }),
+      'Your profile could not be saved, so please try again.',
+    );
+  }, [name, themeId, onComplete, tell]);
 
   if (step === 0) {
     return (
@@ -82,6 +90,7 @@ export function FirstRun({ onComplete }: FirstRunProps) {
       >
         Start Forging!
       </button>
+      {said.line('start')}
     </div>
   );
 }
