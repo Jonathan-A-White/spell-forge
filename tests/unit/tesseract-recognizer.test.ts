@@ -1,5 +1,5 @@
 // mw-mr4xgrw.131: the photo reader's engine comes from the app itself, and what the service worker keeps of it (src/ocr/engine-files.ts).
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { isEngineFile, serveEngineFile } from '../../src/ocr/engine-files';
 import { createTesseractRecognizer, OcrEngineLoadError } from '../../src/ocr/tesseract-recognizer';
 
@@ -14,7 +14,8 @@ function fakeStores(): CacheStorage & { kept: () => Record<string, string[]> } {
       caches.set(name, entries);
       return {
         match: async (url: string) => entries.get(url)?.clone(),
-        put: async (url: string, response: Response) => void entries.set(url, response),
+        // as the real Cache.put: it does not end until the whole body is in
+        put: async (url: string, response: Response) => void entries.set(url, new Response(await response.arrayBuffer(), response)),
       } as unknown as Cache;
     },
     keys: async () => [...caches.keys()],
@@ -47,6 +48,28 @@ describe('the reader the app asks tesseract.js for', () => {
     // tesseract.js never settles createWorker's promise here: it calls errorHandler alone
     const createWorker = (_langs: string, _oem: unknown, options: { errorHandler: (error: unknown) => void }) =>
       new Promise(() => options.errorHandler('TypeError: Failed to fetch'));
+    const recognizer = createTesseractRecognizer(async () => ({ createWorker }) as never);
+
+    await expect(recognizer(new Blob())).rejects.toBeInstanceOf(OcrEngineLoadError);
+  });
+
+  // How tesseract.js 7 (createWorker.js) tells of each refused file.
+  type Options = { errorHandler: (error: unknown) => void };
+  it.each([
+    // the Worker fires onerror: createWorker's promise rejects with the event's message, and errorHandler hears nothing
+    ['the worker script', () => Promise.reject(undefined)],
+    // the worker's 'load' job is rejected: errorHandler is called and createWorker's promise rejects too
+    [
+      'the core',
+      (options: Options) => {
+        options.errorHandler('NetworkError: importScripts failed');
+        return Promise.reject('NetworkError: importScripts failed');
+      },
+    ],
+    // the 'loadLanguage' job is rejected: errorHandler alone, and createWorker's promise never settles
+    ['the language file', (options: Options) => new Promise(() => options.errorHandler('TypeError: Failed to fetch'))],
+  ])('says the reader could not be loaded when %s is refused', async (_what, refused) => {
+    const createWorker = (_langs: string, _oem: unknown, options: Options) => refused(options);
     const recognizer = createTesseractRecognizer(async () => ({ createWorker }) as never);
 
     await expect(recognizer(new Blob())).rejects.toBeInstanceOf(OcrEngineLoadError);
@@ -98,5 +121,70 @@ describe('the files the service worker keeps', () => {
     await serveEngineFile(new Request(`${SCOPE}tesseract/two/worker.min.js`), 'two', stores, async () => answer);
 
     expect(stores.kept()).toEqual({ 'spellforge-ocr-one': [`${SCOPE}tessdata/eng.traineddata`], 'spellforge-ocr-two': [] });
+  });
+});
+
+describe('a server that goes silent while a file of the reader loads', () => {
+  const url = `${SCOPE}tessdata/eng.traineddata`;
+  const answer = (body: ReadableStream<Uint8Array>) => new Response(body, { headers: { 'content-type': 'application/octet-stream' } });
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it.each([
+    ['never answers', () => new Promise<Response>(() => {})],
+    ['sends some bytes and then stops', async () => answer(new ReadableStream({ start: (body) => body.enqueue(new Uint8Array([1, 2, 3])) }))],
+  ])('is given up after 30 s when it %s: the request is aborted and nothing is kept', async (_what, reply) => {
+    const stores = fakeStores();
+    let asked: Request | undefined;
+    let outcome = 'waiting';
+    void serveEngineFile(new Request(url), 'one', stores, (request) => {
+      asked = request;
+      return reply();
+    }).then(
+      () => (outcome = 'served'),
+      () => (outcome = 'rejected'),
+    );
+
+    await vi.advanceTimersByTimeAsync(29_999);
+    expect(outcome).toBe('waiting');
+    await vi.advanceTimersByTimeAsync(1);
+
+    expect(outcome).toBe('rejected');
+    expect(asked?.signal.aborted).toBe(true);
+    expect(stores.kept()).toEqual({ 'spellforge-ocr-one': [] });
+  });
+
+  it('is not cut off while it still sends, however long the whole file takes', async () => {
+    const stores = fakeStores();
+    // a byte every 20 s for 2 minutes
+    const slow = new ReadableStream<Uint8Array>({
+      start(body) {
+        let sent = 0;
+        const timer = setInterval(() => {
+          body.enqueue(new TextEncoder().encode('x'));
+          if (++sent < 6) return;
+          clearInterval(timer);
+          body.close();
+        }, 20_000);
+      },
+    });
+    const served = serveEngineFile(new Request(url), 'one', stores, async () => answer(slow));
+
+    await vi.advanceTimersByTimeAsync(120_000);
+
+    expect(await (await served).text()).toBe('xxxxxx');
+    const kept = await (await stores.open('spellforge-ocr-one')).match(url);
+    expect(await kept?.text()).toBe('xxxxxx');
+  });
+
+  it('leaves no timer behind a file served in time', async () => {
+    await serveEngineFile(new Request(url), 'one', fakeStores(), async () => script());
+
+    expect(vi.getTimerCount()).toBe(0);
   });
 });

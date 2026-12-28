@@ -6,6 +6,9 @@
 /** One cache for each version of the reader; keeping a file of this version drops the caches of the others. */
 export const ENGINE_CACHE_PREFIX = 'spellforge-ocr-';
 
+/** How long the server may be silent, before its answer or between two pieces of it. Not a limit on the whole file, which a slow phone takes long over. */
+const SILENCE_LIMIT_MS = 30_000;
+
 /** True for a URL of the reader's own files under the worker's scope. */
 export function isEngineFile(url: URL, scope: string): boolean {
   const root = new URL(scope);
@@ -16,6 +19,39 @@ export function isEngineFile(url: URL, scope: string): boolean {
 async function dropOlder(stores: CacheStorage, current: string): Promise<void> {
   const older = (await stores.keys()).filter((name) => name.startsWith(ENGINE_CACHE_PREFIX) && name !== current);
   await Promise.all(older.map((name) => stores.delete(name)));
+}
+
+/** The fetched file with all of its body in: a server silent for SILENCE_LIMIT_MS has the request aborted and this rejects. */
+async function fetchWhole(request: Request, fetcher: (request: Request) => Promise<Response>): Promise<Response> {
+  const abort = new AbortController();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let giveUp: (error: Error) => void = () => {};
+  const silence = new Promise<never>((_resolve, reject) => {
+    giveUp = reject;
+  });
+  const heard = () => {
+    clearTimeout(timer);
+    timer = setTimeout(() => {
+      giveUp(new Error(`The photo reader's file stopped coming: nothing for ${SILENCE_LIMIT_MS / 1000} s`));
+      abort.abort();
+    }, SILENCE_LIMIT_MS);
+  };
+
+  const read = async () => {
+    const response = await fetcher(new Request(request, { signal: abort.signal }));
+    heard();
+    // A copy is read to hear each piece as it comes; the response keeps the same pieces for whoever reads it next.
+    const pieces = response.clone().body?.getReader();
+    while (pieces && !(await pieces.read()).done) heard();
+    return response;
+  };
+
+  heard();
+  try {
+    return await Promise.race([read(), silence]);
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 /** The kept file, else the fetched one, which is kept. A cache that cannot be opened or written never costs him the file. */
@@ -29,7 +65,7 @@ export async function serveEngineFile(
   const cache = await stores.open(name).catch(() => null);
   const kept = await cache?.match(request.url, { ignoreVary: true });
   if (kept) return kept;
-  const response = await fetcher(request);
+  const response = await fetchWhole(request, fetcher);
   // A server's "not found" page (HTML, even with 200) kept as the reader would break it for as long as this version lasts.
   if (cache && response.status === 200 && !response.headers.get('content-type')?.includes('text/html')) {
     try {
