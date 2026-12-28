@@ -1,5 +1,12 @@
 [
   {
+    "version": "0.2.154",
+    "date": "2026-12-28",
+    "story": "mw-r3lxnc9.113",
+    "kind": "fixed",
+    "text": "going back and then forward no longer opens a blank new word list, or practice on every word, in place of the one you had."
+  },
+  {
     "version": "0.2.153",
     "date": "2026-12-28",
     "story": "mw-r3lxnc9.108",
