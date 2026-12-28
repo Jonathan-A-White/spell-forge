@@ -117,3 +117,72 @@ test('an entry naming a screen this build does not have shows Home', async ({ pa
   await notEmpty(page);
   await shot(page, 'back-button-unknown-screen');
 });
+
+// mw-r3lxnc9.110: with no child open, Back fell to Home, which draws nothing without one.
+test('Back on the first welcome leaves the welcome there, not an empty page', async ({ page }) => {
+  await noTapGuard(page);
+  await page.goto('/spell-forge/');
+  const welcome = page.getByRole('heading', { name: 'Welcome to Kestrel!' });
+  await expect(welcome).toBeVisible();
+  await expect.poll(() => entry(page)).toBe('onboarding');
+  await page.goBack();
+  await expect.poll(() => entry(page)).toBe('onboarding');
+  await notEmpty(page);
+  await expect(welcome).toBeVisible();
+  // the guard is back under it, so a second Back does not leave the app either
+  await page.goBack();
+  await expect.poll(() => entry(page)).toBe('onboarding');
+  await notEmpty(page);
+  await expect(welcome).toBeVisible();
+  await shot(page, 'back-button-welcome');
+});
+
+/** A second child written straight into the database, and no last-used one, so a reopen asks who is learning. */
+async function addAChildAndForgetWhoWasLast(page: Page): Promise<void> {
+  await page.evaluate(async () => {
+    const db = await new Promise<IDBDatabase>((resolve, reject) => {
+      const request = indexedDB.open('SpellForgeDB');
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    await new Promise<void>((resolve, reject) => {
+      const tx = db.transaction('profiles', 'readwrite');
+      const store = tx.objectStore('profiles');
+      const read = store.getAll();
+      read.onsuccess = () => {
+        store.put({ ...read.result[0], id: 'wren', name: 'Wren' });
+      };
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error);
+    });
+    db.close();
+    localStorage.removeItem('sf-last-profile');
+  });
+}
+
+test('Back on a cold open\'s choice of child leaves the choice there, not an empty page', async ({ page, context }) => {
+  await noTapGuard(page);
+  await page.goto('/spell-forge/');
+  await page.getByPlaceholder('Enter your name').fill('Rowan');
+  await page.getByRole('button', { name: 'Next' }).click();
+  await page.getByRole('button', { name: 'Start Forging!' }).click();
+  await leaveTheDoor(page);
+  await expect(home(page)).toBeVisible();
+  await addAChildAndForgetWhoWasLast(page);
+  await page.close();
+
+  // a new tab: the history is rebuilt from the places he was at, under the choice
+  const reopened = await context.newPage();
+  await noTapGuard(reopened);
+  await reopened.goto('/spell-forge/');
+  const choice = reopened.getByRole('heading', { name: 'Who is learning?' });
+  await expect(choice).toBeVisible();
+  await expect.poll(() => entry(reopened)).toBe('profile-select');
+  for (let i = 0; i < 4; i++) {
+    await reopened.goBack();
+    await expect.poll(() => entry(reopened)).toBe('profile-select');
+    await notEmpty(reopened);
+    await expect(choice).toBeVisible();
+  }
+  await shot(reopened, 'back-button-choose-who');
+});

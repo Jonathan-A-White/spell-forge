@@ -15,6 +15,9 @@ import { useProfileActions } from './use-profile-actions';
 import { useBoot } from './use-boot';
 import { HOME_VIEW, TRANSIENT_VIEWS, VIEWS, openView, viewRoute, type ViewId } from './worlds';
 
+/** The screens drawn with no child open; a world draws nothing for any other without one (src/shell/screens/). */
+const NO_CHILD_VIEWS: readonly ViewId[] = ['onboarding', 'profile-select', 'conversations', 'requests', 'share', 'about'];
+
 export function useAppState() {
   const [view, setView] = useState<ViewId>('loading');
   const landingRef = useRef<ViewId | null>(null);
@@ -52,12 +55,14 @@ export function useAppState() {
     };
   }, []);
 
-  // What Back and Forward may open: a screen this build has, with the choice it draws from still made (a reload drops it).
+  // What Back and Forward may open: a screen this build has, with a child open where it draws from one, and the choice it
+  // draws from still made (a reload drops it).
   const { selectedWordId, viewingList, viewingTestResult } = lists;
   const canShow = useCallback(
     (name: string) => {
       const entry = VIEWS.find((v) => v.id === name);
       if (!entry || TRANSIENT_VIEWS.includes(entry.id)) return false;
+      if (!activeProfile && !NO_CHILD_VIEWS.includes(entry.id)) return false;
       const choices: Partial<Record<ViewId, unknown>> = {
         'word-detail': selectedWordId,
         'word-list-detail': viewingList,
@@ -66,12 +71,14 @@ export function useAppState() {
       };
       return !(entry.id in choices) || !!choices[entry.id];
     },
-    [selectedWordId, viewingList, viewingTestResult],
+    [activeProfile, selectedWordId, viewingList, viewingTestResult],
   );
+  // Where Back lands when it has nowhere else: Home, which needs a child, else the welcome or the choice of child.
+  const restView: ViewId = activeProfile ? HOME_VIEW : learner.profiles.length > 0 ? 'profile-select' : 'onboarding';
 
   // Sync view state with browser history so the OS back button
   // navigates within the app instead of closing it.
-  useBackButton(view, setView, HOME_VIEW, TRANSIENT_VIEWS as ViewId[], canShow, isKeptView);
+  useBackButton(view, setView, restView, TRANSIENT_VIEWS as ViewId[], canShow, isKeptView);
 
   // Keep the place he is at, so a reopen lands there (declared after useBackButton: the entry is pushed first).
   useEffect(() => {
