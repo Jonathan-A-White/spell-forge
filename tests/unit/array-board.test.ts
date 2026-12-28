@@ -146,11 +146,11 @@ describe('the words of the picture', () => {
   it('1 row of 4', () => expect(pictureWords({ rows: 1, cols: 4 })).toBe('1 row of 4'));
   it('3 rows of 1', () => expect(pictureWords({ rows: 3, cols: 1 })).toBe('3 rows of 1'));
   it('a square says so', () => expect(pictureWords({ rows: 4, cols: 4 })).toBe('4 rows of 4. A square.'));
-  it('no rows', () => expect(pictureWords({ rows: 0, cols: 5 })).toBe('No rows. Nothing to count.'));
-  it('no rows and nothing in a row is still no rows', () => expect(pictureWords({ rows: 0, cols: 0 })).toBe('No rows. Nothing to count.'));
+  it('no rows', () => expect(pictureWords({ rows: 0, cols: 5 })).toBe('No rows. No dots.'));
+  it('no rows and nothing in a row is still no rows', () => expect(pictureWords({ rows: 0, cols: 0 })).toBe('No rows. No dots.'));
   it('rows with nothing in them', () => {
-    expect(pictureWords({ rows: 3, cols: 0 })).toBe('3 empty rows. Nothing to count.');
-    expect(pictureWords({ rows: 1, cols: 0 })).toBe('1 empty row. Nothing to count.');
+    expect(pictureWords({ rows: 3, cols: 0 })).toBe('3 empty rows. No dots.');
+    expect(pictureWords({ rows: 1, cols: 0 })).toBe('1 empty row. No dots.');
   });
   it('just turned, until he next moves it', () => {
     expect(pictureWords({ rows: 4, cols: 3 }, { turned: true })).toBe('Turned. Still 12.');
@@ -163,6 +163,19 @@ describe('the words of the picture', () => {
           const words = pictureWords({ rows, cols }, { turned });
           expect(words).not.toMatch(/!/);
           expect(words.length).toBeLessThan(40);
+        }
+      }
+    }
+  });
+
+  // the line under the fact keeps the height of the 12 × 12 sentence (Playground.tsx), so a longer one would move the board (mw-r3lxnc9.102)
+  it('no sentence, turned or not, has more letters than that of 12 × 12', () => {
+    const widest = pictureWords({ rows: MAX_SIDE, cols: MAX_SIDE }).length;
+    for (let rows = 0; rows <= MAX_SIDE; rows += 1) {
+      for (let cols = 0; cols <= MAX_SIDE; cols += 1) {
+        for (const turned of [false, true]) {
+          const words = pictureWords({ rows, cols }, { turned });
+          expect(words.length, words).toBeLessThanOrEqual(widest);
         }
       }
     }

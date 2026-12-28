@@ -17,7 +17,8 @@ import { leaveTheDoor } from '../door';
 import { fromHome } from '../from-home';
 import { noTapGuard } from '../tap-guard';
 import { TIMES_TABLES, mathsGraph } from '../../../src/learn/maths';
-import { VIEW_WIDTH, pegCenter, type Fact } from '../../../src/worlds/maths/playground/array-board';
+import { MAX_SIDE, VIEW_WIDTH, pegCenter, type Fact } from '../../../src/worlds/maths/playground/array-board';
+import { pictureWords } from '../../../src/worlds/maths/playground/playground-words';
 
 // hasTouch is on for the whole spec so that the CDP session's touch events reach the page as touch pointers; the mouse still sends mouse pointers.
 test.use({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block', hasTouch: true });
@@ -639,6 +640,61 @@ for (const preset of [undefined, 'High Visibility', 'Dyslexia Friendly'] as cons
         expect(line.right, `the fact's right ${where}`).toBeLessThanOrEqual(size.width);
       }
       if (size.width === 320) await shot(page, `playground-fact-320${preset ? `-${preset.toLowerCase().replace(' ', '-')}` : ''}`);
+
+      await page.keyboard.press('Escape');
+      await expect(page.getByRole('dialog')).toHaveCount(0);
+    }
+    expect(pageErrors).toEqual([]);
+  });
+}
+
+/** Every sentence the line under the fact can say: each fact from 0 × 0 to 12 × 12, turned and not. */
+const EVERY_SENTENCE = [
+  ...new Set(
+    Array.from({ length: MAX_SIDE + 1 }, (_, rows) => rows).flatMap((rows) =>
+      Array.from({ length: MAX_SIDE + 1 }, (_, cols) => cols).flatMap((cols) => [false, true].map((turned) => pictureWords({ rows, cols }, { turned }))),
+    ),
+  ),
+];
+
+/** The sentences that would move the board from where it is now, each put in the line's own place and type. It leaves the line rewritten: close the playground after it. */
+async function sentencesThatMoveTheBoard(dialog: Locator, sentences: readonly string[]): Promise<string[]> {
+  return dialog.evaluate((el, all) => {
+    const line = el.querySelector('[data-testid="playground-words"]')!;
+    const top = () => el.querySelector('svg[role="img"]')!.getBoundingClientRect().top + el.scrollTop;
+    const was = top();
+    return all.filter((sentence) => {
+      line.textContent = sentence;
+      return top() !== was;
+    });
+  }, sentences);
+}
+
+for (const preset of [undefined, 'High Visibility', 'Dyslexia Friendly'] as const) {
+  test(`emptying a row moves nothing, at 320, 360, 390 and 412 wide in ${preset ?? 'the default'} settings (mw-r3lxnc9.102)`, async ({ page }) => {
+    const pageErrors: string[] = [];
+    page.on('pageerror', (error) => pageErrors.push(error.message));
+    const door = await onTheTablesList(page, preset);
+
+    for (const size of [{ width: 360, height: 740 }, { width: 320, height: 740 }, { width: 390, height: 844 }, { width: 412, height: 892 }]) {
+      await page.setViewportSize(size);
+      await door.click();
+      const dialog = page.getByRole('dialog', { name: /Playground: 2 × 4/ });
+      await expect(dialog).toHaveAttribute('data-arrival', 'done');
+      await expect(factShown(page)).toHaveText('2 × 4 = 8');
+      const full = (await factLine(dialog)).board;
+      const where = `at ${size.width}x${size.height}`;
+
+      for (let n = 4; n > 0; n -= 1) await dialog.getByRole('button', { name: 'One fewer in each row' }).click();
+      await expect(factShown(page)).toHaveText('2 × 0 = 0');
+      expect((await factLine(dialog)).board, `the board's top at 2 × 0 ${where}`).toBe(full);
+
+      for (let n = 0; n < 4; n += 1) await dialog.getByRole('button', { name: 'One more in each row' }).click();
+      for (let n = 2; n > 0; n -= 1) await dialog.getByRole('button', { name: 'One row fewer' }).click();
+      await expect(factShown(page)).toHaveText('0 × 4 = 0');
+      expect((await factLine(dialog)).board, `the board's top at 0 × 4 ${where}`).toBe(full);
+
+      expect(await sentencesThatMoveTheBoard(dialog, EVERY_SENTENCE), `no sentence moves the board ${where}`).toEqual([]);
 
       await page.keyboard.press('Escape');
       await expect(page.getByRole('dialog')).toHaveCount(0);

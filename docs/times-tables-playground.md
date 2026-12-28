@@ -195,9 +195,11 @@ The words for each kind of picture (`playground-words.ts`; the path's rules for 
 | 1 row | "1 row of 4" |
 | 1 in a row | "3 rows of 1" |
 | as many rows as in a row | "4 rows of 4. A square." |
-| no rows | "No rows. Nothing to count." |
-| rows with nothing in them | "3 empty rows. Nothing to count." |
+| no rows | "No rows. No dots." |
+| rows with nothing in them | "3 empty rows. No dots." |
 | just turned | "Turned. Still 12." (until he next moves it) |
+
+No sentence has more letters than that of 12 × 12, "12 rows of 12. A square.", so that the board does not move under his finger. The line keeps the height of that sentence and of "12 empty rows. No dots.", which has fewer letters but is drawn wider in some faces (Dyslexia Friendly at 412 wide takes two lines for it, and there the line is two lines high for every picture).
 
 Zero is drawn, not skipped, because ×0 is a table he is asked. With no rows the board shows one dashed, empty row of `b` rings where a first row would go, so 0 × 5 still looks different from 0 × 3. With none in a row it shows `a` empty bands, each with 0 in the gutter.
 
