@@ -1,5 +1,33 @@
 [
   {
+    "version": "0.2.150",
+    "date": "2026-12-28",
+    "story": "mw-r3lxnc9.111",
+    "kind": "fixed",
+    "text": "after the page reloads, Back no longer jumps straight to Home."
+  },
+  {
+    "version": "0.2.150",
+    "date": "2026-12-28",
+    "story": "mw-r3lxnc9.106",
+    "kind": "fixed",
+    "text": "If your first learner cannot be saved, the welcome screen now says so and lets you try again."
+  },
+  {
+    "version": "0.2.150",
+    "date": "2026-12-28",
+    "story": "mw-r3lxnc9.102",
+    "kind": "fixed",
+    "text": "In the times tables playground the dots stay still when a row is emptied."
+  },
+  {
+    "version": "0.2.150",
+    "date": "2026-12-28",
+    "story": "mw-3v1fkj2",
+    "kind": "fixed",
+    "text": "If the connection goes quiet while the photo reader loads, reading the photo now ends instead of waiting for ever."
+  },
+  {
     "version": "0.2.149",
     "date": "2026-12-27",
     "story": "mw-r3lxnc9.98",
