@@ -53,7 +53,7 @@ Built for children like Paul — a 3rd grader with double vision who loves creat
 ### Learning Engine
 
 - **Letter-hiding progression** — four stages that gradually remove scaffolding, from full word display to typing from memory
-- **Input modes** — scrambled letter bank (tap to build) and keyboard input as skills advance
+- **Typing words** — a word is typed on the app's own on-screen keyboard (a real keyboard works too), so the phone's keyboard stays down
 - **Phonics analysis** — breaks words into syllables, phonemes, and grapheme-phoneme mappings; detects patterns like silent-e, vowel teams, and consonant digraphs
 - **Phonics scaffolding** — on struggle, words break into colored syllable chunks with audio cues and hints
 - **Spaced repetition** — SM-2 algorithm adapted for children with expanding review intervals
@@ -71,7 +71,6 @@ Built for children like Paul — a 3rd grader with double vision who loves creat
 
 ### Practice and Games
 
-- **Letter bank** — tap letters to build words
 - **Letter Invasion** — spell words as letters invade the screen
 - **Word Volcano** — words erupt and you spell them before they cool
 - **Spell Catcher** — catch and spell words in motion
@@ -234,7 +233,7 @@ src/
 └── features/
     ├── onboarding/     # First-run profile and theme setup
     ├── dashboard/      # Home screen, progress, readiness, themed hero
-    ├── practice/       # Practice session, letter bank, 5 mini-games, quiz
+    ├── practice/       # Practice session, 5 mini-games, quiz
     ├── learning/       # Dedicated learning mode with keyboard input
     ├── word-lists/     # List management, editor, detail view, camera import
     ├── profiles/       # Multi-child profile switching
