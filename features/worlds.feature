@@ -1,7 +1,7 @@
 Feature: The four worlds
   SpellForge has four worlds: the Front door, Spelling, Maths and Grown-ups. Every old screen lives in its world and is reached
   from it, or when the tutor says go. Getting a license says it is coming soon (there is no store yet) in the Grown-ups world, and shows only where a licence is
-  known to be missing. The app is shared from the phone's own sheet, not from a screen of its own.
+  known to be missing. The app is shared from a Share screen in the Grown-ups world.
 
   Scenario: AC1: Home is the Front door
     Given a phone that holds the profile "Rowan"

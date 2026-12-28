@@ -58,15 +58,14 @@ describe('SharePanel', () => {
     expect(await runClockAfterTeardown(3000)).toEqual([]);
   });
 
-  it('drops the Copied! reset when the copy fell back and the panel closed (share-panel.tsx:32)', async () => {
-    vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText: () => Promise.reject(new Error('no')) } });
-    document.execCommand = vi.fn().mockReturnValue(true);
+  it('drops the Copied! reset when the copy answered after the panel closed (share-panel.tsx)', async () => {
+    let answer = () => {};
+    const writeText = () => new Promise<void>((resolve) => { answer = resolve; });
+    vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText } });
     const { unmount } = render(<SharePanel onBack={vi.fn()} />);
-    await act(async () => {
-      fireEvent.click(screen.getByText('Copy Link'));
-    });
-    expect(screen.getByText('Copied!')).toBeInTheDocument();
+    fireEvent.click(screen.getByText('Copy Link'));
     unmount();
+    await act(async () => answer());
 
     expect(await runClockAfterTeardown(3000)).toEqual([]);
   });
