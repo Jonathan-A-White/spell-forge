@@ -2,8 +2,9 @@
 // handlers (src/shell/use-lists.ts) and the real data layer; only the failed write is made.
 import { useCallback, useEffect, useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { db } from '../../src/data/db';
+import { activityProgressRepo } from '../../src/data/repositories/activity-progress-repo';
 import { statsRepo } from '../../src/data/repositories/stats-repo';
 import { testResultRepo } from '../../src/data/repositories/test-result-repo';
 import { wordListRepo } from '../../src/data/repositories/word-list-repo';
@@ -289,5 +290,123 @@ describe('test results', () => {
     await vi.waitFor(async () => expect((await db.wordLists.get(list.id))?.archived).toBe(true));
     expect(await bucket()).toBe('familiar');
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+});
+
+// mw-r3lxnc9.104: a save of several writes is one transaction. The write that fails stays failing, as on a phone whose storage is
+// full, so nothing can be put back by hand: what was written has to be rolled back by the database.
+describe('a save that fails midway leaves the phone as it was', () => {
+  const stats = (wordId: string): WordStats => ({
+    id: `stats-${wordId}`,
+    wordId,
+    profileId: paulProfile.id,
+    lastAsked: null,
+    timesAsked: 5,
+    timesWrong: 0,
+    timesStruggledRight: 0,
+    timesEasyRight: 5,
+    consecutiveCorrect: 5,
+    consecutiveWrong: 0,
+    longestCorrectStreak: 5,
+    currentBucket: 'mastered',
+    nextReviewDate: new Date(2026, 0, 1),
+    difficultyScore: 0.5,
+    techniqueHistory: [],
+  });
+  const allStats = () => db.wordStats.orderBy('id').toArray();
+  const places = async () => (await db.activityProgress.toArray()).map((p) => p.activityType).sort();
+  const failAfterOne = () => {
+    const create = statsRepo.create.bind(statsRepo);
+    return vi.spyOn(statsRepo, 'create').mockImplementationOnce(create).mockRejectedValue(full());
+  };
+
+  beforeEach(async () => {
+    await db.wordStats.add(stats(word.id));
+    await activityProgressRepo.save(paulProfile.id, 'learning', { at: 3 });
+    await activityProgressRepo.save(paulProfile.id, 'practice', { at: 5 });
+  });
+
+  it('a test result: no result and every stat as before, so a second try counts it once', async () => {
+    await db.words.add({ ...word, id: 'word-2', text: 'light' });
+    await db.wordStats.add(stats('word-2'));
+    const before = await allStats();
+    const real = statsRepo.update.bind(statsRepo);
+    const update = vi.spyOn(statsRepo, 'update').mockImplementationOnce(real).mockRejectedValue(full());
+
+    render(<Screen at="word-lists" />);
+    await menu('Week 1', 'Record Test Results');
+    await tap('All Wrong');
+    await tap('Save Results');
+
+    await says('The test results could not be saved, so please try again.');
+    expect(update.mock.calls.length).toBeGreaterThanOrEqual(2);
+    expect(await db.testResults.count()).toBe(0);
+    expect(await allStats()).toEqual(before);
+    update.mockRestore();
+    await tap('Save Results');
+    await waitFor(async () => expect((await db.wordLists.get(list.id))?.archived).toBe(true));
+    expect(await db.testResults.count()).toBe(1);
+  });
+
+  it('a new list: no list, word or stats row is left, and his saved places stay', async () => {
+    const before = await allStats();
+    failAfterOne();
+    render(<Screen at="list-editor" />);
+    await screen.findByRole('heading', { name: 'New Word List' });
+    type('e.g., Week 12', 'Week 2');
+    type(/knight/, 'light\nnight');
+    await tap('Save');
+
+    await says(SAVE);
+    expect(await names()).toEqual(['Old list', 'Week 1']);
+    expect(await texts()).toEqual(['bridge']);
+    expect(await allStats()).toEqual(before);
+    expect(await places()).toEqual(['learning', 'practice']);
+  });
+
+  it('a QR list: no list, word or stats row is left, and his saved places stay', async () => {
+    const before = await allStats();
+    failAfterOne();
+    render(<Screen at="qr-import" />);
+    fireEvent.click(await screen.findByTestId('qr-import-confirm'));
+
+    await says('The list could not be imported, so please try again.');
+    expect(await names()).toEqual(['Old list', 'Week 1']);
+    expect(await texts()).toEqual(['bridge']);
+    expect(await allStats()).toEqual(before);
+    expect(await places()).toEqual(['learning', 'practice']);
+  });
+
+  it('an edited list: name, words and stats as before, and a second try gives every word its stats', async () => {
+    const before = await allStats();
+    const create = failAfterOne();
+    render(<Screen at="word-lists" />);
+    await menu('Week 1', 'Edit');
+    fireEvent.change(screen.getByDisplayValue('Week 1'), { target: { value: 'Week 1b' } });
+    type(/knight/, 'light\nnight');
+    await tap('Save');
+
+    await says(SAVE);
+    expect(await names()).toEqual(['Old list', 'Week 1']);
+    expect(await texts()).toEqual(['bridge']);
+    expect(await allStats()).toEqual(before);
+    create.mockRestore();
+    await tap('Save');
+    await waitFor(async () => expect(await names()).toEqual(['Old list', 'Week 1b']));
+    await waitFor(async () => expect(await texts()).toEqual(['light', 'night']));
+    const rows = await allStats();
+    expect(rows.map((s) => s.wordId).sort()).toEqual((await db.words.toArray()).map((w) => w.id).sort());
+  });
+
+  it('a delete that cannot clear his saved places deletes nothing', async () => {
+    vi.spyOn(activityProgressRepo, 'clear').mockRejectedValue(full());
+    render(<Screen at="word-lists" />);
+    await menu('Week 1', 'Delete');
+    fireEvent.click(screen.getByTestId('delete-confirm-btn'));
+
+    await says('The list could not be deleted, so please try again.');
+    expect(await names()).toEqual(['Old list', 'Week 1']);
+    expect(await texts()).toEqual(['bridge']);
+    expect(await db.wordStats.count()).toBe(1);
   });
 });
