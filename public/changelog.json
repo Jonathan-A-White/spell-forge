@@ -1,5 +1,19 @@
 [
   {
+    "version": "0.2.155",
+    "date": "2026-12-28",
+    "story": "mw-r3lxnc9.120",
+    "kind": "fixed",
+    "text": "A practice that runs past midnight now shows all its words on the day it counts, including those answered before midnight."
+  },
+  {
+    "version": "0.2.155",
+    "date": "2026-12-28",
+    "story": "mw-r3lxnc9.115",
+    "kind": "fixed",
+    "text": "With large text on, the Test Date box on a new word list now shows the whole date."
+  },
+  {
     "version": "0.2.154",
     "date": "2026-12-28",
     "story": "mw-r3lxnc9.110",
