@@ -652,3 +652,83 @@ test('Record Test Results, Trouble Words and Conversations have nothing to slide
   await expect(page.getByRole('heading', { name: 'Conversations' })).toBeVisible();
   await sideways('Conversations');
 });
+
+/**
+ * A date field's room. The browser draws its text and calendar icon itself, in a shadow tree the page cannot reach, so the parts' boxes are read
+ * through the DevTools protocol: `content` is the field's content box, `texts` the two dates it shows as plain words in its font and letter spacing,
+ * `icon` the calendar icon with its margin, and `drawn` how far the year the browser drew runs past the box its text is clipped to.
+ */
+async function measureDateField(field: Locator) {
+  const measured = await field.evaluate((input) => {
+    const style = getComputedStyle(input);
+    const words = document.createElement('span');
+    Object.assign(words.style, {
+      position: 'absolute', whiteSpace: 'nowrap', fontFamily: style.fontFamily, fontSize: style.fontSize,
+      fontWeight: style.fontWeight, letterSpacing: style.letterSpacing,
+    });
+    document.body.append(words);
+    const texts = ['12/28/2026', 'mm/dd/yyyy'].map((text) => {
+      words.textContent = text;
+      return { text, width: words.getBoundingClientRect().width };
+    });
+    words.remove();
+    const content = input.clientWidth - Number.parseFloat(style.paddingLeft) - Number.parseFloat(style.paddingRight);
+    return { texts, content, height: input.getBoundingClientRect().height };
+  });
+
+  const cdp = await field.page().context().newCDPSession(field.page());
+  type Node = { nodeId: number; attributes?: string[]; children?: Node[]; shadowRoots?: Node[] };
+  const parts = new Map<string, number>();
+  const walk = (node: Node) => {
+    const at = node.attributes?.indexOf('pseudo') ?? -1;
+    if (at >= 0) parts.set(node.attributes![at + 1], node.nodeId);
+    [...(node.children ?? []), ...(node.shadowRoots ?? [])].forEach(walk);
+  };
+  walk((await cdp.send('DOM.getDocument', { depth: -1, pierce: true })).root);
+  const box = async (pseudo: string) => {
+    const nodeId = parts.get(pseudo);
+    expect(nodeId, pseudo).toBeDefined();
+    return (await cdp.send('DOM.getBoxModel', { nodeId: nodeId! })).model;
+  };
+  const icon = await box('-webkit-calendar-picker-indicator');
+  const clip = await box('-webkit-datetime-edit');
+  const year = await box('-webkit-datetime-edit-year-field');
+  await cdp.detach();
+  // a quad is x1,y1,x2,y2,...: its width runs from the first corner to the second
+  return { ...measured, icon: icon.margin[2] - icon.margin[0], drawn: year.border[2] - clip.content[2] };
+}
+
+// mw-r3lxnc9.115: at the High Visibility sizes the Test Date field's own "mm/dd/yyyy" was cut off under its calendar icon.
+test('New Word List\'s Test Date has room for its date at High Visibility sizes, at 360x740 (mw-r3lxnc9.115)', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 740 });
+  await newPhone(page);
+  await tapHighVisibility(page);
+  await openNewWordList(page);
+  const field = page.locator('input[type="date"]');
+  await field.scrollIntoViewIfNeeded();
+
+  for (const [state, value] of [['empty', ''], ['filled', '2026-12-28']]) {
+    await field.fill(value);
+    const room = await measureDateField(field);
+    for (const { text, width } of room.texts) {
+      expect.soft(width + room.icon, `${state}: ${text} (${width}) and the icon (${room.icon}) in ${room.content}`).toBeLessThanOrEqual(room.content);
+    }
+    expect.soft(room.drawn, `${state}: the year runs past its box`).toBeLessThanOrEqual(0.5);
+    expect.soft(room.height, `${state}: high`).toBeGreaterThanOrEqual(72);
+    await shot(page, `test-date-large-360-${state}`);
+  }
+});
+
+test('New Word List\'s Test Date looks as before at 390 at the default sizes (mw-r3lxnc9.115)', async ({ page }) => {
+  await newPhone(page);
+  await openNewWordList(page);
+  const field = page.locator('input[type="date"]');
+
+  const style = await field.evaluate((input) => {
+    const { paddingLeft, paddingRight, letterSpacing, fontSize } = getComputedStyle(input);
+    return { paddingLeft, paddingRight, letterSpacing, fontSize };
+  });
+  expect(style).toEqual({ paddingLeft: '16px', paddingRight: '16px', letterSpacing: '1.2px', fontSize: '24px' });
+  expect((await measureDateField(field)).drawn).toBeLessThanOrEqual(0.5);
+  await shot(page, 'test-date-390');
+});
