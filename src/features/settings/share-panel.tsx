@@ -1,8 +1,9 @@
 // src/features/settings/share-panel.tsx — Share the app via clipboard, native share, or QR code
 
-import { useState, useCallback } from 'react';
+import { useState, useCallback, useEffect, useRef } from 'react';
 import { useAlive } from 'pwa-kit/alive';
 import { generateQrSvg } from './qr-code';
+import { copyLink, shareOut } from '../../share/share-out';
 
 const APP_URL = 'https://kestrel.allmymind.org/';
 
@@ -12,43 +13,41 @@ interface SharePanelProps {
 
 export function SharePanel({ onBack }: SharePanelProps) {
   const [copied, setCopied] = useState(false);
+  // What the last tap has to say: the link was copied instead of shared, or the phone refused the copy.
+  const [said, setSaid] = useState<'copied' | 'manual' | null>(null);
   const [showQr, setShowQr] = useState(false);
   const alive = useAlive();
+  const linkBox = useRef<HTMLInputElement>(null);
 
   const canNativeShare = typeof navigator !== 'undefined' && !!navigator.share;
 
+  useEffect(() => {
+    if (said !== 'manual') return;
+    linkBox.current?.focus();
+    linkBox.current?.select();
+  }, [said]);
+
   const handleCopy = useCallback(async () => {
-    try {
-      await navigator.clipboard.writeText(APP_URL);
-      setCopied(true);
-      setTimeout(() => {
-        if (alive()) setCopied(false);
-      }, 2000);
-    } catch {
-      // Fallback: select + copy via input
-      const input = document.createElement('input');
-      input.value = APP_URL;
-      document.body.appendChild(input);
-      input.select();
-      document.execCommand('copy');
-      document.body.removeChild(input);
-      setCopied(true);
-      setTimeout(() => {
-        if (alive()) setCopied(false);
-      }, 2000);
+    setSaid(null);
+    const result = await copyLink(APP_URL);
+    setCopied(result === 'copied');
+    if (result === 'manual') {
+      setSaid('manual');
+      return;
     }
+    setTimeout(() => {
+      if (alive()) setCopied(false);
+    }, 2000);
   }, [alive]);
 
   const handleNativeShare = useCallback(async () => {
-    try {
-      await navigator.share({
-        title: 'Kestrel',
-        text: 'Check out Kestrel — a fun spelling practice app for kids!',
-        url: APP_URL,
-      });
-    } catch {
-      // User cancelled or share failed — no action needed
-    }
+    setSaid(null);
+    const result = await shareOut({
+      title: 'Kestrel',
+      text: 'Check out Kestrel — a fun spelling practice app for kids!',
+      url: APP_URL,
+    });
+    if (result === 'copied' || result === 'manual') setSaid(result);
   }, []);
 
   const qrSvg = generateQrSvg(APP_URL, 220);
@@ -110,6 +109,24 @@ export function SharePanel({ onBack }: SharePanelProps) {
             </div>
           </button>
         )}
+
+        {/* What the tap did, when it was not what was asked */}
+        <div className={said ? 'space-y-2' : 'sr-only'}>
+          <p role="status" className="text-sm text-sf-text">
+            {said === 'copied' && 'Link copied. Paste it into a message to share it.'}
+            {said === 'manual' && 'Could not copy the link. Copy it from the box below.'}
+          </p>
+          {said === 'manual' && (
+            <input
+              ref={linkBox}
+              type="text"
+              readOnly
+              value={APP_URL}
+              aria-label="App link to copy"
+              className="w-full rounded-lg border border-sf-border-strong bg-sf-surface text-sf-text font-mono text-base p-3"
+            />
+          )}
+        </div>
 
         {/* QR Code toggle */}
         <button

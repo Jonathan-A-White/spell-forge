@@ -27,7 +27,7 @@ export function appLink(origin: string = window.location.origin): string {
 const isAbort = (error: unknown): boolean => error instanceof DOMException && error.name === 'AbortError';
 
 /** Copies `url`, or says the phone refused. */
-async function copyLink(url: string): Promise<'copied' | 'manual'> {
+export async function copyLink(url: string): Promise<'copied' | 'manual'> {
   try {
     await navigator.clipboard.writeText(url);
     return 'copied';
