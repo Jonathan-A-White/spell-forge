@@ -95,7 +95,7 @@ export function useBackButton<V extends string>(
         if (canShow(state.sfView, state.sfOn)) {
           if (from && state.i !== undefined && state.i < from.i) reloaded.current = null;
           setView(state.sfView as V);
-        } else if (from && state.i === from.i - 1) {
+        } else if (from && state.i === from.i - 1 && canShow(from.view)) {
           reloaded.current = { i: state.i, view: from.view };
           setView(from.view);
           window.history.replaceState({ ...renamed(state, from.view), sfReloaded: true }, '');
