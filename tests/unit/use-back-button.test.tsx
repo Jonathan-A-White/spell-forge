@@ -1,5 +1,5 @@
 // mw-r3lxnc9.92: Back does not take the screen a history entry names on trust.
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 import { act, renderHook } from '@testing-library/react';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { useBackButton } from '../../src/hooks/use-back-button';
@@ -102,5 +102,27 @@ describe('a screen whose choice is gone', () => {
 
     await forward();
     expect(he.view()).toBe('home');
+  });
+});
+
+// mw-r3lxnc9.113: an entry says what its screen was drawn from, so one screen with and without a choice is told apart.
+describe('a choice made while on the screen (a new list saved by its first photo)', () => {
+  it('marks the entry, so Forward to it after the choice is gone is not the screen with none', async () => {
+    let choose: (id?: string) => void = () => undefined;
+    const { result } = renderHook(() => {
+      const [view, setView] = useState<View>('home');
+      const [list, setList] = useState<string>();
+      choose = setList;
+      const can = useCallback((_: string, on?: string) => on === list, [list]);
+      useBackButton(view, setView, 'home', TRANSIENT, can, undefined, view === 'detail' ? list : undefined);
+      return { view, setView };
+    });
+    act(() => result.current.setView('detail'));
+    act(() => choose('week-12'));
+    await back();
+    act(() => choose(undefined));
+    await forward();
+    expect(result.current.view).toBe('home');
+    expect(window.history.state).toEqual({ sfView: 'home' });
   });
 });
