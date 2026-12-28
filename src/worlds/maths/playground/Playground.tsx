@@ -59,6 +59,10 @@ const TAP: CSSProperties = { minHeight: 'var(--sf-tap-target-size)', minWidth: '
 const QUIET = 'px-4 rounded-xl border border-sf-border bg-sf-surface text-sf-text font-medium disabled:opacity-40';
 const SIDES = Array.from({ length: MAX_SIDE }, (_, i) => i + 1);
 
+/** What is left under 'Done': the phone's bar inset, or its safe area, and never less than 1rem. */
+const UNDER_DONE = 'max(1rem, var(--sf-bar-inset, max(env(safe-area-inset-bottom), 48px)))';
+const DONE_HEIGHT = 'max(52px, var(--sf-tap-target-size))';
+
 /** The gap between one row's arrival and the next, so that 12 rows and then the product are in no longer than `second`. */
 const ARRIVAL_STEP = Math.floor((DURATION.second - DURATION.quick) / (MAX_SIDE + 1));
 
@@ -161,11 +165,13 @@ export function Playground({ fact: given, onClose, speak, doneLabel = 'Done', on
       }}
       onClose={close}
       onPointerDownCapture={() => setArrival('done')}
+      // a control the focus moves to is scrolled clear of 'Done', not left behind it
+      style={{ scrollPaddingBottom: `calc(${DONE_HEIGHT} + ${UNDER_DONE})` }}
     >
       {arrival !== 'done' && <style>{arrivalCss()}</style>}
       <div
         className="mx-auto flex min-h-full max-w-lg flex-col gap-3 px-4 [@media(max-height:800px)]:gap-2"
-        style={{ paddingTop: 'max(env(safe-area-inset-top), 1rem)', paddingBottom: 'max(1rem, var(--sf-bar-inset, max(env(safe-area-inset-bottom), 48px)))' }}
+        style={{ paddingTop: 'max(env(safe-area-inset-top), 1rem)' }}
       >
         <div className="flex items-center gap-2">
           <button onClick={close} className="sf-tap-both -ml-3 rounded-lg px-3 text-sf-muted hover:text-sf-secondary" aria-label="Go back">
@@ -237,9 +243,13 @@ export function Playground({ fact: given, onClose, speak, doneLabel = 'Done', on
           )}
         </div>
 
-        <button onClick={close} style={{ minHeight: 'max(52px, var(--sf-tap-target-size))' }} className="mt-auto rounded-xl bg-sf-primary px-4 font-bold text-sf-primary-text">
-          {doneLabel}
-        </button>
+        {/* 'Done' is always in the window: where large letters and targets make the screen taller than the phone, the rest scrolls behind it. Its ground
+            is the page's and reaches the window's edge, so nothing shows under it. */}
+        <div className="sticky bottom-0 -mx-4 mt-auto flex flex-col bg-sf-bg px-4" style={{ paddingBottom: UNDER_DONE }}>
+          <button onClick={close} style={{ minHeight: DONE_HEIGHT }} className="rounded-xl bg-sf-primary px-4 font-bold text-sf-primary-text">
+            {doneLabel}
+          </button>
+        </div>
       </div>
     </dialog>
   );
