@@ -26,6 +26,7 @@ export function dateToDay(at: Date): string {
 /** A day once kept as midnight UTC, moved to local midnight of that same day. Any other moment is given back as it is. */
 export function localMidnightOfUtcDay(at: Date): Date {
   if (at.getTime() % MS_PER_DAY !== 0) return at;
+  // eslint-disable-next-line pwa-kit-day/no-utc-day -- a day once kept as midnight UTC: its UTC day is the day that was meant
   return dayToDate(at.toISOString().slice(0, 10)) ?? at;
 }
 
