@@ -61,7 +61,7 @@ const SIDES = Array.from({ length: MAX_SIDE }, (_, i) => i + 1);
 
 /** What is left under 'Done': the phone's bar inset, or its safe area, and never less than 1rem. */
 const UNDER_DONE = 'max(1rem, var(--sf-bar-inset, max(env(safe-area-inset-bottom), 48px)))';
-const DONE_HEIGHT = 'max(52px, var(--sf-tap-target-size))';
+const DONE: CSSProperties = { minHeight: 'max(52px, var(--sf-tap-target-size))' };
 
 /** The gap between one row's arrival and the next, so that 12 rows and then the product are in no longer than `second`. */
 const ARRIVAL_STEP = Math.floor((DURATION.second - DURATION.quick) / (MAX_SIDE + 1));
@@ -166,7 +166,7 @@ export function Playground({ fact: given, onClose, speak, doneLabel = 'Done', on
       onClose={close}
       onPointerDownCapture={() => setArrival('done')}
       // a control the focus moves to is scrolled clear of 'Done', not left behind it
-      style={{ scrollPaddingBottom: `calc(${DONE_HEIGHT} + ${UNDER_DONE})` }}
+      style={{ scrollPaddingBottom: `calc(${DONE.minHeight} + ${UNDER_DONE})` }}
     >
       {arrival !== 'done' && <style>{arrivalCss()}</style>}
       <div
@@ -246,7 +246,7 @@ export function Playground({ fact: given, onClose, speak, doneLabel = 'Done', on
         {/* 'Done' is always in the window: where large letters and targets make the screen taller than the phone, the rest scrolls behind it. Its ground
             is the page's and reaches the window's edge, so nothing shows under it. */}
         <div className="sticky bottom-0 -mx-4 mt-auto flex flex-col bg-sf-bg px-4" style={{ paddingBottom: UNDER_DONE }}>
-          <button onClick={close} style={{ minHeight: DONE_HEIGHT }} className="rounded-xl bg-sf-primary px-4 font-bold text-sf-primary-text">
+          <button onClick={close} style={DONE} className="rounded-xl bg-sf-primary px-4 font-bold text-sf-primary-text">
             {doneLabel}
           </button>
         </div>
