@@ -9,7 +9,7 @@ import { DEFAULT_SETTINGS } from '../../src/accessibility/defaults';
 import { profileRepo } from '../../src/data/repositories/profile-repo';
 import { wordListRepo } from '../../src/data/repositories/word-list-repo';
 import { wordRepo } from '../../src/data/repositories/word-repo';
-import { newStats, statsRepo } from '../../src/data/repositories/stats-repo';
+import { statsRepo } from '../../src/data/repositories/stats-repo';
 import { forgetTrail } from '../../src/shell/last-route';
 import { leaveTheDoor } from '../support/leave-the-door';
 
@@ -35,8 +35,9 @@ async function addList(): Promise<void> {
       imageUrl: null, imageCached: false, createdAt: new Date(),
     });
     await statsRepo.create({
-      ...newStats(profileId, word.id), timesAsked: 1, currentBucket: 'learning',
-      nextReviewDate: new Date(Date.now() + (due ? -1 : 1) * 86_400_000),
+      wordId: word.id, profileId, lastAsked: null, timesAsked: 1, timesWrong: 0, timesStruggledRight: 0, timesEasyRight: 0,
+      consecutiveCorrect: 0, consecutiveWrong: 0, longestCorrectStreak: 0, currentBucket: 'learning',
+      nextReviewDate: new Date(Date.now() + (due ? -1 : 1) * 86_400_000), difficultyScore: 0.5, techniqueHistory: [],
     });
   }
 }
