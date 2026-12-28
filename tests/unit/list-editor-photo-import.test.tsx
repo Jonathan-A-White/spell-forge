@@ -260,7 +260,7 @@ describe('ListEditor photo import: after the read', () => {
     renderEditor({ list: makeList() });
     pickPhoto();
 
-    expect(await screen.findByText('disk full')).toBeInTheDocument();
+    expect(await screen.findByText('The photo could not be read or saved, so please try again or type the words in.')).toBeInTheDocument();
     expect(screen.getByTestId('camera-import-btn')).toBeEnabled();
   });
 });
