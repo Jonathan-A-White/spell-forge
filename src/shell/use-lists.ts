@@ -37,6 +37,18 @@ export function useLists(learner: Learner, setView: (view: ViewId) => void) {
   const [practiceWordFilter, setPracticeWordFilter] = useState<Set<string> | null>(null);
   const [selectedWordId, setSelectedWordId] = useState<string | null>(null);
 
+  // Each choice above was made for one child (mw-r3lxnc9.112): another child drops them all as he opens, so Back cannot draw
+  // the list, word or result of the child before (app-state's canShow asks only that a choice is there).
+  const [chosenFor, setChosenFor] = useState(activeProfile?.id);
+  if (chosenFor !== activeProfile?.id) {
+    setChosenFor(activeProfile?.id);
+    setEditingList(null);
+    setViewingList(null);
+    setViewingTestResult(null);
+    setPracticeWordFilter(null);
+    setSelectedWordId(null);
+  }
+
   // Every handle* below rejects when what he asked for was not saved, and the screen that asked says so (mw-r3lxnc9.53). The lists are
   // read again either way, so the screen shows what is saved.
   const thenShow = useCallback(
