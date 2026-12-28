@@ -184,6 +184,8 @@ describe('a new list, Back and Forward', () => {
     await shows('New Word List');
     await back();
     reload();
+    // wait for the child to be loaded: before that no child's screen opens (mw-r3lxnc9.110)
+    await shows('Word Lists');
     await forward();
     await shows('New Word List');
   });
