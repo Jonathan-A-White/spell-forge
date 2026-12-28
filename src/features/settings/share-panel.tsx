@@ -3,7 +3,7 @@
 import { useState, useCallback, useEffect, useRef } from 'react';
 import { useAlive } from 'pwa-kit/alive';
 import { generateQrSvg } from './qr-code';
-import { copyLink, shareOut } from '../../share/share-out';
+import { copyLink, hasShareSheet, shareOut } from '../../share/share-out';
 
 const APP_URL = 'https://kestrel.allmymind.org/';
 
@@ -19,7 +19,7 @@ export function SharePanel({ onBack }: SharePanelProps) {
   const alive = useAlive();
   const linkBox = useRef<HTMLInputElement>(null);
 
-  const canNativeShare = typeof navigator !== 'undefined' && !!navigator.share;
+  const canNativeShare = hasShareSheet();
 
   useEffect(() => {
     if (said !== 'manual') return;
