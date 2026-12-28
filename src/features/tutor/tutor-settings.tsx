@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { listTutorVoices, onVoicesChanged, sayAsTutor } from '../../audio';
 import type { Profile, TutorStrictness } from '../../contracts';
 import { profileRepo } from '../../data/repositories';
+import { useSaid } from '../said';
 
 export interface TutorSettingsProps {
   profileId: string;
@@ -18,6 +19,7 @@ const STRICTNESS: { value: TutorStrictness; label: string; hint: string }[] = [
 ];
 
 const DEFAULT_VOICE = "Phone's default";
+const UNSAVED = 'That change could not be saved, so the setting is as it was.';
 const TRY_SENTENCE = 'Hello, I am your tutor, and this is my voice.';
 const TAP = { minHeight: 'var(--sf-tap-target-size)' } as const;
 const TRY = 'px-4 rounded-xl font-bold bg-sf-surface border border-sf-border text-sf-heading hover:border-sf-border-strong active:scale-[0.97]';
@@ -26,6 +28,7 @@ export function TutorSettings({ profileId, onProfileChange }: TutorSettingsProps
   const [profile, setProfile] = useState<Profile | null>(null);
   const [voices, setVoices] = useState(() => listTutorVoices());
   const [search, setSearch] = useState('');
+  const { tell, line } = useSaid();
 
   useEffect(() => {
     let cancelled = false;
@@ -53,6 +56,8 @@ export function TutorSettings({ profileId, onProfileChange }: TutorSettingsProps
     [profile, onProfileChange],
   );
 
+  const pick = (key: 'strictness' | 'voice', patch: Parameters<typeof change>[0]) => void tell(key, () => change(patch), UNSAVED);
+
   const strictness = profile?.settings.tutorStrictness ?? 'meaning-gated';
   const picked = profile?.settings.tutorVoice ?? '';
   const options = [{ voiceURI: '', name: DEFAULT_VOICE, lang: '' }, ...voices.map((v) => ({ voiceURI: v.voiceURI, name: v.name, lang: v.lang }))];
@@ -75,7 +80,7 @@ export function TutorSettings({ profileId, onProfileChange }: TutorSettingsProps
                   type="radio"
                   name="settings-strictness"
                   checked={strictness === option.value}
-                  onChange={() => void change({ tutorStrictness: option.value })}
+                  onChange={() => pick('strictness', { tutorStrictness: option.value })}
                   aria-describedby={`settings-strictness-${option.value}-hint`}
                   className="mt-1.5 w-5 h-5"
                 />
@@ -85,6 +90,7 @@ export function TutorSettings({ profileId, onProfileChange }: TutorSettingsProps
                 </div>
               </div>
             ))}
+            {line('strictness')}
           </fieldset>
 
           <fieldset className="space-y-2">
@@ -109,7 +115,7 @@ export function TutorSettings({ profileId, onProfileChange }: TutorSettingsProps
                       type="radio"
                       name="settings-voice"
                       checked={picked === option.voiceURI}
-                      onChange={() => void change({ tutorVoice: option.voiceURI })}
+                      onChange={() => pick('voice', { tutorVoice: option.voiceURI })}
                       className="w-5 h-5"
                     />
                     <label htmlFor={`settings-voice-${i}`} className="flex-1 text-sf-heading font-medium">
@@ -130,6 +136,7 @@ export function TutorSettings({ profileId, onProfileChange }: TutorSettingsProps
               })}
               {shown.length === 1 && words.length > 0 && <p className="text-sf-muted">No voice matches that.</p>}
             </div>
+            {line('voice')}
           </fieldset>
         </>
       )}
