@@ -1,5 +1,12 @@
 [
   {
+    "version": "0.2.157",
+    "date": "2026-12-28",
+    "story": "mw-r3lxnc9.116",
+    "kind": "fixed",
+    "text": "The Share screen now says when sharing or copying did not work, and shows the link to copy by hand."
+  },
+  {
     "version": "0.2.155",
     "date": "2026-12-28",
     "story": "mw-r3lxnc9.120",
