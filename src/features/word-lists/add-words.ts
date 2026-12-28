@@ -26,7 +26,10 @@ export function normalizeWords(words: string[]): string[] {
   return [...seen];
 }
 
-/** Adds each word the list does not hold yet; returns the Word rows it created. */
+/**
+ * Adds each word the list does not hold yet; returns the Word rows it created. It awaits only database calls and is run inside
+ * wordListRepo.createWithWords or updateWithWords: by itself a failure midway could leave a word with no stats row.
+ */
 export async function addWordsToList({ listId, profileId, words, placed = [] }: AddWordsParams): Promise<Word[]> {
   const placement = new Map(placed.map((p) => [p.word, p]));
   const held = new Set((await wordRepo.getByListId(listId)).map((w) => w.text));

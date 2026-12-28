@@ -96,10 +96,12 @@ async function landWords(row: PhotoImport, words: string[], claims: readonly Wor
   const list = await wordListRepo.getById(row.listId);
   if (!list) return false;
   const heading = titleOf(title) ?? cleaned.name;
-  if (heading && isDefaultListName(list.name)) await wordListRepo.update(list.id, { name: heading });
   const named = new Map(claims.map((claim) => [claim.word.trim().toLowerCase(), claim.node]));
   const placed = placeWords(kept.map((word) => ({ word, node: named.get(word) })));
-  await addWordsToList({ listId: row.listId, profileId: row.profileId, words: kept, placed });
+  await wordListRepo.updateWithWords(list.id, {
+    changes: heading && isDefaultListName(list.name) ? { name: heading } : undefined,
+    addWords: () => addWordsToList({ listId: row.listId, profileId: row.profileId, words: kept, placed }),
+  });
   return true;
 }
 
