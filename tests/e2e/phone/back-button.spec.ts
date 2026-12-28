@@ -17,7 +17,7 @@ const wordPage = (page: Page) => page.getByRole('heading', { level: 1, name: 'fr
 const open = (page: Page, view: string) => page.evaluate((v) => window.dispatchEvent(new PopStateEvent('popstate', { state: { sfView: v } })), view);
 
 /** A new child with one word, on that word's own page (Home, Progress, the New words, the word). */
-async function onAWordsPage(page: Page): Promise<void> {
+async function onAWordsPage(page: Page, testDay?: string): Promise<void> {
   await noTapGuard(page);
   await page.goto('/spell-forge/');
   await expect(page.getByRole('heading', { name: 'Welcome to Kestrel!' })).toBeVisible();
@@ -29,6 +29,7 @@ async function onAWordsPage(page: Page): Promise<void> {
   await page.getByRole('button', { name: 'Create Word List' }).click();
   await page.getByPlaceholder('e.g., Week 12').fill('Week 1');
   await page.locator('textarea').fill('friend');
+  if (testDay) await page.locator('input[type="date"]').fill(testDay);
   await page.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Word Lists' })).toBeVisible();
   await open(page, 'home');
@@ -41,17 +42,52 @@ async function onAWordsPage(page: Page): Promise<void> {
 /** The page has something on it: the screen's own scroll box is never left empty. */
 const notEmpty = (page: Page) => expect(page.locator('[data-scroll-box]')).toContainText(/\S/);
 
-test('a reload on a word\'s page, then Back and Forward, never finds an empty page', async ({ page }) => {
+/** The screen the history entry he is on names: after a Back that keeps the screen, only this shows where he went. */
+const entry = (page: Page) => page.evaluate(() => (window.history.state as { sfView?: string } | null)?.sfView);
+
+// mw-r3lxnc9.111: the reload lands him on Progress, and Back from there used to go Home.
+test('a reload on a word\'s page, then Back, shows the screen he came from', async ({ page }) => {
   await onAWordsPage(page);
   await page.reload();
   await expect(progress(page)).toBeVisible();
+
+  await page.goBack();
+  await expect.poll(() => entry(page)).toBe('progress');
+  await expect(progress(page)).toBeVisible();
+  await shot(page, 'back-button-after-reload');
+  // nothing was written over what is ahead: Forward is still there
+  await page.goForward();
+  await expect.poll(() => entry(page)).toBe('progress');
+  await expect(progress(page)).toBeVisible();
+
+  await page.goBack();
+  await expect.poll(() => entry(page)).toBe('progress');
   await page.goBack();
   await expect(home(page)).toBeVisible();
   await notEmpty(page);
-  // the guard pushed Home over what was ahead, so Forward has nowhere to go
-  await page.goForward();
+});
+
+// Two screens that are not kept, one over the other: the list's page, then its test results.
+test('a reload on a test\'s results form, then Back, stays with Word Lists', async ({ page }) => {
+  // a test day that has passed, so the list asks for its results
+  await onAWordsPage(page, '2026-01-05');
+  await open(page, 'home');
+  await fromHome(page, 'my-words');
+  await page.getByRole('button', { name: /^Week 1/ }).first().click();
+  await page.getByRole('button', { name: 'Record Test Results', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Record Test Results' })).toBeVisible();
+  const lists = page.getByRole('heading', { name: 'Word Lists' });
+
+  await page.reload();
+  await expect(lists).toBeVisible();
+  // the list's own page cannot be drawn now: its entry shows Word Lists too, then the one under it does
+  for (let n = 0; n < 2; n += 1) {
+    await page.goBack();
+    await expect.poll(() => entry(page)).toBe('word-lists');
+    await expect(lists).toBeVisible();
+  }
+  await page.goBack();
   await expect(home(page)).toBeVisible();
-  await notEmpty(page);
 });
 
 // The entry of the word's page outlives the reload here, and the choice it drew from does not.

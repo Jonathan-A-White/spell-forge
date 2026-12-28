@@ -7,7 +7,7 @@ import { useTtsDebug } from '../audio/tts-debug-state';
 import { useDebugMode } from '../debug';
 import { startPhotoImportQueue } from '../features/word-lists/photo-import';
 import { audioManager, ocrManager } from './services';
-import { saveLastRoute } from './last-route';
+import { isKeptView, saveLastRoute } from './last-route';
 import { deriveActive } from './derive';
 import { useLearner } from './use-learner';
 import { useLists } from './use-lists';
@@ -71,7 +71,7 @@ export function useAppState() {
 
   // Sync view state with browser history so the OS back button
   // navigates within the app instead of closing it.
-  useBackButton(view, setView, HOME_VIEW, TRANSIENT_VIEWS as ViewId[], canShow);
+  useBackButton(view, setView, HOME_VIEW, TRANSIENT_VIEWS as ViewId[], canShow, isKeptView);
 
   // Keep the place he is at, so a reopen lands there (declared after useBackButton: the entry is pushed first).
   useEffect(() => {
