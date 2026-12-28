@@ -270,7 +270,8 @@ export function ListEditor({ list, existingWords, ocrManager, profileId, onCreat
           )}
         </div>
 
-        <div>
+        {/* The browser draws the date itself and cuts it off under its calendar icon when large text leaves the field under 12 text sizes wide: then no letter spacing (mw-r3lxnc9.115). */}
+        <div className="@container">
           <label className="block text-sm font-medium text-sf-secondary mb-1">
             Test Date (optional)
           </label>
@@ -278,7 +279,7 @@ export function ListEditor({ list, existingWords, ocrManager, profileId, onCreat
             type="date"
             value={testDate}
             onChange={(e) => setTestDate(e.target.value)}
-            className="w-full border border-sf-input-border rounded-lg px-4 py-3 text-sf-heading bg-sf-input-bg focus:outline-none focus:ring-2 focus:ring-sf-primary"
+            className="@max-[12em]:tracking-normal w-full border border-sf-input-border rounded-lg px-4 py-3 text-sf-heading bg-sf-input-bg focus:outline-none focus:ring-2 focus:ring-sf-primary"
           />
         </div>
 
