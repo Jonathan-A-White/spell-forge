@@ -1,5 +1,12 @@
 [
   {
+    "version": "0.2.153",
+    "date": "2026-12-28",
+    "story": "mw-r3lxnc9.108",
+    "kind": "fixed",
+    "text": "When a photo, QR code or microphone fails, Kestrel now says so in plain words instead of showing technical text."
+  },
+  {
     "version": "0.2.152",
     "date": "2026-12-28",
     "story": "mw-r3lxnc9.103",
