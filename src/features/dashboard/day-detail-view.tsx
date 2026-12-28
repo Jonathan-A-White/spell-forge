@@ -4,6 +4,8 @@ import { useState, useEffect, useMemo } from 'react';
 import { useAlive } from 'pwa-kit/alive';
 import type { SessionLog, Word } from '../../contracts/types';
 import { db } from '../../data/db';
+import { sessionRepo } from '../../data/repositories/session-repo';
+import { answerDay } from '../../core/sitting-day';
 import { orderAttempts, orderSessions, type WordAttempt } from './day-order';
 import { countSittings, isMathsSitting, mathsAnswersLine } from './sitting-counts';
 
@@ -32,9 +34,11 @@ export function DayDetailView({ profileId, dateKey, sessions, onBack }: DayDetai
   // Load word attempts for this day from techniqueHistory
   useEffect(() => {
     async function load() {
-      const [allStats, allWords] = await Promise.all([
+      // every sitting, not only this day's: an answer stamped today may belong to one that counts on another day
+      const [allStats, allWords, allSittings] = await Promise.all([
         db.wordStats.where('profileId').equals(profileId).toArray(),
         db.words.where('profileId').equals(profileId).toArray(),
+        sessionRepo.getByProfileId(profileId),
       ]);
 
       const wordMap = new Map<string, Word>();
@@ -48,7 +52,8 @@ export function DayDetailView({ profileId, dateKey, sessions, onBack }: DayDetai
       for (const stat of allStats) {
         for (const t of stat.techniqueHistory) {
           const ts = t.timestamp instanceof Date ? t.timestamp : new Date(t.timestamp);
-          if (ts >= dayStart && ts <= dayEnd) {
+          const day = answerDay(ts, allSittings);
+          if (day >= dayStart && day <= dayEnd) {
             const word = wordMap.get(stat.wordId);
             attempts.push({
               wordId: stat.wordId,
