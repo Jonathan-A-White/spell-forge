@@ -260,7 +260,7 @@ describe('ListEditor photo import: after the read', () => {
     renderEditor({ list: makeList() });
     pickPhoto();
 
-    expect(await screen.findByText('disk full')).toBeInTheDocument();
+    expect(await screen.findByText('The photo could not be read or saved, so please try again or type the words in.')).toBeInTheDocument();
     expect(screen.getByTestId('camera-import-btn')).toBeEnabled();
   });
 });
@@ -366,5 +366,22 @@ describe('ListEditor: pasting a sheet into the words (mw-coyi5b9)', () => {
     renderEditor();
     const prevented = !fireEvent.paste(textarea(), { clipboardData: { getData: () => 'cat, dog' } });
     expect(prevented).toBe(false);
+  });
+});
+
+describe('ListEditor photo import: a rejected import is told in plain words (mw-r3lxnc9.108)', () => {
+  it("never shows the caught error's own text, and logs it", async () => {
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const error = new Error('QuotaExceededError');
+    imports.start.mockRejectedValue(error);
+    renderEditor({ list: makeList() });
+    pickPhoto();
+
+    expect(
+      await screen.findByText('The photo could not be read or saved, so please try again or type the words in.'),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/QuotaExceededError/)).not.toBeInTheDocument();
+    expect(logged).toHaveBeenCalledWith(expect.any(String), error);
+    logged.mockRestore();
   });
 });

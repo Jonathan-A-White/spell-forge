@@ -1,7 +1,9 @@
 // src/features/word-lists/qr-share.tsx — Show a QR code for sharing a word list
 
 import { useState, useEffect } from 'react';
-import { encodeWordListToQr } from './qr-codec';
+import { encodeWordListToQr, QrListError } from './qr-codec';
+
+const QR_FAILED = 'The QR code could not be made, so try a list with fewer words.';
 
 interface QrShareProps {
   listName: string;
@@ -18,7 +20,10 @@ export function QrShare({ listName, words, testDate, onClose }: QrShareProps) {
     let cancelled = false;
     encodeWordListToQr(listName, words, testDate)
       .then((url) => { if (!cancelled) setQrDataUrl(url); })
-      .catch((err) => { if (!cancelled) setError(err instanceof Error ? err.message : 'Failed to generate QR code'); });
+      .catch((err) => {
+        console.error('QR code failed:', err);
+        if (!cancelled) setError(err instanceof QrListError ? err.message : QR_FAILED);
+      });
     return () => { cancelled = true; };
   }, [listName, words, testDate]);
 

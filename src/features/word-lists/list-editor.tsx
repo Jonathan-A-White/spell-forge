@@ -15,6 +15,7 @@ import { startPhotoImport, usePhotoImportStatus } from './photo-import';
 import { isDefaultListName, photoListName } from './list-name';
 
 const LIST_UNSAVED = 'The list could not be saved, so please try again.';
+const PHOTO_FAILED = 'The photo could not be read or saved, so please try again or type the words in.';
 
 interface ListEditorProps {
   list?: WordList | null;
@@ -145,7 +146,8 @@ export function ListEditor({ list, existingWords, ocrManager, profileId, onCreat
       await absorbLandedWords(target.id);
       await absorbListName(target.id);
     } catch (err) {
-      setImportError(err instanceof Error ? err.message : 'Failed to read image');
+      console.error('Photo import failed:', err);
+      setImportError(PHOTO_FAILED);
     } finally {
       setStarting(false);
       // Reset input so the same file can be re-selected

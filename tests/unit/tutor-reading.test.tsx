@@ -937,3 +937,17 @@ describe("the tutor's speaking bar (mw-kuy7rx.20, mw-m7v5kc.4)", () => {
     expect(getSpeech()).toMatchObject({ status: 'paused', index: 0 });
   });
 });
+
+describe('a recorder that cannot start (mw-r3lxnc9.108)', () => {
+  it("says the microphone could not be used, not the browser's own text, and logs it", async () => {
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const { recorders } = await setup();
+    const error = new DOMException("Failed to execute 'start' on 'MediaRecorder'", 'NotSupportedError');
+    recorders.state.startError = error;
+    fireEvent.pointerDown(await screen.findByRole('button', { name: 'Read it' }));
+    expect(await screen.findByText('The microphone could not be used.')).toBeInTheDocument();
+    expect(screen.queryByText(/Failed to execute/)).not.toBeInTheDocument();
+    expect(logged).toHaveBeenCalledWith(expect.any(String), error);
+    logged.mockRestore();
+  });
+});

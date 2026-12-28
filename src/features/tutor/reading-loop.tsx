@@ -19,7 +19,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { PointerEvent as ReactPointerEvent, KeyboardEvent as ReactKeyboardEvent } from 'react';
-import { ReadingRecorder, pauseTutorSpeech } from '../../audio';
+import { MicUnavailable, ReadingRecorder, pauseTutorSpeech } from '../../audio';
 import type { HoldRecorder, Recording } from '../../audio';
 import type { TutorAnswer, TutorSession, TutorTurn } from '../../contracts/types';
 import { useVisibleInterval } from '../../shell/visible-interval';
@@ -315,7 +315,8 @@ export function ReadingLoop({ session, targetText, turns, deps, onRetype, onMath
       setHolding(false);
       setReady(false);
       setDropping(false);
-      setMessage(error instanceof Error && error.message ? error.message : 'The microphone could not be used.');
+      console.error('Recording could not start:', error);
+      setMessage(error instanceof MicUnavailable ? error.message : 'The microphone could not be used.');
       return;
     }
     h.started = true;
