@@ -100,3 +100,23 @@ test('AC2: after one photo read with signal, a photo is read with the network of
     await proxy.close();
   }
 });
+
+test('mw-o7mst42: two photo imports whose language file is refused leave no web worker running', async ({ page, context }) => {
+  test.setTimeout(300_000);
+  let refused = 0;
+  await context.route('**/tessdata/eng.traineddata', (route) => {
+    refused += 1;
+    return route.abort('internetdisconnected');
+  });
+  await noTapGuard(page);
+  await openWordLists(page);
+
+  for (const attempt of [1, 2]) {
+    const read = await importOnDevice(page, PHOTO);
+    expect(read.words).toEqual([]);
+    // each import tried the file afresh
+    expect(refused).toBe(attempt);
+  }
+
+  await expect.poll(() => page.workers().length).toBe(0);
+});
