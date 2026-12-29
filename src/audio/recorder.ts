@@ -48,6 +48,8 @@ export class ReadingRecorder implements HoldRecorder {
   private chunks: Blob[] = [];
   private startedAt = 0;
   private cap: ReturnType<typeof setTimeout> | undefined;
+  /** How many cancel()s there have been: a start() that sees it move while waiting for the microphone was cancelled. */
+  private cancels = 0;
   private readonly onLimit: ((recording: Recording) => void) | undefined;
 
   /** `onLimit` gets the clip, marked `capped`, when the cap stops the recording; a stop() before the cap never calls it. */
@@ -55,13 +57,22 @@ export class ReadingRecorder implements HoldRecorder {
     this.onLimit = onLimit;
   }
 
+  /** A cancel() while the microphone is still being asked for ends this start(): it resolves without recording, whatever the answer. */
   async start(): Promise<void> {
     if (typeof MediaRecorder === 'undefined' || !navigator.mediaDevices?.getUserMedia) throw new MicUnavailable(NO_RECORDER);
+    const cancelsBefore = this.cancels;
+    let stream: MediaStream;
     try {
-      this.stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
+      stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
     } catch {
+      if (this.cancels !== cancelsBefore) return;
       throw new MicUnavailable();
     }
+    if (this.cancels !== cancelsBefore) {
+      stream.getTracks().forEach((track) => track.stop());
+      return;
+    }
+    this.stream = stream;
     try {
       const mime = pickMime();
       this.recorder = new MediaRecorder(this.stream, mime ? { mimeType: mime, audioBitsPerSecond: READING_AUDIO_BITS_PER_SECOND } : undefined);
@@ -98,6 +109,7 @@ export class ReadingRecorder implements HoldRecorder {
   }
 
   cancel(): void {
+    this.cancels += 1;
     if (this.cap !== undefined) clearTimeout(this.cap);
     this.cap = undefined;
     if (this.recorder && this.recorder.state !== 'inactive') {

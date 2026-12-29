@@ -161,3 +161,67 @@ describe('ReadingRecorder', () => {
     expect(onLimit).not.toHaveBeenCalled();
   });
 });
+
+describe('a cancel while the microphone is still being asked for (mw-r3lxnc9.162)', () => {
+  /** The next getUserMedia answers only when the test says so: the phone's permission question, still open. */
+  function openQuestion() {
+    const tracks = [{ stop: vi.fn() }, { stop: vi.fn() }];
+    const stream = { getTracks: () => tracks };
+    let give: () => void = () => undefined;
+    let refuse: () => void = () => undefined;
+    getUserMedia.mockReturnValueOnce(
+      new Promise((resolve, reject) => {
+        give = () => resolve(stream);
+        refuse = () => reject(new DOMException('denied', 'NotAllowedError'));
+      }),
+    );
+    return { tracks, stream, give: () => give(), refuse: () => refuse() };
+  }
+
+  it('stops every track of the stream when it comes, makes no recorder and sets no cap', async () => {
+    vi.useFakeTimers();
+    const question = openQuestion();
+    const onLimit = vi.fn();
+    const recorder = new ReadingRecorder(onLimit);
+    const started = recorder.start();
+    recorder.cancel();
+    question.give();
+    await expect(started).resolves.toBeUndefined();
+    for (const track of question.tracks) expect(track.stop).toHaveBeenCalled();
+    expect(StubMediaRecorder.last).toBeUndefined();
+    await vi.advanceTimersByTimeAsync(MAX_RECORDING_MS + 1_000);
+    expect(onLimit).not.toHaveBeenCalled();
+    await expect(recorder.stop()).rejects.toThrow('Not recording.');
+  });
+
+  it('records a second start() with its own stream, and the first stream coming late stops only its own tracks', async () => {
+    const first = openQuestion();
+    const second = openQuestion();
+    const recorder = new ReadingRecorder();
+    const cancelled = recorder.start();
+    recorder.cancel();
+    const started = recorder.start();
+    expect(getUserMedia).toHaveBeenCalledTimes(2);
+    second.give();
+    await started;
+    const own = StubMediaRecorder.last;
+    expect(own?.stream).toBe(second.stream);
+    first.give();
+    await cancelled;
+    for (const track of first.tracks) expect(track.stop).toHaveBeenCalled();
+    for (const track of second.tracks) expect(track.stop).not.toHaveBeenCalled();
+    expect(StubMediaRecorder.last).toBe(own);
+    expect(own?.state).toBe('recording');
+    await recorder.stop();
+    for (const track of second.tracks) expect(track.stop).toHaveBeenCalled();
+  });
+
+  it('ends start() quietly when the permission is refused after the cancel', async () => {
+    const question = openQuestion();
+    const recorder = new ReadingRecorder();
+    const started = recorder.start();
+    recorder.cancel();
+    question.refuse();
+    await expect(started).resolves.toBeUndefined();
+  });
+});
