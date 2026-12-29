@@ -313,13 +313,6 @@ describe('Word Search: a finished puzzle leaves no save, a puzzle half way is ke
     mode: 'word-search', difficulty: 'medium',
     wordSearch: { grid: GRID, placed: [placed('cat', 0), placed('dog', 2)], foundWords, highlightedCells: [] },
   });
-  // jsdom has no ResizeObserver, which the grid measures itself with
-  beforeEach(() => {
-    vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} });
-  });
-  afterEach(() => {
-    vi.unstubAllGlobals();
-  });
   const props = (coins: number, allMastered: boolean) => ({
     profile, activeList: null, allWords: [word('w1', 'cat'), word('w2', 'dog'), word('w3', 'zzz')],
     coinBalance: { profileId: 'p1', coins, totalEarned: coins, totalSpent: 0, updatedAt: NOW },

@@ -2,7 +2,7 @@
 // opens as the game it always was. Fake items, no network.
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { checkItems } from 'learn-kit/drill';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   DRILL_FORM_IDS,
   drillForms,
@@ -30,20 +30,8 @@ function context(overrides: Partial<GameContext> = {}): GameContext {
   return { tapTargetSize: 48, onComplete: vi.fn(), ...overrides };
 }
 
-beforeEach(() => {
-  vi.stubGlobal(
-    'ResizeObserver',
-    class {
-      observe() {}
-      unobserve() {}
-      disconnect() {}
-    },
-  );
-});
-
 afterEach(() => {
   cleanup();
-  vi.unstubAllGlobals();
 });
 
 describe('drill forms', () => {
