@@ -4,7 +4,9 @@ import { useState, useEffect } from 'react';
 import { useAlive } from 'pwa-kit/alive';
 import type { Word, WordStats, WordBucket, WordLearningProgress } from '../../contracts/types';
 import { newestAttemptsFirst } from './attempt-order';
-import { db } from '../../data/db';
+import { learningProgressRepo } from '../../data/repositories/learning-progress-repo';
+import { statsRepo } from '../../data/repositories/stats-repo';
+import { wordRepo } from '../../data/repositories/word-repo';
 
 const MASTERED_MIN_DAYS = 3;
 const FAMILIAR_CONSECUTIVE = 3;
@@ -91,14 +93,14 @@ export function WordDetailView({ wordId, profileId, onBack, onPlayAudio, onPract
   useEffect(() => {
     async function load() {
       const [loadedWord, loadedStats, loadedLp] = await Promise.all([
-        db.words.get(wordId),
-        db.wordStats.where({ wordId, profileId }).first(),
-        db.learningProgress.where({ wordId, profileId }).first(),
+        wordRepo.getById(wordId),
+        statsRepo.getByProfileAndWord(profileId, wordId),
+        learningProgressRepo.get(profileId, wordId),
       ]);
       if (!alive()) return;
-      setWord(loadedWord ?? null);
-      setStats(loadedStats ?? null);
-      setLearningProgress(loadedLp ?? null);
+      setWord(loadedWord);
+      setStats(loadedStats);
+      setLearningProgress(loadedLp);
     }
     load();
   }, [wordId, profileId, alive]);

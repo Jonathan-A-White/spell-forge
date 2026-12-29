@@ -39,6 +39,11 @@ export const statsRepo = {
     return stats ?? null;
   },
 
+  async getByProfileAndWord(profileId: string, wordId: string): Promise<WordStats | null> {
+    const stats = await db.wordStats.where({ wordId, profileId }).first();
+    return stats ?? null;
+  },
+
   async getByProfileId(profileId: string): Promise<WordStats[]> {
     return db.wordStats.where('profileId').equals(profileId).toArray();
   },

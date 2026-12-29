@@ -3,8 +3,9 @@
 import { useState, useEffect, useMemo } from 'react';
 import { useAlive } from 'pwa-kit/alive';
 import type { SessionLog, Word } from '../../contracts/types';
-import { db } from '../../data/db';
 import { sessionRepo } from '../../data/repositories/session-repo';
+import { statsRepo } from '../../data/repositories/stats-repo';
+import { wordRepo } from '../../data/repositories/word-repo';
 import { answerDay } from '../../core/sitting-day';
 import { orderAttempts, orderSessions, type WordAttempt } from './day-order';
 import { countSittings, isMathsSitting, mathsAnswersLine } from './sitting-counts';
@@ -36,8 +37,8 @@ export function DayDetailView({ profileId, dateKey, sessions, onBack }: DayDetai
     async function load() {
       // every sitting, not only this day's: an answer stamped today may belong to one that counts on another day
       const [allStats, allWords, allSittings] = await Promise.all([
-        db.wordStats.where('profileId').equals(profileId).toArray(),
-        db.words.where('profileId').equals(profileId).toArray(),
+        statsRepo.getByProfileId(profileId),
+        wordRepo.getByProfileId(profileId),
         sessionRepo.getByProfileId(profileId),
       ]);
 
