@@ -1,5 +1,12 @@
 [
   {
+    "version": "0.2.165",
+    "date": "2026-12-29",
+    "story": "mw-r3lxnc9.136",
+    "kind": "fixed",
+    "text": "If Kestrel cannot start recording your reading, it now turns the microphone off again."
+  },
+  {
     "version": "0.2.164",
     "date": "2026-12-29",
     "story": "mw-r3lxnc9.128",
