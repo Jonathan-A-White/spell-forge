@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import { createElement } from 'react';
 import { UnscrambleDragDrop } from '../../src/features/practice/unscramble-drag-drop';
@@ -9,18 +9,6 @@ vi.mock('../../src/core/haptics', () => ({
   hapticError: vi.fn(),
   hapticSuccess: vi.fn(),
 }));
-
-// Mock ResizeObserver
-beforeEach(() => {
-  vi.stubGlobal(
-    'ResizeObserver',
-    class {
-      observe() {}
-      unobserve() {}
-      disconnect() {}
-    },
-  );
-});
 
 function renderComponent(props: Partial<Parameters<typeof UnscrambleDragDrop>[0]> = {}) {
   const defaultProps = {

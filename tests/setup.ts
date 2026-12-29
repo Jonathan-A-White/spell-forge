@@ -12,3 +12,11 @@ configure({ asyncUtilTimeout: ASYNC_WAIT_MS });
 
 // Tests may tap the instant a screen is drawn: the Shell's tap guard (src/shell/tap-guard.ts) is off. Its own test turns it back on.
 tapGuard.ms = 0;
+
+// jsdom has no ResizeObserver, and a grid makes one in an effect that can still be pending when a test ends. A describe's afterEach runs before the
+// file's, which unmounts the page: so it is set here and not stubbed, and vi.unstubAllGlobals() puts this one back rather than taking it away.
+globalThis.ResizeObserver = class {
+  observe() {}
+  unobserve() {}
+  disconnect() {}
+};
