@@ -102,8 +102,7 @@ function readTrail(): Place[] {
     if (!Array.isArray(stored)) return [];
     const at = readNumbers(stored.length);
     return stored
-      .map((route: unknown, k) => ({ route, i: at?.[k] }))
-      .filter((p): p is Place => typeof p.route === 'string' && isKeptRoute(p.route))
+      .flatMap((route: unknown, k): Place[] => (typeof route === 'string' && isKeptRoute(route) ? [{ route, i: at?.[k] }] : []))
       .slice(-KEPT_PLACES);
   } catch {
     return [];
