@@ -5,17 +5,24 @@ import type { WordList } from '../../contracts/types';
 import { dateToDay, dayToDate } from '../../core/calendar-day';
 import { wordListRepo, wordRepo } from '../../data/repositories';
 import { useSaid } from '../said';
-import { cleanImportedList } from '../../ocr';
+import { cleanImportedList, OcrEngineLoadError, OcrUnreadableError } from '../../ocr';
 import type { OcrManager } from '../../ocr';
 import { getAllLanguages, getLanguageConfig, DEFAULT_LANGUAGE } from '../../i18n/language-registry.ts';
 import { FormDoor, type FormTutor } from '../tutor/form-door';
 import { LIST_FORM, saveListCommand, readList, type ListValues } from '../tutor/form-commands';
 import { normalizeWords } from './add-words';
-import { startPhotoImport, usePhotoImportStatus } from './photo-import';
+import { startPhotoImport, usePhotoImportFailure, usePhotoImportStatus } from './photo-import';
 import { isDefaultListName, photoListName } from './list-name';
 
 const LIST_UNSAVED = 'The list could not be saved, so please try again.';
 const PHOTO_FAILED = 'The photo could not be read or saved, so please try again or type the words in.';
+
+/** What a failed import is told as: the reader's own words where it gave a reason. */
+function failedReadText(reason: 'engine' | 'unreadable' | undefined): string {
+  if (reason === 'engine') return new OcrEngineLoadError().message;
+  if (reason === 'unreadable') return new OcrUnreadableError().message;
+  return 'No words found. Try a clearer photo.';
+}
 
 interface ListEditorProps {
   list?: WordList | null;
@@ -49,6 +56,7 @@ export function ListEditor({ list, existingWords, ocrManager, profileId, onCreat
   // The list a photo fills: this one, or the one saved for the first photo of a new list.
   const savedList = list ?? createdList;
   const importStatus = usePhotoImportStatus(savedList?.id);
+  const failedRead = usePhotoImportFailure(savedList?.id);
   const reading = starting || importStatus === 'reading';
   // Words the editor has shown: what it opened with, then each word it appended from an import.
   const seenWords = useRef(new Set(normalizeWords(existingWords)));
@@ -330,9 +338,9 @@ export function ListEditor({ list, existingWords, ocrManager, profileId, onCreat
             </p>
           )}
 
-          {(importError || (importStatus === 'failed' && pickedPhoto)) && (
+          {(importError || (failedRead && pickedPhoto)) && (
             <div className="bg-red-50 border border-red-200 rounded-lg px-3 py-2 mb-2 text-sm text-red-700">
-              {importError || 'No words found. Try a clearer photo.'}
+              {importError || failedReadText(failedRead?.reason)}
             </div>
           )}
 

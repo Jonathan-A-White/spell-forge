@@ -68,6 +68,9 @@ export interface WordList {
 /** How far a photo import has got: sent to the factory and awaited, read by it, read by the device, or neither could. */
 export type PhotoImportStatus = 'reading' | 'factory' | 'device' | 'failed';
 
+/** Why the device could not read a photo: the reader did not load, or what it read was noise. */
+export type PhotoImportFailure = 'engine' | 'unreadable';
+
 /** A photo of a word list on its way into a list (mw-z361n.4); survives the app closing. */
 export interface PhotoImport {
   id: string;
@@ -85,6 +88,8 @@ export interface PhotoImport {
   /** After this the device reads the photo itself. */
   deadline: Date;
   status: PhotoImportStatus;
+  /** On a 'failed' import, why the device could not read it; left out for any other cause. */
+  failure?: PhotoImportFailure;
 }
 
 export interface Word {

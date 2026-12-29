@@ -25,7 +25,8 @@ import {
 } from '../../src/features/word-lists/photo-import';
 import type { PhotoImportDeps } from '../../src/features/word-lists/photo-import';
 import { addWordsToList } from '../../src/features/word-lists/add-words';
-import { LocalOcrProvider, OcrManagerImpl, RemoteOcrProvider } from '../../src/ocr';
+import { LocalOcrProvider, OcrManagerImpl, OcrUnreadableError, RemoteOcrProvider } from '../../src/ocr';
+import { OcrEngineLoadError } from '../../src/ocr/tesseract-recognizer';
 import { SHEET_NAME, SHEET_TEXT, SHEET_WORDS } from '../fixtures/ocr/unit-2-week-5-sheet';
 
 const T0 = new Date('2026-10-01T10:00:00Z');
@@ -321,6 +322,37 @@ describe('the device reads at once', () => {
     const deps = makeDeps({ isOnline: () => false, ocrManager: ocrOf(['Spelling', 'Words']) });
     await start(deps);
     expect((await theImport()).status).toBe('failed');
+  });
+});
+
+describe('why a device read failed is kept on the row (mw-30tz7uw)', () => {
+  const rejecting = (error: Error): OcrManager => ({ extractWords: vi.fn(async () => Promise.reject(error)), setRemoteEndpoint: vi.fn() });
+
+  it.each([
+    ['engine', new OcrEngineLoadError()],
+    ['unreadable', new OcrUnreadableError()],
+  ])("keeps '%s' when the reader throws it", async (failure, error) => {
+    await start(makeDeps({ isOnline: () => false, ocrManager: rejecting(error) }));
+    const row = await theImport();
+    expect(row).toMatchObject({ status: 'failed', failure });
+    expect(row.photo).toBeUndefined();
+  });
+
+  it.each([
+    ['any other error', rejecting(new Error('boom'))],
+    ['no words found', ocrOf([])],
+  ])('keeps no reason for %s', async (_what, ocrManager) => {
+    await start(makeDeps({ isOnline: () => false, ocrManager }));
+    const row = await theImport();
+    expect(row.status).toBe('failed');
+    expect(row).not.toHaveProperty('failure');
+  });
+
+  it('keeps it when the read comes later, from the poller at the deadline', async () => {
+    const deps = makeDeps({ ocrManager: rejecting(new OcrEngineLoadError()) });
+    await start(deps);
+    await pollPhotoImports(minutes(2), deps);
+    expect(await theImport()).toMatchObject({ status: 'failed', failure: 'engine' });
   });
 });
 

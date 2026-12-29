@@ -7,12 +7,12 @@ import { useEffect, useRef, useState } from 'react';
 import { liveQuery } from 'dexie';
 import { PrivateKey } from '@bsv/sdk';
 import { v4 as uuidv4 } from 'uuid';
-import type { PhotoImport, PhotoImportStatus } from '../../contracts/types';
+import type { PhotoImport, PhotoImportFailure, PhotoImportStatus } from '../../contracts/types';
 import { db } from '../../data/db';
 import { sortNewestFirst } from '../../core/sort-with-tie-break';
 import { bsvWalletRepo, profileRepo, wordListRepo } from '../../data/repositories';
 import { setVisibleInterval } from '../../shell/visible-interval';
-import { cleanImportedList, filterImportWords } from '../../ocr';
+import { cleanImportedList, filterImportWords, OcrEngineLoadError, OcrUnreadableError } from '../../ocr';
 import type { OcrManager } from '../../ocr';
 import { WORD_LIST_GRIND, gristConfig, isWordListAnswer, readAnswer, sendGrist, shrinkPhoto } from '../../grist';
 import type { GristPhoto, ReadAnswerParams, ReadAnswerResult, WordListAnswer } from '../../grist';
@@ -59,12 +59,12 @@ function readBytes(blob: Blob): Promise<ArrayBuffer> {
   });
 }
 
-/** Ends an import: the status, and the photo bytes gone. Only an import still reading can be settled. */
-async function settle(id: string, status: Exclude<PhotoImportStatus, 'reading'>): Promise<void> {
+/** Ends an import: the status, why a read failed, and the photo bytes gone. Only an import still reading can be settled. */
+async function settle(id: string, status: Exclude<PhotoImportStatus, 'reading'>, failure?: PhotoImportFailure): Promise<void> {
   await db.transaction('rw', db.photoImports, async () => {
     const row = await db.photoImports.get(id);
     if (!row || row.status !== 'reading') return;
-    await db.photoImports.put({ ...row, status, photo: undefined });
+    await db.photoImports.put({ ...row, status, photo: undefined, ...(failure ? { failure } : {}) });
   });
 }
 
@@ -105,20 +105,29 @@ async function landWords(row: PhotoImport, words: string[], claims: readonly Wor
   return true;
 }
 
+/** What to keep of a failed device read; undefined for a cause the reader has no words for. */
+function failureOf(error: unknown): PhotoImportFailure | undefined {
+  if (error instanceof OcrEngineLoadError) return 'engine';
+  if (error instanceof OcrUnreadableError) return 'unreadable';
+  return undefined;
+}
+
 /** The device reads the stored photo; its words land the same way, status 'device' or, finding nothing, 'failed'. */
 async function readOnDevice(id: string, deps: PhotoImportDeps): Promise<void> {
   const row = await db.photoImports.get(id);
   if (!row || row.status !== 'reading') return;
   let landed = false;
+  let failure: PhotoImportFailure | undefined;
   try {
     if (row.photo) {
       const result = await deps.ocrManager.extractWords(new Blob([row.photo], { type: row.mime }));
       landed = await landWords(row, result.words, [], result.name);
     }
-  } catch {
+  } catch (error) {
     landed = false;
+    failure = failureOf(error);
   }
-  await settle(id, landed ? 'device' : 'failed');
+  await settle(id, landed ? 'device' : 'failed', failure);
 }
 
 async function readFromFactory(row: PhotoImport, deps: PhotoImportDeps, key: PrivateKey): Promise<void> {
@@ -269,20 +278,42 @@ export function startPhotoImportQueue(deps: PhotoImportDeps): () => void {
   };
 }
 
+async function newestImport(listId: string): Promise<PhotoImport | undefined> {
+  const rows = await db.photoImports.where('listId').equals(listId).toArray();
+  return sortNewestFirst(rows, (r) => r.sentAt, (r) => r.id)[0];
+}
+
 /** The status of the newest import for a list, live: 'reading' | 'factory' | 'device' | 'failed', or null for none. */
 export function usePhotoImportStatus(listId: string | null | undefined): PhotoImportStatus | null {
   const [status, setStatus] = useState<PhotoImportStatus | null>(null);
 
   useEffect(() => {
     if (!listId) return;
-    const subscription = liveQuery(async () => {
-      const rows = await db.photoImports.where('listId').equals(listId).toArray();
-      return sortNewestFirst(rows, (r) => r.sentAt, (r) => r.id)[0]?.status ?? null;
-    }).subscribe({ next: setStatus, error: () => setStatus(null) });
+    const subscription = liveQuery(async () => (await newestImport(listId))?.status ?? null)
+      .subscribe({ next: setStatus, error: () => setStatus(null) });
     return () => subscription.unsubscribe();
   }, [listId]);
 
   return listId ? status : null;
+}
+
+/**
+ * The newest import for a list when it failed, live, with why where that was kept; null otherwise. Both come
+ * from one read of the row, so a screen never words the failure before it knows the reason.
+ */
+export function usePhotoImportFailure(listId: string | null | undefined): { reason?: PhotoImportFailure } | null {
+  const [failed, setFailed] = useState<{ reason?: PhotoImportFailure } | null>(null);
+
+  useEffect(() => {
+    if (!listId) return;
+    const subscription = liveQuery(async () => {
+      const row = await newestImport(listId);
+      return row?.status === 'failed' ? { reason: row.failure } : null;
+    }).subscribe({ next: setFailed, error: () => setFailed(null) });
+    return () => subscription.unsubscribe();
+  }, [listId]);
+
+  return listId ? failed : null;
 }
 
 /** Calls `onSettled` each time the number of imports still reading drops: words have landed, so lists should reload. */

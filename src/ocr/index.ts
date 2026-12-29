@@ -9,6 +9,6 @@ export { cleanWords, normalizeWhitespace, filterImportWords } from './utils.ts';
 export { cleanImportedList } from './import-clean.ts';
 export type { CleanedList, CleanOptions } from './import-clean.ts';
 export { correctOcrWords } from './spell-check.ts';
-export { createTesseractRecognizer } from './tesseract-recognizer.ts';
+export { createTesseractRecognizer, OcrEngineLoadError } from './tesseract-recognizer.ts';
 export { canvasImageOps, flattenWithBackground, isLikelyGarbage, recognizeWithOrientationDetection, scoreRecognizedText } from './preprocess.ts';
 export type { OcrWorker, ImageOps, OrientationScore } from './preprocess.ts';

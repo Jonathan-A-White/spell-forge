@@ -16,6 +16,8 @@ const imports = vi.hoisted(() => {
   const listeners = new Set<() => void>();
   return {
     statuses,
+    /** A failed import with no reason kept; one object, as useSyncExternalStore needs. */
+    failed: {},
     set(listId: string, status: PhotoImportStatus | null) {
       statuses.set(listId, status);
       listeners.forEach((listener) => listener());
@@ -32,6 +34,8 @@ vi.mock('../../src/features/word-lists/photo-import', () => ({
   startPhotoImport: imports.start,
   usePhotoImportStatus: (listId: string | null | undefined) =>
     useSyncExternalStore(imports.subscribe, () => (listId ? (imports.statuses.get(listId) ?? null) : null)),
+  usePhotoImportFailure: (listId: string | null | undefined) =>
+    useSyncExternalStore(imports.subscribe, () => (listId && imports.statuses.get(listId) === 'failed' ? imports.failed : null)),
 }));
 
 const ocrManager = { extractWords: vi.fn(), setRemoteEndpoint: vi.fn() } as unknown as OcrManager;
