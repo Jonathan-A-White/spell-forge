@@ -22,7 +22,7 @@ import {
   type SessionConfig,
 } from './session-controller';
 import { getScaffoldingHints } from './scaffolding-hints';
-import { activityProgressRepo } from '../../data/repositories/activity-progress-repo';
+import { activityProgressRepo, keepActivity, dropActivity } from '../../data/repositories/activity-progress-repo';
 import { learningProgressRepo } from '../../data/repositories/learning-progress-repo';
 
 interface PracticeScreenProps {
@@ -228,7 +228,7 @@ export function PracticeScreen({
     );
     setSession(newSession);
     setResumePrompt(null);
-    activityProgressRepo.clear(profile.id, 'practice');
+    dropActivity(profile.id, 'practice');
   }, [profile, activeList, allWords, allStats, daysUntilTest]);
 
   const handleContinue = useCallback(() => {
@@ -255,7 +255,7 @@ export function PracticeScreen({
   // Auto-save session progress after each state change
   useEffect(() => {
     if (session && !session.isComplete && session.currentWord) {
-      activityProgressRepo.save(
+      keepActivity(
         profile.id,
         'practice',
         serializeSession(session),
@@ -298,7 +298,7 @@ export function PracticeScreen({
         setWordResults(buildWordResults(newState));
         end(log);
         // Clear saved progress on completion
-        activityProgressRepo.clear(profile.id, 'practice');
+        dropActivity(profile.id, 'practice');
       }
     },
     [session, profile, allStats, end, note, onStatsUpdate],
@@ -336,7 +336,7 @@ export function PracticeScreen({
       setWordResults(buildWordResults(session));
       end(log);
       // Clear saved progress on quit
-      activityProgressRepo.clear(profile.id, 'practice');
+      dropActivity(profile.id, 'practice');
     }
   }, [session, end, profile.id]);
 
