@@ -4,12 +4,15 @@ import type { SessionLog } from '../../contracts/types';
 import type { Earned } from '../../rewards';
 import { EarnedLine } from '../rewards/EarnedLine';
 import { unitNameOf } from '../rewards/earned-words';
+import { SaidLine } from '../said';
 import { PerformanceReport, type WordResult } from './performance-report';
 
 interface SessionSummaryProps {
   session: SessionLog;
   /** What the sitting was paid; null until it is known, or when nothing said. */
   earned: Earned | null;
+  /** Some word of the sitting was not saved. */
+  unsaved?: boolean;
   themeId: string;
   streakCount: number;
   wordResults: WordResult[];
@@ -39,6 +42,7 @@ function getEncouragement(
 export function SessionSummary({
   session,
   earned,
+  unsaved,
   themeId,
   streakCount,
   wordResults,
@@ -82,6 +86,7 @@ export function SessionSummary({
       <p className="text-xl font-bold text-sf-heading">Accuracy: {accuracy}%</p>
 
       {earned && <EarnedLine earned={earned} unitName={unitNameOf(themeId)} />}
+      {unsaved && <SaidLine failed>Some of this practice could not be saved.</SaidLine>}
 
       {/* the earned line says it when today counts for the streak: the streak is named once */}
       {streakCount > 0 && !earned?.streakDay && (
