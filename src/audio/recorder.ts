@@ -62,14 +62,19 @@ export class ReadingRecorder implements HoldRecorder {
     } catch {
       throw new MicUnavailable();
     }
-    const mime = pickMime();
-    this.recorder = new MediaRecorder(this.stream, mime ? { mimeType: mime, audioBitsPerSecond: READING_AUDIO_BITS_PER_SECOND } : undefined);
-    this.chunks = [];
-    this.recorder.ondataavailable = (event) => {
-      if (event.data.size > 0) this.chunks.push(event.data);
-    };
-    this.startedAt = Date.now();
-    this.recorder.start(1000);
+    try {
+      const mime = pickMime();
+      this.recorder = new MediaRecorder(this.stream, mime ? { mimeType: mime, audioBitsPerSecond: READING_AUDIO_BITS_PER_SECOND } : undefined);
+      this.chunks = [];
+      this.recorder.ondataavailable = (event) => {
+        if (event.data.size > 0) this.chunks.push(event.data);
+      };
+      this.startedAt = Date.now();
+      this.recorder.start(1000);
+    } catch {
+      this.release();
+      throw new MicUnavailable(NO_RECORDER);
+    }
     this.cap = setTimeout(() => {
       this.cap = undefined;
       void this.stop().then((recording) => this.onLimit?.({ ...recording, capped: true }));

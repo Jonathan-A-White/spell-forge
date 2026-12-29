@@ -92,6 +92,35 @@ describe('ReadingRecorder', () => {
     expect(error).toBeInstanceOf(MicUnavailable);
   });
 
+  it.each([
+    ['cannot be made', () => vi.stubGlobal('MediaRecorder', class extends StubMediaRecorder {
+      constructor(stream: unknown) {
+        super(stream);
+        throw new DOMException('no', 'NotSupportedError');
+      }
+    })],
+    ['cannot be started', () => vi.stubGlobal('MediaRecorder', class extends StubMediaRecorder {
+      start() {
+        throw new DOMException('no', 'InvalidStateError');
+      }
+    })],
+  ])('lets the microphone go when a recording %s after he gave permission', async (_how, breakRecorder) => {
+    const tracks = [{ stop: vi.fn() }, { stop: vi.fn() }];
+    getUserMedia.mockResolvedValueOnce({ getTracks: () => tracks });
+    breakRecorder();
+    const recorder = new ReadingRecorder();
+    const error = await recorder.start().catch((e: unknown) => e);
+    for (const each of tracks) expect(each.stop).toHaveBeenCalled();
+    expect(error).toBeInstanceOf(MicUnavailable);
+    await expect(recorder.stop()).rejects.toThrow('Not recording.');
+
+    vi.stubGlobal('MediaRecorder', StubMediaRecorder);
+    await recorder.start();
+    expect(getUserMedia).toHaveBeenCalledTimes(2);
+    expect(StubMediaRecorder.last?.state).toBe('recording');
+    recorder.cancel();
+  });
+
   it('keeps listening past a minute, and stops at the ten-minute cap by itself, handing over the clip marked capped', async () => {
     vi.useFakeTimers();
     expect(MAX_RECORDING_MS).toBe(600_000);
