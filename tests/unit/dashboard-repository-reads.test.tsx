@@ -35,7 +35,7 @@ const statsOf = (id: string, profileId: string, over: Partial<WordStats>): WordS
   difficultyScore: 0.5, techniqueHistory: [], ...over,
 });
 
-const progressOf = (profileId: string, stage: number): WordLearningProgress => ({
+const progressOf = (profileId: string, stage: WordLearningProgress['stage']): WordLearningProgress => ({
   id: `${profileId}:w1`, profileId, wordId: 'w1', wordListId: 'l1', stage, consecutiveSuccesses: 0, consecutiveFailures: 0,
   mastered: false, totalAttempts: 1, totalErrors: 0, lastAttemptAt: DAY, createdAt: DAY,
 });
