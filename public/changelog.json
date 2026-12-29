@@ -1,5 +1,12 @@
 [
   {
+    "version": "0.2.164",
+    "date": "2026-12-29",
+    "story": "mw-r3lxnc9.128",
+    "kind": "fixed",
+    "text": "If some of a practice could not be saved, its summary now says so."
+  },
+  {
     "version": "0.2.163",
     "date": "2026-12-29",
     "story": "mw-r3lxnc9.127",
