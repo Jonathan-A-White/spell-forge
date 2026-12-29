@@ -1,6 +1,6 @@
 // src/shell/use-learner.ts: the open child and everything loaded for him (words, stats, lists, streak, coins, test
 // results), and the actions that change it as he practises. The Shell's state, kept out of App.tsx.
-import { useState, useEffect, useCallback, type MutableRefObject } from 'react';
+import { useState, useEffect, useCallback, useRef, type MutableRefObject } from 'react';
 import type {
   Profile,
   WordList,
@@ -77,6 +77,9 @@ export function useLearner(setView: (view: ViewId) => void, landingRef: MutableR
   const [learningProgress, setLearningProgress] = useState<WordLearningProgress[]>([]);
   const [coinBalance, setCoinBalance] = useState<CoinBalance | null>(null);
   const [testResults, setTestResults] = useState<TestResult[]>([]);
+  // The child the rows above are held for: the last one opened. What is read for another child is never put in them
+  // (mw-r3lxnc9.146). A ref, so selectProfile stays one function and the boot runs once.
+  const heldFor = useRef<string | null>(null);
 
   const selectProfile = useCallback(async (profile: Profile) => {
     const safeSettings = validateSettings(profile.settings ?? {});
@@ -85,6 +88,17 @@ export function useLearner(setView: (view: ViewId) => void, landingRef: MutableR
     setBusProfile(safeProfile);
     applySettings(safeSettings);
     themeEngine.applyThemePalette(profile.themeId ?? 'dragon-forge');
+    // Another child: nothing of the one before is his, even when his own rows cannot be read
+    if (heldFor.current !== profile.id) {
+      heldFor.current = profile.id;
+      setAllWords([]);
+      setAllStats([]);
+      setWordLists([]);
+      setStreakData(null);
+      setLearningProgress([]);
+      setTestResults([]);
+      setCoinBalance(null);
+    }
     try {
       localStorage.setItem('sf-last-profile', profile.id);
     } catch {
@@ -111,12 +125,15 @@ export function useLearner(setView: (view: ViewId) => void, landingRef: MutableR
         monsterCollection.hydrateProfile(profile.id),
       ]);
 
-      setAllWords(words);
-      setAllStats(stats);
-      setWordLists(lists);
-      setStreakData(streak);
-      setLearningProgress(lp);
-      setTestResults(tr);
+      // Another child may have been opened while these were read
+      if (heldFor.current === profile.id) {
+        setAllWords(words);
+        setAllStats(stats);
+        setWordLists(lists);
+        setStreakData(streak);
+        setLearningProgress(lp);
+        setTestResults(tr);
+      }
 
       // Pay any step of the set that was reached but never paid (the rewards pay each once)
       const activeLists = lists.filter((l) => l.active && !l.archived);
@@ -127,9 +144,10 @@ export function useLearner(setView: (view: ViewId) => void, landingRef: MutableR
       await earnSpellingSteps(profile.id, activeStats, activeWords.length);
       // What he already holds in Math, after Spelling's own: each is paid once, so a second load pays nothing
       await earnMathsHeld(profile.id);
-      setCoinBalance(await getCoinBalance(profile.id));
+      const balance = await getCoinBalance(profile.id);
+      if (heldFor.current === profile.id) setCoinBalance(balance);
     } catch {
-      // If loading profile data fails, proceed with empty data
+      // If loading profile data fails, proceed with what is held: empty for another child, his own for the same one
     }
 
     // Where he lands: a share waiting for the tutor, or the screen he was on when he left, else the front door (Home while the licence is known to be missing).
@@ -232,6 +250,7 @@ export function useLearner(setView: (view: ViewId) => void, landingRef: MutableR
       getCoinBalance(activeProfile.id),
       testResultRepo.getByProfileId(activeProfile.id),
     ]);
+    if (heldFor.current !== activeProfile.id) return;
     setAllWords(updatedWords);
     setAllStats(updatedStats);
     setWordLists(updatedLists);
@@ -248,7 +267,7 @@ export function useLearner(setView: (view: ViewId) => void, landingRef: MutableR
     const offCoins = eventBus.on('coins:earned', (event) => {
       if (event.type !== 'coins:earned' || event.payload.profileId !== profileId) return;
       void getCoinBalance(profileId).then((balance) => {
-        if (open) setCoinBalance(balance);
+        if (open && heldFor.current === profileId) setCoinBalance(balance);
       });
     });
     const offStreak = eventBus.on('streak:updated', (event) => {
@@ -310,7 +329,7 @@ export function useLearner(setView: (view: ViewId) => void, landingRef: MutableR
 
     // Refresh stats in state so dashboard reflects the change
     const refreshedStats = await statsRepo.getByProfileId(activeProfile.id);
-    setAllStats(refreshedStats);
+    if (heldFor.current === activeProfile.id) setAllStats(refreshedStats);
   }, [activeProfile]);
 
   // Coin spending for game access
@@ -318,7 +337,7 @@ export function useLearner(setView: (view: ViewId) => void, landingRef: MutableR
     if (!activeProfile) return false;
     const result = await spendCoinForGame(activeProfile.id);
     if (result) {
-      setCoinBalance(result);
+      if (heldFor.current === activeProfile.id) setCoinBalance(result);
       eventBus.emit({
         type: 'coins:spent',
         payload: { profileId: activeProfile.id, amount: 1, reason: 'game-play' },
