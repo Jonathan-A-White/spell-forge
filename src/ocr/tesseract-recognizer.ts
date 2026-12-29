@@ -44,6 +44,74 @@ function engineOptions(): Partial<Tesseract.WorkerOptions> {
 }
 
 /**
+ * How long a load of the reader may make no progress before it is given up (mw-o7mst42). Long on purpose: tesseract.js tells of a file only when
+ * it starts and ends, and a slow phone may take minutes over the 5 MB language file. The service worker's 30 s of silence (engine-files.ts)
+ * stays the usual limit: this one is for a page the service worker does not control.
+ */
+const LOAD_STALL_LIMIT_MS = 5 * 60_000;
+
+/**
+ * What `start` gives, and the web worker it made. tesseract.js gives no handle on a load that fails, and createWorker (7.0.0) makes its Worker
+ * before it first returns, so the browser's Worker is stood in for during that call alone (tests/e2e/photo-offline.spec.ts holds it).
+ */
+function noteWebWorker<T>(start: () => T): { result: T; webWorker: globalThis.Worker | undefined } {
+  const Browser = globalThis.Worker;
+  let webWorker: globalThis.Worker | undefined;
+  if (!Browser) return { result: start(), webWorker };
+  globalThis.Worker = new Proxy(Browser, {
+    construct: (target, args: ConstructorParameters<typeof Browser>) => (webWorker = new target(...args)),
+  });
+  try {
+    return { result: start(), webWorker };
+  } finally {
+    globalThis.Worker = Browser;
+  }
+}
+
+/** A loaded Tesseract.js worker. A load that is refused, or makes no progress, rejects with OcrEngineLoadError, its web worker ended. */
+function loadWorker(loadTesseract: () => Promise<TesseractModule>): Promise<Tesseract.Worker> {
+  return new Promise((resolve, reject) => {
+    let webWorker: globalThis.Worker | undefined;
+    let settled = false;
+    let stall: ReturnType<typeof setTimeout> | undefined;
+
+    const settle = () => {
+      settled = true;
+      clearTimeout(stall);
+    };
+    const fail = () => {
+      if (settled) return;
+      settle();
+      webWorker?.terminate();
+      reject(new OcrEngineLoadError());
+    };
+    // tesseract.js calls this as its logger, and goes on calling it while it reads photos.
+    const progressed = () => {
+      if (settled) return;
+      clearTimeout(stall);
+      stall = setTimeout(fail, LOAD_STALL_LIMIT_MS);
+    };
+
+    progressed();
+    loadTesseract()
+      .then(async (Tesseract) => {
+        if (settled) return;
+        // createWorker fetches worker scripts and traineddata, which fail in the same ways the module chunk does (stale deploy, offline).
+        // A language file that cannot be fetched leaves createWorker's promise unsettled: only errorHandler says so.
+        const started = noteWebWorker(() =>
+          Tesseract.createWorker('eng', undefined, { ...engineOptions(), logger: progressed, errorHandler: fail }),
+        );
+        webWorker = started.webWorker;
+        const worker = await started.result;
+        if (settled) return;
+        settle();
+        resolve(worker);
+      })
+      .catch(fail);
+  });
+}
+
+/**
  * Creates a RecognizerFn that lazy-loads a Tesseract.js worker on first call.
  * The worker is reused for subsequent calls and can be terminated when no longer needed.
  * Uses multi-orientation detection (0°/90°/180°/270°) to handle rotated photos.
@@ -59,19 +127,7 @@ export function createTesseractRecognizer(
 
   function getWorker(): Promise<Tesseract.Worker> {
     if (!workerPromise) {
-      workerPromise = (async () => {
-        try {
-          const Tesseract = await loadTesseract();
-          // createWorker fetches worker scripts and traineddata, which fail
-          // in the same ways the module chunk does (stale deploy, offline).
-          // A language file that cannot be fetched leaves createWorker's promise unsettled: only errorHandler says so.
-          return await new Promise<Tesseract.Worker>((resolve, reject) => {
-            Tesseract.createWorker('eng', undefined, { ...engineOptions(), errorHandler: reject }).then(resolve, reject);
-          });
-        } catch {
-          throw new OcrEngineLoadError();
-        }
-      })();
+      workerPromise = loadWorker(loadTesseract);
       // A failed load must not poison future attempts: drop the cached
       // promise so the next photo import retries from scratch (e.g. after
       // the user refreshes a stale page or comes back online).

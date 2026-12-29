@@ -76,6 +76,148 @@ describe('the reader the app asks tesseract.js for', () => {
   });
 });
 
+// mw-o7mst42: a page the service worker does not control has no 30 s limit (engine-files.ts), and a failed load left its web worker running.
+describe('a load of the reader that never ends, or is refused', () => {
+  const LIMIT_MS = 5 * 60_000;
+
+  type Options = { logger?: (message: unknown) => void; errorHandler: (error: unknown) => void };
+  type CreateWorker = (langs: string, oem: unknown, options: Options) => Promise<unknown>;
+
+  /** A worker that loaded, as tesseract.js gives it: it reads any photo. */
+  const loaded = () => ({ recognize: vi.fn(async () => ({ data: { text: 'badge edge judge pace mice', confidence: 90 } })) });
+
+  /** The browser's Worker, of which tesseract.js makes one before createWorker first returns: each made here is kept, with whether it was ended. */
+  let made: { terminate: ReturnType<typeof vi.fn> }[] = [];
+  class FakeWorker {
+    terminate = vi.fn();
+    constructor() {
+      made.push(this);
+    }
+  }
+  const starting =
+    (then: CreateWorker): CreateWorker =>
+    (langs, oem, options) => {
+      new Worker('/tesseract/test/worker.min.js');
+      return then(langs, oem, options);
+    };
+
+  function read(createWorker: CreateWorker) {
+    const recognizer = createTesseractRecognizer(async () => ({ createWorker }) as never);
+    const seen = { outcome: 'waiting', error: undefined as unknown };
+    const again = () =>
+      void recognizer(new Blob()).then(
+        () => (seen.outcome = 'read'),
+        (error) => {
+          seen.outcome = 'failed';
+          seen.error = error;
+        },
+      );
+    again();
+    return { seen, again };
+  }
+
+  beforeEach(() => {
+    made = [];
+    vi.stubGlobal('Worker', FakeWorker);
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
+  it('gives up after 5 minutes with no progress, and ends the web worker', async () => {
+    const { seen } = read(starting(() => new Promise(() => {})));
+
+    await vi.advanceTimersByTimeAsync(LIMIT_MS - 1);
+    expect(seen.outcome).toBe('waiting');
+    await vi.advanceTimersByTimeAsync(1);
+
+    expect(seen.outcome).toBe('failed');
+    expect(seen.error).toBeInstanceOf(OcrEngineLoadError);
+    expect(made[0].terminate).toHaveBeenCalledTimes(1);
+  });
+
+  it('is not cut off while tesseract.js still tells of progress, however long the whole load takes', async () => {
+    const worker = loaded();
+    const { seen } = read(
+      starting(
+        (_langs, _oem, options) =>
+          new Promise((resolve) => {
+            let told = 0;
+            const timer = setInterval(() => {
+              options.logger?.({ status: 'loading language traineddata' });
+              if (++told < 5) return;
+              clearInterval(timer);
+              resolve(worker);
+            }, 4 * 60_000);
+          }),
+      ),
+    );
+
+    await vi.advanceTimersByTimeAsync(20 * 60_000);
+
+    expect(seen.outcome).toBe('read');
+    expect(made[0].terminate).not.toHaveBeenCalled();
+  });
+
+  it('does not start the reader when its code comes only after the limit', async () => {
+    const createWorker = vi.fn(async () => loaded());
+    const recognizer = createTesseractRecognizer(
+      () => new Promise((resolve) => setTimeout(() => resolve({ createWorker } as never), LIMIT_MS + 1)),
+    );
+    const failed = expect(recognizer(new Blob())).rejects.toBeInstanceOf(OcrEngineLoadError);
+
+    await vi.advanceTimersByTimeAsync(LIMIT_MS + 1);
+
+    await failed;
+    expect(createWorker).not.toHaveBeenCalled();
+  });
+
+  it('leaves no timer and one web worker, reused, behind a load that succeeds', async () => {
+    let tell: Options['logger'];
+    const createWorker = vi.fn(
+      starting(async (_langs, _oem, options) => {
+        tell = options.logger;
+        return loaded();
+      }),
+    );
+    const { seen, again } = read(createWorker);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(seen.outcome).toBe('read');
+
+    // tesseract.js calls the logger while it reads a photo too
+    tell?.({ status: 'recognizing text' });
+    expect(vi.getTimerCount()).toBe(0);
+
+    seen.outcome = 'waiting';
+    again();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(seen.outcome).toBe('read');
+    expect(createWorker).toHaveBeenCalledTimes(1);
+    expect(made[0].terminate).not.toHaveBeenCalled();
+  });
+
+  it('leaves no timer and no web worker behind a load that is refused, and tries afresh at the next photo', async () => {
+    // as tesseract.js refuses the language file: errorHandler alone, from the worker's answer, and createWorker's promise never settles
+    const { seen, again } = read(
+      starting(
+        (_langs, _oem, options) =>
+          new Promise(() => queueMicrotask(() => options.errorHandler('TypeError: Failed to fetch'))),
+      ),
+    );
+    await vi.advanceTimersByTimeAsync(0);
+    expect(seen.outcome).toBe('failed');
+    expect(vi.getTimerCount()).toBe(0);
+
+    again();
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(made.map((worker) => worker.terminate.mock.calls.length)).toEqual([1, 1]);
+    expect(globalThis.Worker).toBe(FakeWorker);
+  });
+});
+
 describe('the files the service worker keeps', () => {
   it("are the reader's own, under the worker's scope", () => {
     const engine = (path: string) => isEngineFile(new URL(path, SCOPE), SCOPE);
