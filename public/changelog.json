@@ -1,5 +1,12 @@
 [
   {
+    "version": "0.2.159",
+    "date": "2026-12-29",
+    "story": "mw-30tz7uw",
+    "kind": "fixed",
+    "text": "If the photo reader cannot load, the app now says so instead of asking for a clearer photo."
+  },
+  {
     "version": "0.2.157",
     "date": "2026-12-28",
     "story": "mw-r3lxnc9.116",
