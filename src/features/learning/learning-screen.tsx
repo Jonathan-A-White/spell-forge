@@ -25,7 +25,7 @@ import { MemoryAidDisplay } from './memory-aid-display';
 import { wordListRepo } from '../../data/repositories/word-list-repo';
 import { wordRepo } from '../../data/repositories/word-repo';
 import { learningProgressRepo } from '../../data/repositories/learning-progress-repo';
-import { activityProgressRepo } from '../../data/repositories/activity-progress-repo';
+import { activityProgressRepo, keepActivity } from '../../data/repositories/activity-progress-repo';
 
 interface LearningScreenProps {
   profile: Profile;
@@ -250,7 +250,7 @@ export function LearningScreen({
   // Auto-save session state
   useEffect(() => {
     if (sessionState && !isComplete && sessionState.currentWord) {
-      activityProgressRepo.save(
+      keepActivity(
         profile.id,
         'learning',
         serializeState(sessionState),

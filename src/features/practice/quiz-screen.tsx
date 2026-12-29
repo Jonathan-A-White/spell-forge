@@ -3,7 +3,7 @@
 import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import type { Profile, WordList, Word, SessionLog, ActivityType } from '../../contracts/types';
 import { SpellingQuiz, type QuizResults, type QuizSavedState } from './spelling-quiz';
-import { activityProgressRepo } from '../../data/repositories/activity-progress-repo';
+import { activityProgressRepo, keepActivity, dropActivity } from '../../data/repositories/activity-progress-repo';
 import { learningProgressRepo } from '../../data/repositories/learning-progress-repo';
 import { statsRepo } from '../../data/repositories/stats-repo';
 import { useSittingEarned, type SessionEnd } from './use-sitting-earned';
@@ -116,7 +116,7 @@ export function QuizScreen({
   }, [resumePrompt]);
 
   const handleResetSaved = useCallback(() => {
-    activityProgressRepo.clear(profile.id, 'quiz' as ActivityType);
+    dropActivity(profile.id, 'quiz' as ActivityType);
     setResumePrompt(null);
     setStarted(true);
   }, [profile.id]);
@@ -124,7 +124,7 @@ export function QuizScreen({
   const handleQuizProgress = useCallback(
     (qzState: QuizSavedState) => {
       const state: QuizScreenSavedState = { quiz: qzState };
-      activityProgressRepo.save(profile.id, 'quiz' as ActivityType, state as unknown as Record<string, unknown>);
+      keepActivity(profile.id, 'quiz' as ActivityType, state as unknown as Record<string, unknown>);
     },
     [profile.id],
   );
@@ -147,7 +147,7 @@ export function QuizScreen({
         rewardEarned: null,
       };
       end(log);
-      activityProgressRepo.clear(profile.id, 'quiz' as ActivityType);
+      dropActivity(profile.id, 'quiz' as ActivityType);
     },
     [profile.id, end],
   );

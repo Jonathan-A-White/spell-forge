@@ -9,7 +9,7 @@ import type { SpellCatcherSavedState } from './spell-catcher';
 import type { WordVolcanoSavedState } from './word-volcano';
 import type { LetterInvasionSavedState } from './letter-invasion';
 import { drillForms, openGame, type DrillFormId, type GameItem, type GameResult } from '../../worlds/spelling/drill-forms';
-import { activityProgressRepo } from '../../data/repositories/activity-progress-repo';
+import { activityProgressRepo, keepActivity, dropActivity } from '../../data/repositories/activity-progress-repo';
 import { learningProgressRepo } from '../../data/repositories/learning-progress-repo';
 import { statsRepo } from '../../data/repositories/stats-repo';
 import { useSittingEarned, type SessionEnd } from './use-sitting-earned';
@@ -286,7 +286,7 @@ export function PracticeGames({
         difficulty: wordSearchDifficulty,
         ...extra,
       };
-      activityProgressRepo.save(profile.id, activityType, state as unknown as Record<string, unknown>);
+      keepActivity(profile.id, activityType, state as unknown as Record<string, unknown>);
     },
     [profile.id, wordSearchDifficulty],
   );
@@ -325,7 +325,7 @@ export function PracticeGames({
       };
       end(log);
       // Clear saved progress on completion
-      if (activityType) activityProgressRepo.clear(profile.id, activityType);
+      if (activityType) dropActivity(profile.id, activityType);
     },
     [paid, mode, profile.id, end],
   );
