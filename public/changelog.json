@@ -1,5 +1,19 @@
 [
   {
+    "version": "0.2.166",
+    "date": "2026-12-29",
+    "story": "mw-r3lxnc9.146",
+    "kind": "fixed",
+    "text": "If a child's words cannot be loaded, the app no longer shows another child's."
+  },
+  {
+    "version": "0.2.166",
+    "date": "2026-12-29",
+    "story": "mw-r3lxnc9.162",
+    "kind": "fixed",
+    "text": "leaving the Tutor screen before answering the phone's microphone question no longer leaves the microphone recording."
+  },
+  {
     "version": "0.2.165",
     "date": "2026-12-29",
     "story": "mw-r3lxnc9.136",
