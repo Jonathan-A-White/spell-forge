@@ -1,6 +1,6 @@
 // src/features/onboarding/first-run.tsx — First-time setup wizard
 
-import { useState, useCallback } from 'react';
+import { useState, useCallback, useRef } from 'react';
 import type { AccessibilitySettings } from '../../contracts/types';
 import { DEFAULT_SETTINGS } from '../../accessibility/defaults';
 import { themeEngine } from '../../themes/engine';
@@ -18,14 +18,24 @@ export function FirstRun({ onComplete }: FirstRunProps) {
   const themes = themeEngine.getAllThemes();
   const said = useSaid();
   const { tell } = said;
+  // One save at a time, or two quick taps make two learners. The ref stops two taps in one tick, the state greys the button.
+  const saving = useRef(false);
+  const [busy, setBusy] = useState(false);
 
-  const handleFinish = useCallback(() => {
-    if (name.trim() === '') return;
-    void tell(
+  const handleFinish = useCallback(async () => {
+    if (name.trim() === '' || saving.current) return;
+    saving.current = true;
+    setBusy(true);
+    const saved = await tell(
       'start',
       () => onComplete(name.trim(), themeId, { ...DEFAULT_SETTINGS }),
       'Your profile could not be saved, so please try again.',
     );
+    // A learner who is saved stays saved: only a failed save gives the button back.
+    if (!saved) {
+      saving.current = false;
+      setBusy(false);
+    }
   }, [name, themeId, onComplete, tell]);
 
   if (step === 0) {
@@ -85,8 +95,9 @@ export function FirstRun({ onComplete }: FirstRunProps) {
       </div>
 
       <button
-        onClick={handleFinish}
-        className="bg-sf-primary hover:bg-sf-primary-hover text-sf-primary-text font-bold py-4 px-8 rounded-xl text-lg transition-colors"
+        onClick={() => void handleFinish()}
+        disabled={busy}
+        className="bg-sf-primary hover:bg-sf-primary-hover disabled:bg-sf-disabled text-sf-primary-text font-bold py-4 px-8 rounded-xl text-lg transition-colors"
       >
         Start Forging!
       </button>

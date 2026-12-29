@@ -84,7 +84,11 @@ export function useLearner(setView: (view: ViewId) => void, landingRef: MutableR
     setBusProfile(safeProfile);
     applySettings(safeSettings);
     themeEngine.applyThemePalette(profile.themeId ?? 'dragon-forge');
-    localStorage.setItem('sf-last-profile', profile.id);
+    try {
+      localStorage.setItem('sf-last-profile', profile.id);
+    } catch {
+      // storage full or refused: the next open only asks who is learning
+    }
 
     try {
       // Before the stats are read: a word added before mw-r3lxnc9.105 has its row under no word's id. A mend that fails is tried
