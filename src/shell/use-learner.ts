@@ -30,6 +30,7 @@ import { eventBus, rewards, setBusProfile } from './services';
 import { landingView } from './landing';
 import type { Earned } from '../rewards';
 import { sumEarned } from '../features/rewards/earned-words';
+import { WordNotSaved } from '../features/practice/use-sitting-earned';
 import type { ViewId } from './worlds';
 
 /**
@@ -169,7 +170,12 @@ export function useLearner(setView: (view: ViewId) => void, landingRef: MutableR
         && previous?.currentBucket !== 'mastered'
         && previous?.currentBucket !== 'review';
 
-      await statsRepo.update(updated.id, updated);
+      try {
+        await statsRepo.update(updated.id, updated);
+      } catch (error) {
+        // told apart from a failed pay below: only this one means the word was not kept
+        throw new WordNotSaved(error);
+      }
       setAllStats((prev) =>
         prev.map((s) => (s.id === updated.id ? updated : s)),
       );

@@ -141,7 +141,7 @@ export function PracticeScreen({
 }: PracticeScreenProps) {
   const [session, setSession] = useState<SessionState | null>(null);
   const [sessionLog, setSessionLog] = useState<SessionLog | null>(null);
-  const { earned, end, note } = useSittingEarned(onSessionEnd);
+  const { earned, unsaved, end, note } = useSittingEarned(onSessionEnd);
   const [wordResults, setWordResults] = useState<WordResult[]>([]);
   const [resumePrompt, setResumePrompt] = useState<SessionState | null>(null);
   const [loading, setLoading] = useState(true);
@@ -405,6 +405,7 @@ export function PracticeScreen({
       <SessionSummary
         session={sessionLog}
         earned={earned}
+        unsaved={unsaved}
         themeId={profile.themeId}
         streakCount={streakCount}
         wordResults={wordResults}
