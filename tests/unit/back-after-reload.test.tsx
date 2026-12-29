@@ -125,3 +125,65 @@ describe('a boot that opens on another screen than the kept one it finds (a shar
     expect(he.view()).toBe('home');
   });
 });
+
+// mw-r3lxnc9.127: the stored trail leaves places out, and a reload must not number the rest without them.
+describe('a reload puts each stored place at its own history number', () => {
+  const stored = () => JSON.parse(localStorage.getItem('sf-trail')!) as string[];
+  const routes = (...ids: ViewId[]) => ids.map(viewRoute);
+
+  it('two left out at the top: Back to Home keeps settings', async () => {
+    const he = await reloadAfter(['settings', 'home', 'progress', 'word-list-detail', 'record-test-results']);
+    await back();
+    await back();
+    await back();
+    expect(he.view()).toBe('home');
+    expect(stored()).toEqual(routes('settings', 'home'));
+  });
+
+  // One Back over two entries (a held Back button) lands on the word's entry, which cannot be drawn now and shows Home.
+  // One entry at a time the view stays on Home there, so nothing is noted and the wrong numbers do not show.
+  it('one left out in the middle: Back to Home keeps settings', async () => {
+    const he = await reloadAfter(['settings', 'word-detail', 'home', 'progress']);
+    await move(-2);
+    expect(he.view()).toBe('home');
+    expect(stored()).toEqual(routes('settings', 'home'));
+    await back();
+    expect(he.view()).toBe('settings');
+  });
+
+  it('the same screen twice in a row in the trail: Back keeps every other place', async () => {
+    const he = await reloadAfter(['settings', 'home', 'progress', 'word-detail', 'progress', 'about']);
+    expect(stored()).toEqual(routes('settings', 'home', 'progress', 'about'));
+    await back();
+    expect(he.view()).toBe('progress');
+    await back(); // the word's entry, drawn as Home
+    await back();
+    expect(he.view()).toBe('progress');
+    expect(stored()).toEqual(routes('settings', 'home', 'progress'));
+    await back();
+    expect(he.view()).toBe('home');
+    expect(stored()).toEqual(routes('settings', 'home'));
+  });
+
+  it.each([
+    ['no', null],
+    ['an unreadable', 'not json'],
+    ['a shorter', '[1]'],
+  ])('with %s list of numbers beside the trail, opens and walks Back as before', async (_, numbers) => {
+    const before = page(false);
+    for (const screen of ['settings', 'home', 'progress'] as const) await before.open(screen);
+    before.close();
+    forgetTrail();
+    if (numbers === null) localStorage.removeItem('sf-trail-at');
+    else localStorage.setItem('sf-trail-at', numbers);
+
+    const he = page(true);
+    await he.open(restoreLastRoute());
+    expect(he.view()).toBe('progress');
+    await back();
+    expect(he.view()).toBe('home');
+    await back();
+    expect(he.view()).toBe('settings');
+    expect(stored()).toEqual(routes('settings'));
+  });
+});

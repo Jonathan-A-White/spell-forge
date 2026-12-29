@@ -190,3 +190,25 @@ describe('a reopen whose last place was Home', () => {
   });
 });
 
+// mw-r3lxnc9.127: each stored place's history number is kept beside the trail.
+describe('the numbers beside the trail', () => {
+  const savedNumbers = (): number[] => JSON.parse(localStorage.getItem('sf-trail-at') ?? 'null');
+
+  it('has one for each place, skipping the entries left out', () => {
+    visit(route('practice'));
+    visit(viewRoute('word-detail'));
+    visit(route('quiz'));
+    expect(savedTrail()).toEqual([route('practice'), route('quiz')]);
+    expect(savedNumbers()).toEqual([0, 2]);
+  });
+
+  it('are numbered afresh from 1 by a cold open', () => {
+    visit(route('practice'));
+    visit(viewRoute('word-detail'));
+    visit(route('quiz'));
+    reopen();
+    expect(restoreLastRoute()).toBe('quiz');
+    expect(savedTrail()).toEqual([route('practice'), route('quiz')]);
+    expect(savedNumbers()).toEqual([1, 2]);
+  });
+});
